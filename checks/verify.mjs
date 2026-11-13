@@ -1022,7 +1022,7 @@ try {
             name: text('.plate h1'), lede: text('.plate__lede'), builtFor: text('#built-for'), notice: text('#notice-top .bar__note strong'),
             num: text('#hero-num'), unit: text('#hero-unit'), say: text('#hero-say'), prompt: text('#hero-prompt'),
             numShown: shown('#hero-num'), promptShown: shown('#hero-prompt'), rulerShown: shown('.ruler'), nextShown: shown('#hero-next'),
-            exampleLine: shown('#example-banner') ? text('#example-text') : '', lead: text('#s1-lead'),
+            exampleLine: shown('#example-banner') ? text('#example-text') : '', lead: text('#s1-lead'), caption: text('#strip-unit'),
             coverBesidePage: cover.right <= leaf.left + 1 && Math.abs(cover.top - leaf.top) < 2, coverAbovePage: cover.bottom <= leaf.top + 1,
             noticeBesideButtons: bar.right <= nav.left && bar.top < nav.bottom && nav.top < bar.bottom, noticeAboveButtons: bar.bottom <= nav.top + 1,
             marble: !!q('.cover svg.marble filter feTurbulence') && shown('.cover svg.marble'),
@@ -1068,6 +1068,7 @@ try {
         } else {
           check(`first screen, ${state} on ${label}: the prompt stands in place of the number and the ruler is hidden`,
             seen.prompt === 'Add your numbers to see what your teaching years have earned.' && seen.promptShown && !seen.numShown && !seen.rulerShown && !seen.nextShown && seen.lead === ''
+            && seen.caption === 'Monthly income, in today’s dollars'
             && seen.say === 'The page still needs the year you were born, your years of service credit, the month and year you started in TRS and your yearly salary.', JSON.stringify(seen));
         }
         check(`first screen, ${state} on ${label}: no page errors`, page.errors.length === 0, page.errors.join('\n'));
@@ -1156,6 +1157,7 @@ try {
         tableAges: [...document.querySelectorAll('#c1-table .agebtn')].map((b) => Number(b.textContent)),
         num: shown(document.getElementById('hero-num')) ? flat(document.getElementById('hero-num')) : '', unit: shown(document.getElementById('hero-unit')) ? flat(document.getElementById('hero-unit')) : '',
         say: flat(document.getElementById('hero-say')), next: shown(document.getElementById('hero-next')), stripPension: flat(document.getElementById('strip-pension')),
+        stripUnit: flat(document.getElementById('strip-unit')),
         held: window.fullCreditKY.snapshot().data.retireAge, focus: document.activeElement && document.activeElement.id,
         ticks: document.querySelectorAll('#ruler-ticks i').length, numbers: [...document.querySelectorAll('#ruler-ticks i span')].map((n) => Number(n.textContent)),
         flags: [...document.querySelectorAll('#ruler-flags .flag')].filter((f) => !f.hidden).map((f) => [Math.round(Number(r.min) + parseFloat(f.style.left) / 100 * span), flat(f)]),
@@ -1282,6 +1284,11 @@ try {
     await settle(page);
     const pressed = await look();
     check('ruler: a press on the ruler moves the marker to the age under it, and the chart follows', agrees(pressed, 45), `${JSON.stringify(spot)}\n${JSON.stringify(pressed)}`);
+    // The summary's caption names what the amounts are and the age they are for, whatever age is picked.
+    const captionFor = (age) => `Monthly income at ${workOut({ ...EXAMPLE, retireAge: age }).A.allAge}, in today’s dollars`;
+    check('summary: its caption reads "Monthly income at", the age the amounts are for, "in today\'s dollars", at every age tried',
+      [[start, 55], [right, 56], [home, 30], [waits, 33], [end, 67], [past, 68], [typed, 58], [pressed, 45]].every(([got, age]) => got.stripUnit === captionFor(age)) && captionFor(58) === 'Monthly income at 58, in today’s dollars',
+      [start, home, end, typed].map((got) => got.stripUnit).join('\n'));
     check('ruler: the tab stays under the marker at every position tried, both ends included',
       [[right, 56], [home, 30], [waits, 33], [end, 67], [past, 68], [typed, 58], [charted, 52], [pressed, 45]].every(([got, age]) => tabOk(got, age)),
       [right, home, waits, end, past, typed, charted, pressed].map((got) => JSON.stringify(got.tab)).join('\n'));
@@ -1334,6 +1341,13 @@ try {
           clearOfLabel: boxes.every((b) => b.top >= label.bottom - 0.5), aboveRuler: boxes.every((b) => b.bottom <= ruler.top),
           numbersApart: numbers.every((n, i) => !i || n.left >= numbers[i - 1].right + 2), height: ruler.height, hint: document.querySelector('.pick label').textContent };
       });
+      // The summary's caption shares its row with the plan buttons. Where it has to wrap, it breaks after the comma.
+      const cap = await narrow.evaluate(() => {
+        const u = document.getElementById('strip-unit'), tail = u.querySelector('.nowrap'), seg = document.querySelector('#strip .seg').getBoundingClientRect(), box = u.getBoundingClientRect();
+        return { text: u.innerText.replace(/\s+/g, ' ').trim(), lines: Math.round(box.height / parseFloat(getComputedStyle(u).lineHeight)), tailWhole: tail.getBoundingClientRect().height < 1.6 * parseFloat(getComputedStyle(u).lineHeight), clearOfButtons: box.right <= seg.left - 4 };
+      });
+      check(`summary at ${width} wide: the caption reads "Monthly income at 55", on one line from 390 up, and keeps "today's dollars" together where it wraps`,
+        cap.text === (width >= 640 ? 'Monthly income at 55, in today’s dollars' : 'Monthly income at 55, today’s dollars') && cap.lines <= (width >= 390 ? 1 : 2) && cap.tailWhole && cap.clearOfButtons, JSON.stringify(cap));
       const eg = await flagsNow();
       check(`ruler at ${width} wide: "27 years, full pension" keeps its reason, and the flags stay apart, on the ruler and clear of the hint and the tick numbers`,
         eg.boxes.some((b) => b.text === '27 years, full pension') && eg.inside && eg.apart && eg.byMark && eg.clearOfLabel && eg.aboveRuler && eg.numbersApart && eg.height >= 44

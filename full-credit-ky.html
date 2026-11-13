@@ -786,7 +786,7 @@ dialog[open] { display: flex; flex-direction: column; }
     <div class="wrap">
     <section class="strip" id="strip" aria-label="Summary">
       <div class="strip__cap">
-        <span class="strip__unit" id="strip-unit">A month, in today's dollars</span>
+        <span class="strip__unit" id="strip-unit">Monthly income, <span class="nowrap"><span class="strip__in">in </span>today's dollars</span></span>
         <div class="strip__capr">
           <span class="tag" data-example-tag hidden>Example</span>
           <div class="seg" role="radiogroup" aria-label="Plan Shown In The Summary">
@@ -2885,6 +2885,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
 
   /* ---------- Summary strip ---------- */
   function setTile(id, value, note) { $(id).textContent = value; $(id + '-note').textContent = note || ''; }
+  /* The strip's caption. "in" drops out on a phone, so the caption stays on one line beside the plan buttons where it can.
+     Where it cannot, it breaks after the comma and keeps "today's dollars" together. */
+  function stripCaption(when) {
+    return ['Monthly income' + when + ', ', el('span', { class: 'nowrap' }, [el('span', { class: 'strip__in', text: 'in ' }), 'today’s dollars'])];
+  }
   function renderStrip() {
     var unit = $('strip-unit');
     if (!D || !D.ready) {
@@ -2892,7 +2897,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
         fill($(id), [el('span', { 'aria-hidden': 'true', text: '–' }), el('span', { class: 'sr', text: 'Not worked out yet' })]);
         $(id + '-note').textContent = '';
       });
-      unit.textContent = 'A month, in today’s dollars';
+      fill(unit, stripCaption(''));
       $('strip-plan').textContent = '';
       return;
     }
@@ -2909,8 +2914,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       setTile('strip-left', usd(w.gap) + ' at ' + w.age,
         e.snaps.filter(function (x) { return x !== w; }).map(function (x) { return usd(x.gap) + ' at ' + x.age; }).join(', '));
     }
-    /* "in" drops out on a phone, so the caption stays on one line beside the plan buttons. */
-    fill(unit, ['A month at ' + e.allAge + ', ', el('span', { class: 'strip__in', text: 'in ' }), 'today’s dollars']);
+    fill(unit, stripCaption(' at ' + e.allAge));
   }
   function renderChrome() {
     show($('example-banner'), state.isExample);
