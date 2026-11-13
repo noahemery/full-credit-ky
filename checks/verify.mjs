@@ -520,7 +520,12 @@ try {
           check(`${t.name}: Teach Longer says when the income wanted changes with it`, (await stepText(page, 3)).includes('Income wanted would then be $3,200 a month'));
         } },
       { name: 'TRS 4, January 2022, leaving with 4 years, cash refund', tier: 4, fourYears: true, cash: true,
-        data: { ...EXAMPLE, birthYear: 1999, entryYear: 2022, entryMonth: 1, service: 2, salary: 47000, retireAge: null, leaveIn: 2, acctChoice: 'cash' } },
+        data: { ...EXAMPLE, birthYear: 1999, entryYear: 2022, entryMonth: 1, service: 2, salary: 47000, retireAge: null, leaveIn: 2, acctChoice: 'cash' },
+        extra: async (t) => {
+          // This teacher reaches 30 years at 55, so the milestone keeps its age.
+          const miles = await page.evaluate(() => { document.querySelector('.stepbtn[data-step="1"]').click(); return [...document.querySelectorAll('#s1-aside .miles li')].map((li) => li.textContent.replace(/\s+/g, ' ').trim()); });
+          check(`${t.name}: a milestone reached before the age it names keeps that age`, miles.some((m) => m.startsWith('30 years') && m.includes('at age 55') && m.endsWith('you can retire at 57 with no reduction.')), miles.join(' | '));
+        } },
       { name: 'TRS 4, leaving now with 4 years, 0 entered for new work', tier: 4, fourYears: true,
         data: { ...EXAMPLE, birthYear: 1999, entryYear: 2022, entryMonth: 1, service: 4, salary: 47000, retireAge: null, leaveIn: 0, nextPayB: 0 },
         extra: async (t) => {
@@ -553,12 +558,22 @@ try {
             has(card.text, 'Pension None A pension starts at 5 years of service credit.') && has(card.text, `TRS account About ${usdRound(w.B.refundToday)}`) && !!card.open, card.text);
         } },
       { name: 'TRS 4 early retirement', tier: 4,
-        data: { ...EXAMPLE, birthYear: 1985, entryYear: 2023, entryMonth: 8, service: 3, salary: 55000, retireAge: 58, leaveIn: 2, acctChoice: 'rollover' } },
+        data: { ...EXAMPLE, birthYear: 1985, entryYear: 2023, entryMonth: 8, service: 3, salary: 55000, retireAge: 58, leaveIn: 2, acctChoice: 'rollover' },
+        extra: async (t, w) => {
+          // This teacher reaches 30 years at 68, so the milestone must not say "you can retire at 57".
+          const miles = await page.evaluate(() => { document.querySelector('.stepbtn[data-step="1"]').click(); return [...document.querySelectorAll('#s1-aside .miles li')].map((li) => li.textContent.replace(/\s+/g, ' ').trim()); });
+          const thirty = miles.find((m) => m.startsWith('30 years')) || '';
+          check(`${t.name}: a milestone reached after the age it names leaves that age out`, thirty.includes('at age 68') && thirty.endsWith('The career factor rises to 0.5% on every year.'), thirty);
+          const lead = await page.evaluate(() => { document.querySelector('.stepbtn[data-step="2"]').click(); return document.getElementById('s2-lead').querySelector('.result').textContent; });
+          check(`${t.name}: the rollover lead reads as three short sentences`, lead.endsWith(`Leave at 43 and your TRS account, about ${usdRound(w.B.refundToday)}, rolls over to your own retirement account. It could pay about ${usd(w.B.potParts.rollover * 0.04 / 12)} a month from age 67. Your new work adds about ${usd(w.B.ss.monthly)} a month of Social Security at 67.`), lead);
+        } },
       { name: 'cash refund after vesting', tier: 3, cash: true, data: { ...EXAMPLE, acctChoice: 'cash', plan: 'B' },
         extra: async (t, w) => {
           await showPlan(page, 'B');
           const strip = await stripTiles(page);
           const notes = await page.evaluate(() => document.getElementById('s2-account-notes').textContent);
+          const lead = await page.evaluate(() => { document.querySelector('.stepbtn[data-step="2"]').click(); return document.getElementById('s2-lead').querySelector('.result').textContent; });
+          check(`${t.name}: the cash lead reads as three short sentences`, lead.endsWith(`Leave at 33 and your TRS account, about ${usdRound(w.B.refundToday)}, comes to you as cash. About ${usdRound(w.B.cashLost)} of it goes to the 10% federal penalty and income tax. Your new work adds about ${usd(w.B.ss.monthly)} a month of Social Security at 67.`), lead);
           check(`${t.name}: the plan has no pension and the page says a refund cannot be undone`,
             w.B.mode === 'cash' && strip.pension === '$0' && strip.pensionNote === 'none in this plan' && notes.includes('A Refund Cannot Be Undone'), JSON.stringify(strip));
         } },

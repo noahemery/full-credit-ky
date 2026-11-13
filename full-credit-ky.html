@@ -2613,6 +2613,23 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     return ' Social Security on the same salary would pay about {*ss} a month from ' + fra + '.';
   }
 
+  /* calc.js writes each milestone for a teacher who reaches it young. When the age it names has already
+     passed by the time the service is reached, say the same thing without that age. */
+  function milestoneText(m, reachAge) {
+    var tier = D.tier;
+    if (m.at === 5 && tier <= 3 && reachAge > 60) return 'You are vested. A pension is owed to you even if you leave.';
+    if (m.at === 5 && tier === 4 && reachAge > 65) return 'You are vested. A pension is owed to you, and the 2% your employer adds to your supplemental account is yours to keep.';
+    if (m.at === 10 && !m.past && tier === 3 && reachAge > 55) {
+      return reachAge >= 60 ? 'No change at this age: a full pension already starts at 60.' : 'You can retire early with a reduced pension.';
+    }
+    if (m.at === 10 && tier === 4 && reachAge > 57) {
+      if (reachAge >= 65) return 'No change at this age: a full pension already starts at 65.';
+      return reachAge >= 60 ? 'You can draw a full pension right away instead of waiting for 65.' : 'You can draw a full pension at 60 instead of 65, or a reduced one right away.';
+    }
+    if (m.at === 30 && tier === 4 && reachAge > 57) return 'The career factor rises to 0.5% on every year.';
+    return m.text;
+  }
+
   /* One more year: does it cross a service milestone, end a reduction, or change the salary average? */
   function headsUp(which) {
     var e = which === 'B' ? D.B : D.A;
@@ -2621,7 +2638,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     if (age + 1 > MAX_AGE) return null;
     var now = TG.milestones(withData(s, { service: svc })), next = TG.milestones(withData(s, { service: svc + 1 }));
     var texts = [];
-    next.forEach(function (m, i) { if (m.done && now[i] && !now[i].done) texts.push(m.text); });
+    next.forEach(function (m, i) { if (m.done && now[i] && !now[i].done) texts.push(milestoneText(m, age + 1)); });
     var p1 = TG.pensionAt(s, age + 1);
     if (p0.immediate && p0.cut > 0 && p1.immediate && p1.cut === 0) texts.push('Your early-retirement reduction ends.');
     if (D.tier <= 3 && p0.immediate && p1.immediate && p0.fasYears === 5 && p1.fasYears === 3) texts.push('Your final average salary uses your 3 highest salaries instead of 5.');
@@ -2734,7 +2751,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       return el('li', null, [
         icon(m.done ? 'i-done' : 'i-ahead'),
         el('p', { class: 'miles__when' }, [label, el('span', { text: m.done ? ', reached' : ', in ' + yrs(n) + ' at age ' + (D.age0 + n) })]),
-        el('p', { class: 'miles__what', text: m.text })
+        el('p', { class: 'miles__what', text: milestoneText(m, m.done ? D.age0 : D.age0 + n) })
       ]);
     });
     return card('s1-miles-title', 'Service Milestones Ahead', [
@@ -2818,10 +2835,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     var leave = B.sepAge === D.age0 ? 'Leave now, at {ageB},' : 'Leave at {ageB}';
     if (B.mode === 'retire') tb = leave + ' and your pension of about {*penB} a month starts right away';
     else if (B.mode === 'deferred') tb = leave + ' and you keep a pension of about {*penB} a month from age {drawB}';
-    else if (p.vested && B.mode === 'rollover' && open) tb = leave + ' and roll over your TRS account, about {*refund}';
-    else if (p.vested && B.mode === 'rollover') tb = leave + ' and roll over your TRS account, about {*refund}, and it could pay about {*rollM} a month from age {stopB}';
-    else if (p.vested) tb = leave + ' and take your TRS account, about {*refund}, as cash, and about {*taxes} of it goes to {penalty}income tax';
-    else if (B.mode === 'cash') {
+    else if (p.vested && B.mode === 'rollover') {
+      tb = leave + ' and your TRS account, about {*refund}, rolls over to your own retirement account.' + (open ? '' : ' It could pay about {*rollM} a month from age {stopB}.');
+      ended = true;
+    } else if (p.vested) {
+      tb = leave + ' and your TRS account, about {*refund}, comes to you as cash. About {*taxes} of it goes to {penalty}income tax.';
+      ended = true;
+    } else if (B.mode === 'cash') {
       tb = leave + ' with {svcB} of service credit and take your own contributions and interest, about {*refund}, as cash: about {*taxes} of it goes to {penalty}income tax. A pension starts at 5 years of service credit, so this plan does not include one.';
       ended = true;
     } else {
