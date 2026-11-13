@@ -65,16 +65,18 @@ The target was `design/first-screen-mock.html` with its two screenshots. Five co
 - **Input ranges are my own first choices,** and have not been checked against a sweep of `calc.js`.
 - **This file is not the full record yet.** The exact prompts and replies still need to be added for the finalist requirement.
 
-**For The Team To Decide**
+**The Team Decided (Step 5)**
 
-1. **Merge `notebook-top` into `main`, or not.**
-2. **Where the Social Security comparison goes.** It used to follow the result sentence. With it beside the number, the ruler ends 7px below a 390 by 664 phone screen, so the comparison now opens the Step 1 panel as "This pension is more than the $2,034 a month Social Security would pay on the same salary, and it starts at 55 instead of 67." On a 1366 by 650 laptop it would fit beside the number.
-3. **The strip on a phone:** keep the small lines hidden (now), or show them as the mock does and accept a taller strip.
-4. **The strip's words:** keep the page's (now) or take the mock's ("TRS Pension", "starts at 55", "by age 85, after inflation").
-5. **Savings gold beside the heads-up amber.** Savings is now `#b98300`. The heads-up box border is `#a87400` and the ruler is yellow. Warning styling is meant only for things that cannot be undone, and a gold savings swatch near an amber box could read as one. I did not change the heads-up colors.
-6. **The Built For line shows for every teacher,** also after the example is cleared. It is one constant, `BUILT_FOR`, next to `EXAMPLE`.
-7. **The name.** The label says "Full Credit", as the mock does. The browser tab, About and the saved file still say "Full Credit KY".
-8. **"More than 100 hand-worked cases."** The line is in About as written. `test.js` has 105 checks. Whether each is a hand-worked case is the team's to confirm.
+The eight points Step 4 left open, as the team answered them on November 13.
+
+1. **Merge `notebook-top` into `main`:** not yet. The branch stays pushed and unmerged.
+2. **The Social Security comparison** stays at the top of the Step 1 panel. No change.
+3. **The strip on a phone** keeps the small lines hidden. No change.
+4. **The strip's words** stay the page's own. No change, apart from the caption in Step 5, item 10.
+5. **Savings gold beside the heads-up amber:** heads-ups and refund notes stop using amber. Step 5, item 7.
+6. **The Built For line** keeps showing for every teacher. No change.
+7. **The name** people read is "Full Credit" everywhere. Step 5, item 5.
+8. **"More than 100 hand-worked cases"** is replaced by a line about automated checks. Step 5, item 6.
 
 **Seen, Not Changed**
 
