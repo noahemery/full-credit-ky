@@ -1343,6 +1343,33 @@ try {
     check('ruler: no page errors', page.errors.length === 0, page.errors.join('\n'));
     await page.close();
 
+    // High contrast mode with a dark theme: the page turns black, and nothing may be left in ink on it.
+    {
+      const hc = await browser.newPage({ width: 1366, height: 760 });
+      await hc.goto(PAGE_URL);
+      await hc.waitFor(() => !!window.fullCreditKY);
+      await hc.emulateMedia({ features: [{ name: 'forced-colors', value: 'active' }, { name: 'prefers-color-scheme', value: 'dark' }] });
+      await settle(hc);
+      const seen = await hc.evaluate(() => {
+        const cs = (sel, pseudo) => getComputedStyle(document.querySelector(sel), pseudo), probe = document.createElement('i');
+        probe.style.cssText = 'color:CanvasText;background:Canvas;border-color:Highlight';
+        document.body.appendChild(probe);
+        const sys = getComputedStyle(probe), text = sys.color, canvas = sys.backgroundColor, highlight = sys.borderTopColor;
+        probe.remove();
+        return { on: matchMedia('(forced-colors: active)').matches, text, canvas, highlight,
+          rulerKept: /gradient/.test(cs('.ruler').backgroundImage), tick: cs('#ruler-ticks i', '::before').backgroundColor, tickNumber: cs('#ruler-ticks i span').color,
+          flagWords: cs('#ruler-flags .flag b').color, flagMark: cs('#ruler-flags .flag', '::after').backgroundColor, tab: cs('#ruler-tab').backgroundColor + ' / ' + cs('#ruler-tab').color,
+          step: cs('.stepbtn[aria-current="step"]').backgroundColor, plan: cs('#strip .seg label:has(input:checked)').backgroundColor,
+          axis: cs('#c1-plot .t-axis').fill, picked: cs('#c1-plot .t-label').fill, marble: cs('.cover .marble').display };
+      });
+      check('high contrast, dark: the ruler keeps its yellow, ticks and numbers, and the flags, the marker\'s tab, the chart words and what is picked use the system\'s colors',
+        seen.on && seen.text !== 'rgb(20, 23, 26)' && seen.rulerKept && seen.tick === 'rgb(59, 47, 18)' && seen.tickNumber === 'rgb(59, 47, 18)'
+        && seen.flagWords === seen.text && seen.flagMark === seen.text && seen.tab === `${seen.text} / ${seen.canvas}`
+        && seen.step === seen.highlight && seen.plan === seen.highlight && seen.axis === seen.text && seen.picked === seen.text && seen.marble === 'none', JSON.stringify(seen));
+      check('high contrast: no page errors', hc.errors.length === 0, hc.errors.join('\n'));
+      await hc.close();
+    }
+
     // At every width the flag that opens a full pension says so, and no flag touches another or runs past the ruler.
     // Two teachers: the example, whose full pension opens in the middle of the ruler, and one a year from it at the left end.
     const nearFull = { ...EXAMPLE, birthYear: new Date().getFullYear() - 49, entryYear: 2000, entryMonth: 8, service: 26, salary: 78000, retireAge: 55, leaveIn: null };
@@ -1363,7 +1390,8 @@ try {
         return { boxes, inside: boxes.every((b) => b.left >= ruler.left - 0.5 && b.right <= ruler.right + 0.5), apart: boxes.every((b, i) => !i || b.left >= boxes[i - 1].right + 4),
           // a flag's words stay over or beside its own mark, never more than a few pixels away from it
           byMark: boxes.every((b) => b.mark >= b.left - 8 && b.mark <= b.right + 8),
-          clearOfLabel: boxes.every((b) => b.top >= label.bottom - 0.5), aboveRuler: boxes.every((b) => b.bottom <= ruler.top),
+          // the marker stands 8px proud of the ruler and its focus ring 5px more: the words stay above both
+          clearOfLabel: boxes.every((b) => b.top >= label.bottom - 0.5), aboveRuler: boxes.every((b) => b.bottom <= ruler.top - 13),
           numbersApart: numbers.every((n, i) => !i || n.left >= numbers[i - 1].right + 2), height: ruler.height, hint: document.querySelector('.pick label').textContent };
       });
       // The summary's caption shares its row with the plan buttons. Where it has to wrap, it breaks after the comma.

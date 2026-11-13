@@ -187,7 +187,7 @@ p, li, dd { text-wrap: pretty; }
 /* The ruler is the control: slide the marker to the age you stop teaching. */
 .pick { --thumb: 30px; margin-top: auto; padding: 14px 0 20px; }
 @media (pointer: coarse) { .pick { --thumb: 44px; } }
-.pick label { display: block; font-size: 13px; line-height: 1.45; color: var(--muted); margin-bottom: 29px; }
+.pick label { display: block; font-size: 13px; line-height: 1.45; color: var(--muted); margin-bottom: 33px; }
 .ruler {
   position: relative; height: 56px; border-radius: 3px; border: 1px solid var(--ruler-edge);
   background: linear-gradient(#f7d368, var(--ruler) 55%, #e8b838); box-shadow: 0 2px 0 rgba(20, 23, 26, .1);
@@ -198,13 +198,14 @@ p, li, dd { text-wrap: pretty; }
 .ruler__ticks i::before { content: ""; position: absolute; left: -.5px; top: 0; width: 1px; height: 9px; background: var(--ruler-ink); opacity: .8; }
 .ruler__ticks i.five::before { left: -.75px; width: 1.5px; height: 17px; opacity: 1; }
 .ruler__ticks i span { position: absolute; top: 22px; left: 0; transform: translateX(-50%); font: 700 13px/1 var(--font); color: var(--ruler-ink); font-variant-numeric: lining-nums tabular-nums; }
-.ruler__flags { bottom: 100%; height: 24px; }
-/* A flag stands at the age a service milestone is reached. Its words may slide sideways to stay on the ruler; its mark does not. */
+.ruler__flags { bottom: 100%; height: 28px; }
+/* A flag stands at the age a service milestone is reached. Its words may slide sideways to stay on the ruler; its mark does not.
+   The words sit 15px above the ruler: the marker stands 8px proud of it and its focus ring 5px more, and neither may touch them. */
 .flag { position: absolute; bottom: 0; width: 0; height: 100%; }
-.flag::after { content: ""; position: absolute; left: -.5px; bottom: 0; width: 1px; height: 8px; background: var(--ink); }
-.flag b { position: absolute; left: 0; bottom: 11px; transform: translateX(calc(-50% + var(--shift, 0px))); font: 600 12px/1 var(--font); white-space: nowrap; }
+.flag::after { content: ""; position: absolute; left: -.5px; bottom: 0; width: 1px; height: 12px; background: var(--ink); }
+.flag b { position: absolute; left: 0; bottom: 15px; transform: translateX(calc(-50% + var(--shift, 0px))); font: 600 12px/1 var(--font); white-space: nowrap; }
 /* The marker's foot: an ink tab with the chosen age, hanging under the ruler where no tick number or flag can be covered. */
-.ruler__tabs { top: 100%; height: 0; pointer-events: none; }
+.ruler__tabs { top: 100%; height: 0; pointer-events: none; z-index: 1; } /* above the marker's focus ring, which would clip the age */
 .ruler__tab {
   position: absolute; top: 7px; left: 50%; transform: translateX(-50%); display: grid; place-items: center; width: var(--thumb); height: 19px;
   border-radius: 0 0 6px 6px; background: var(--ink); color: #fff; font: 700 13px/1 var(--font); font-variant-numeric: lining-nums tabular-nums;
@@ -286,7 +287,7 @@ p, li, dd { text-wrap: pretty; }
   .say { font-size: 16px; margin-top: 4px; }
   .next { font-size: 14.5px; }
   .pick { padding-top: 6px; }
-  .pick label { margin-bottom: 28px; line-height: 1.4; }
+  .pick label { margin-bottom: 32px; line-height: 1.4; }
   .stripbar { padding-top: 8px; }
   .strip__cap { padding-left: 12px; }
   .strip__unit { font-size: 12.5px; }
@@ -502,6 +503,9 @@ p, li, dd { text-wrap: pretty; }
 .hit { fill: transparent; cursor: pointer; }
 .hit:hover + .col, .col.is-hover { opacity: .82; }
 .band line { stroke: var(--edge); stroke-width: 1.5; }
+.f-ink { fill: var(--ink); }
+.s-ink { stroke: var(--ink); }
+.s-paper { stroke: #fff; }
 
 /* Coverage rows */
 .cov { display: grid; gap: 20px; }
@@ -619,9 +623,33 @@ dialog[open] { display: flex; flex-direction: column; }
   .card, .chart, .numbers, .strip, .caution, .book { border: 1px solid CanvasText; }
   .caution { border-left-width: 3px; }
   .cover .marble { display: none; }
-  /* The ruler keeps its own yellow and ink, which already contrast strongly. Its focus ring becomes an outline. */
+  /* The ruler keeps its own yellow and ink, which already contrast strongly. The marker gets a thin edge in the
+     system's text color, so the ends that stand past the ruler show on a black page too, and its tab and its focus
+     ring use the system's colors. */
   .ruler { forced-color-adjust: none; }
-  .ruler input:focus-visible { outline: 3px solid Highlight; outline-offset: 10px; }
+  .ruler input::-webkit-slider-thumb { box-shadow: 0 0 0 1px CanvasText; }
+  .ruler input::-moz-range-thumb { box-shadow: 0 0 0 1px CanvasText; }
+  .ruler input:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px Canvas, 0 0 0 5px Highlight; }
+  .ruler input:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px Canvas, 0 0 0 5px Highlight; }
+  .ruler__tab { background: CanvasText; color: Canvas; }
+  /* The flags stand above the ruler, on the page's own background, which is black in most high contrast themes.
+     They take the system's text color, so ink words are not left on a black page. */
+  .ruler__flags { forced-color-adjust: auto; }
+  .flag::after { forced-color-adjust: none; background: CanvasText; }
+  /* What is picked was shown by an ink fill, which this mode removes. The system's highlight colors say it instead. */
+  .seg label:has(input:checked), .btn[aria-pressed="true"], .table .agebtn[aria-pressed="true"], .stepbtn[aria-current="step"] {
+    forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight;
+  }
+  .tip { border: 1px solid CanvasText; }
+  /* Chart words and lines are drawn in ink, which this mode does not change inside a drawing. On a black page they
+     would vanish, so they take the system's text color, and the white halos take the page color. */
+  .t-axis, .t-label, .t-note, .f-ink { fill: CanvasText; }
+  .s-ink, .wantline, .axisline, .band line { stroke: CanvasText; }
+  .gridline { stroke: GrayText; stroke-opacity: .45; }
+  .t-halo, .s-paper { stroke: Canvas; }
+  /* The dot that says there are unsaved changes, and the arrow on a pick list, were ink pictures. */
+  .dot { forced-color-adjust: none; background: CanvasText; }
+  .select { appearance: auto; -webkit-appearance: auto; background-image: none; padding-right: 12px; }
 }
 
 /* ===== Print ===== */
@@ -2477,7 +2505,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       if (!on && every > 1 && selRow && Math.abs(r.age - sel) * band < 24) showTick = false;
       if (showTick) g.appendChild(sv('text', { class: on ? 't-label' : 't-axis', x: cx, y: base + 18, 'text-anchor': 'middle', text: String(r.age) }));
       if (on) {
-        g.appendChild(sv('path', { d: 'M' + (cx - 5) + ',' + (base + 28) + 'L' + cx + ',' + (base + 22) + 'L' + (cx + 5) + ',' + (base + 28) + 'Z', fill: '#14171a' }));
+        g.appendChild(sv('path', { d: 'M' + (cx - 5) + ',' + (base + 28) + 'L' + cx + ',' + (base + 22) + 'L' + (cx + 5) + ',' + (base + 28) + 'Z', class: 'f-ink' }));
         var label = r.value > 0 ? usd(r.value) : 'No pension yet';
         var anchor = cx < 46 + m.l ? 'start' : (cx > W - 60 ? 'end' : 'middle');
         var lx = anchor === 'start' ? bx : (anchor === 'end' ? bx + bw : cx);
@@ -2600,20 +2628,20 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     var d = pts.map(function (p, i) { return (i ? 'L' : 'M') + X(p.age) + ',' + Y(p.v); }).join('');
     svg.appendChild(sv('path', { class: 'f-pension', d: d + 'L' + X(end) + ',' + base + 'L' + X(start) + ',' + base + 'Z', style: 'fill-opacity:.1' }));
     /* What the first check buys, as a level line to compare against. */
-    svg.appendChild(sv('line', { x1: X(start), x2: X(end), y1: Y(v0), y2: Y(v0), stroke: '#14171a', 'stroke-width': 1 }));
+    svg.appendChild(sv('line', { x1: X(start), x2: X(end), y1: Y(v0), y2: Y(v0), class: 's-ink', 'stroke-width': 1 }));
     /* The full note needs about 215px. On a plot narrower than that it would run into the dollar labels, so it is shortened. */
     svg.appendChild(sv('text', { class: 't-note', x: X(end), y: Y(v0) + (rising ? 17 : -8), 'text-anchor': 'end',
       text: (pw >= 230 ? 'What the first check buys: ' : 'First check: ') + usd(v0) }));
     svg.appendChild(sv('path', { class: 's-pension', d: d, fill: 'none', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
-    function dot(p) { return sv('circle', { class: 'f-pension', cx: X(p.age), cy: Y(p.v), r: 5, stroke: '#fff', 'stroke-width': 2 }); }
+    function dot(p) { return sv('circle', { class: 'f-pension s-paper', cx: X(p.age), cy: Y(p.v), r: 5, 'stroke-width': 2 }); }
     svg.appendChild(dot(pts[0]));
     if (p85) {
       svg.appendChild(dot(p85));
       svg.appendChild(sv('text', { class: 't-label', x: X(85), y: Y(p85.v) + (rising ? -12 : 22), 'text-anchor': 'middle', text: usd(p85.v) + ' at 85' }));
     }
     var cross = sv('g', { style: 'display:none' }, [
-      sv('line', { class: 'axisline', y1: m.t - 6, y2: base, style: 'stroke:#14171a' }),
-      sv('circle', { class: 'f-pension', r: 5, stroke: '#fff', 'stroke-width': 2 })
+      sv('line', { class: 'axisline s-ink', y1: m.t - 6, y2: base }),
+      sv('circle', { class: 'f-pension s-paper', r: 5, 'stroke-width': 2 })
     ]);
     svg.appendChild(cross);
     function pointAt(i) {
@@ -2710,7 +2738,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       svg.appendChild(left);
     }
     var tx = clamp(X(target), 2, W - 2);
-    if (!hasLeft) svg.appendChild(sv('line', { x1: tx, x2: tx, y1: 0, y2: H, stroke: '#fff', 'stroke-width': 6 }));
+    if (!hasLeft) svg.appendChild(sv('line', { x1: tx, x2: tx, y1: 0, y2: H, class: 's-paper', 'stroke-width': 6 }));
     var tick = sv('line', { class: 'wantline', x1: tx, x2: tx, y1: 0, y2: H });
     tick.appendChild(sv('title', { text: 'Income wanted: ' + usd(target) + ' a month' }));
     svg.appendChild(tick);
