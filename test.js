@@ -57,7 +57,10 @@ eq('frozen pension', p.annual, fas * 0.17 / Math.pow(1.025, 30), 1e-6);
 p = TG.pensionAt(S({ raisePct: 2.5, birthYear: 1993, service: 26 }), 34);
 fas = 0; for (let j = 0; j < 5; j++) fas += 52000 * Math.pow(1.025, -j); fas /= 5;
 eq('fas uses earned years', p.annual, fas * TG.mult(3, 60, 27).pct, 1e-6);
-eq('leave now = leave in 1 year salary', TG.lastYear(0), TG.lastYear(1));
+eq('stop now uses last year salary', TG.lastYear(0), -1);
+p = TG.pensionAt(S({ raisePct: 2.5, birthYear: 1966, entryYear: 1999, service: 27 }), 60);
+fas = 0; for (let j = 0; j < 3; j++) fas += 52000 * Math.pow(1.025, -1 - j); fas /= 3;
+eq('stop now pension', p.annual, fas * 0.675, 1e-6);
 // TRS 4: hired 2023, born 2000, 3 years now; teach to 60 = 37 years, 2.20% at 60
 p = TG.pensionAt(S({ birthYear: 2000, entryYear: 2023, service: 3 }), 60);
 eq('t4 60/37', p.annual, 0.022 * 37 * 52000, 1e-6);

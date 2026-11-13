@@ -1189,10 +1189,9 @@ var TG = (function () {
 
   function fasYears(tier, age, svc) { return (tier <= 3 && age >= 55 && svc >= 27) ? 3 : 5; }
   function salaryAt(s, k) { return s.salary * Math.pow(1 + num(s.raisePct) / 100, k); }
-  /* Final average salary when you stop t years from now. The last salary
-     earned is year t - 1 (year 0 is the salary typed in); stopping now
-     uses the salary typed in as the last one. */
-  function lastYear(t) { return Math.max(0, t - 1); }
+  /* Year 0 is the salary typed in, for the school year in progress, so the
+     last salary earned is year t - 1. Stopping now uses last year's salary. */
+  function lastYear(t) { return t - 1; }
   function fasNominal(s, t, n) {
     var sum = 0, L = lastYear(t);
     for (var j = 0; j < n; j++) sum += salaryAt(s, L - j);
