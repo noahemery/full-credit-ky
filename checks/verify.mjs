@@ -1351,7 +1351,7 @@ try {
       const eg = await flagsNow();
       check(`ruler at ${width} wide: "27 years, full pension" keeps its reason, and the flags stay apart, on the ruler and clear of the hint and the tick numbers`,
         eg.boxes.some((b) => b.text === '27 years, full pension') && eg.inside && eg.apart && eg.byMark && eg.clearOfLabel && eg.aboveRuler && eg.numbersApart && eg.height >= 44
-        && (width < 360 || same(eg.boxes.map((b) => b.text), ['10 years', '20 years', '27 years, full pension'])), JSON.stringify(eg));
+        && same(eg.boxes.map((b) => b.text), ['10 years', '20 years', '27 years, full pension']), JSON.stringify(eg));
       await openFile(narrow, nearFile);
       await narrow.waitFor(() => window.fullCreditKY.snapshot().data.service === 26, { timeout: 4000 }).catch(() => {});
       await settle(narrow);
