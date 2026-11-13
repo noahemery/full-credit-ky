@@ -742,6 +742,16 @@ try {
     check('teacher aged 79: the last age offered is taken, saved and opened again', picked.data.retireAge === ages[ages.length - 1] && same(elderBack.data, picked.data) && !(await messageOpen(page)),
       `picked ${picked.data.retireAge}, reopened ${JSON.stringify(elderBack.data)}\n${JSON.stringify(await messageText(page))}`);
     if (await messageOpen(page)) await page.click('#dlg-msg [data-close]');
+    // Rules And Sources lists what the page simplifies, in the dialog a teacher opens from the footer.
+    await page.click('.foot [data-open="dlg-rules"]');
+    const rules = await page.evaluate(() => ({ open: document.getElementById('dlg-rules').open, items: [...document.querySelectorAll('#dlg-rules li')].map((li) => li.textContent.trim()) }));
+    const wanted = [
+      'The salary you enter counts as this school year\'s. Stopping now counts only the years already finished.',
+      'TRS prorates the first 1.5% increase for a partial year. This page applies a full 1.5%.',
+      'Social Security is figured as if you claim after you stop working. Claiming before 67 while still working can reduce your checks.',
+    ];
+    check('rules and sources: the three added simplifications are listed', rules.open && wanted.every((line) => rules.items.includes(line)), wanted.filter((line) => !rules.items.includes(line)).join('\n'));
+    await page.click('#dlg-rules [data-close]');
     check('other teachers: no page errors', page.errors.length === 0, page.errors.join('\n'));
     await page.close();
   } catch (err) { check('other teachers: ran to the end', false, err.stack || err); }
