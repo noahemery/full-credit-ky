@@ -12,8 +12,12 @@
 //   7. New, Clear Example and These Are Mine do what their names say.
 //   8. New asks first when the numbers on the page are not saved yet: Cancel, Escape, Continue Without Saving, Save First.
 //   9. Open asks first in the same way, and only then brings up the file chooser.
+//  10. Other teachers: TRS 1, 2, 3 and 4 start dates, leaving with 4 years, a cash refund and a spousal benefit.
+//      The summary must match calc.js run here in Node, and no step may show NaN, undefined or a broken amount.
+//  11. A blank page shows no amounts, and fills in cleanly one box at a time.
 
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -70,6 +74,63 @@ const BLANK = {
   leaveIn: null, acctChoice: 'leave', nextPayA: null, workUntilA: 67, nextPayB: null, workUntilB: 67,
   fedBracket: 12, balance: null, monthly: null, returnPct: null, targetPct: 80, drawPct: 4, plan: 'A',
 };
+
+// ---- helpers for the "other teachers" checks ----
+// calc.js itself, run here in Node, so the page's numbers are compared with the tested engine and not with the page's own copy.
+const TG = createRequire(import.meta.url)('../calc.js');
+const usd = (x) => '$' + Math.round(Math.max(0, x)).toLocaleString('en-US');
+const usdRound = (x) => (x >= 10000 ? '$' + (Math.round(x / 100) * 100).toLocaleString('en-US') : usd(x));
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+// What the page should hand to calc.js for these numbers: blanks count as zero, and a blank stopping age means the first age with a full pension.
+function workOut(data) {
+  const s = { nowYear: new Date().getFullYear() };
+  for (const [k, v] of Object.entries(data)) s[k] = typeof v === 'string' ? v : (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+  for (const [k, v] of [['claimAge', 67], ['workUntilA', 67], ['workUntilB', 67], ['drawPct', 4], ['entryMonth', 8]]) if (!s[k]) s[k] = v;
+  const b = TG.basics(s);
+  let full = null;
+  for (let a = b.age0; a <= 80 && full === null; a++) { const e = TG.elig(b.tier, a, s.service + a - b.age0); if (e.ok && e.cut === 0) full = a; }
+  s.retireAge = clamp(data.retireAge === null ? (full || 65) : data.retireAge, b.age0, 80);
+  if (data.leaveIn !== null) s.leaveIn = clamp(s.leaveIn, 0, 80 - b.age0);
+  return { tier: b.tier, table: TG.pensionTable(s, s.retireAge), A: TG.evalPlan(s, 'A'), B: data.leaveIn !== null ? TG.evalPlan(s, 'B') : null };
+}
+// The age checked with the most left to plan for (the first one wins a tie), as the summary shows it.
+function worstOf(e) { let w = e.snaps[0]; for (const x of e.snaps) if (x.gap > w.gap + 0.005) w = x; return w; }
+// Every number in a calc.js result that is NaN or infinite, by name.
+function notFinite(value, name, out = [], seen = new Set()) {
+  if (typeof value === 'number') { if (!Number.isFinite(value)) out.push(name); }
+  else if (value && typeof value === 'object' && !seen.has(value)) { seen.add(value); for (const [k, v] of Object.entries(value)) notFinite(v, `${name}.${k}`, out, seen); }
+  return out;
+}
+const stripTiles = (page) => page.evaluate(() => {
+  const t = (id) => document.getElementById(id).textContent.trim();
+  return { pension: t('strip-pension'), pensionNote: t('strip-pension-note'), ss: t('strip-ss'), savings: t('strip-savings'), want: t('strip-want'), left: t('strip-left'), leftNote: t('strip-left-note') };
+});
+async function showPlan(page, which) {
+  await page.click(`label:has(input[name="plan-strip"][value="${which}"])`);
+  await settle(page);
+}
+// Go to a step and return everything it says, table views included.
+async function stepText(page, n) {
+  await page.click(`.stepbtn[data-step="${n}"]`);
+  await settle(page);
+  return page.evaluate((i) => document.getElementById('step-' + i).textContent.replace(/\s+/g, ' '), n);
+}
+// Go to a step and list anything in it, or in the summary, that reads NaN, undefined, Infinity, null or a negative dollar amount.
+async function oddText(page, n) {
+  await page.click(`.stepbtn[data-step="${n}"]`);
+  await settle(page);
+  return page.evaluate((i) => {
+    const re = /NaN|undefined|Infinity|\bnull\b|\[object|\$-|-\$/, found = [];
+    for (const root of [document.getElementById('strip'), document.getElementById('step-' + i)]) {
+      for (const el of root.querySelectorAll('*')) {
+        for (const a of el.attributes) if (a.name !== 'class' && re.test(a.value)) found.push(`<${el.tagName.toLowerCase()} ${a.name}="${a.value.slice(0, 80)}">`);
+      }
+      const hit = root.textContent.match(new RegExp('.{0,50}(?:' + re.source + ').{0,50}'));
+      if (hit) found.push(`"${hit[0].replace(/\s+/g, ' ')}"`);
+    }
+    return found;
+  }, n);
+}
 const messageOpen = (page) => page.evaluate(() => document.getElementById('dlg-msg').open);
 const messageText = (page) => page.evaluate(() => ({
   title: document.getElementById('dlg-msg-title').textContent,
@@ -397,6 +458,196 @@ try {
     check('open, not saved: no page errors', page.errors.length === 0, page.errors.join('\n'));
     await page.close();
   } catch (err) { check('open, not saved: ran to the end', false, err.stack || err); }
+
+  // ------------------------------------------------------------------ 10. Other teachers
+  // Each teacher is loaded as a saved file. The summary must show what calc.js works out for the same numbers,
+  // and no step may show NaN, undefined or a broken amount. A few lines are checked by name where the case calls for it.
+  try {
+    const page = await openPage(browser);
+    const EXAMPLE = (await snapshot(page)).data;
+    const teachers = [
+      { name: 'example', data: EXAMPLE, tier: 3,
+        extra: async (t) => {
+          await showPlan(page, 'A');
+          const strip = await stripTiles(page);
+          check(`${t.name}: the summary shows the wiring numbers from CLAUDE.md`,
+            strip.pension === '$3,342' && strip.want === '$3,467' && strip.savings === '$187' && strip.left === '$789 at 85' && strip.leftNote === '$0 at 55', JSON.stringify(strip));
+          check(`${t.name}: Step 3 says about $505 more a month covers it`, (await stepText(page, 3)).includes('$505 more a month'));
+        } },
+      { name: 'TRS 1 start date', tier: 1,
+        data: { ...EXAMPLE, birthYear: 1974, entryYear: 1998, entryMonth: 8, service: 28, salary: 78000, retireAge: 57, leaveIn: 1, nextPayB: 40000 } },
+      { name: 'TRS 1, June 2002', tier: 1, data: { ...BLANK, birthYear: 1974, entryYear: 2002, entryMonth: 6, service: 24, salary: 78000 },
+        extra: async (t) => {
+          const text = await stepText(page, 3);
+          check(`${t.name}: saving more than a month's pay is described, not shown as a share of pay`, /That is more than your pay of \$6,500 a month/.test(text) && !/% of your pay/.test(text),
+            (text.match(/Save More[^]{0,300}/) || [''])[0]);
+        } },
+      { name: 'TRS 2, July 2002', tier: 2, data: { ...BLANK, birthYear: 1981, entryYear: 2002, entryMonth: 7, service: 24, salary: 68000 } },
+      { name: 'TRS 2 start date', tier: 2, data: { ...EXAMPLE, birthYear: 1981, entryYear: 2005, entryMonth: 8, service: 21, salary: 68000, retireAge: null, leaveIn: 2 } },
+      { name: 'TRS 3, December 2021, leaving now with 4 years, cash refund', tier: 3, fourYears: true, cash: true,
+        data: { ...EXAMPLE, birthYear: 1997, entryYear: 2021, entryMonth: 12, service: 4, salary: 48000, retireAge: null, leaveIn: 0, acctChoice: 'cash' },
+        extra: async (t) => {
+          await showPlan(page, 'B');
+          check(`${t.name}: Teach Longer says when the income wanted changes with it`, (await stepText(page, 3)).includes('Income wanted would then be $3,200 a month'));
+        } },
+      { name: 'TRS 4, January 2022, leaving with 4 years, cash refund', tier: 4, fourYears: true, cash: true,
+        data: { ...EXAMPLE, birthYear: 1999, entryYear: 2022, entryMonth: 1, service: 2, salary: 47000, retireAge: null, leaveIn: 2, acctChoice: 'cash' } },
+      { name: 'TRS 4, leaving now with 4 years, no new work', tier: 4, fourYears: true,
+        data: { ...EXAMPLE, birthYear: 1999, entryYear: 2022, entryMonth: 1, service: 4, salary: 47000, retireAge: null, leaveIn: 0, nextPayB: 0 } },
+      { name: 'TRS 4 early retirement', tier: 4,
+        data: { ...EXAMPLE, birthYear: 1985, entryYear: 2023, entryMonth: 8, service: 3, salary: 55000, retireAge: 58, leaveIn: 2, acctChoice: 'rollover' } },
+      { name: 'cash refund after vesting', tier: 3, cash: true, data: { ...EXAMPLE, acctChoice: 'cash', plan: 'B' },
+        extra: async (t, w) => {
+          await showPlan(page, 'B');
+          const strip = await stripTiles(page);
+          const notes = await page.evaluate(() => document.getElementById('s2-account-notes').textContent);
+          check(`${t.name}: the plan has no pension and the page says a refund cannot be undone`,
+            w.B.mode === 'cash' && strip.pension === '$0' && strip.pensionNote === 'none in this plan' && notes.includes('A Refund Cannot Be Undone'), JSON.stringify(strip));
+        } },
+      { name: 'spousal benefit at 67', tier: 3, data: { ...EXAMPLE, spousePIA: 2800 },
+        extra: async (t, w) => {
+          await showPlan(page, 'A');
+          const text = await stepText(page, 2);
+          check(`${t.name}: half of the spouse's benefit is counted in Plan A`, Math.round(w.A.ss.spousal) === 1400 && (await stripTiles(page)).ss === '$1,400'
+            && text.includes('counting a spousal benefit of $1,400.') && text.includes('A spousal benefit adds about $1,400 a month at 67'));
+        } },
+      { name: 'spousal benefit claimed at 62', tier: 3, data: { ...EXAMPLE, spousePIA: 2800, claimAge: 62 },
+        extra: async (t, w) => {
+          await showPlan(page, 'A');
+          const text = await stepText(page, 2);
+          check(`${t.name}: the smaller amount is shown with its reason`, Math.round(w.A.ss.spousal) === 910 && (await stripTiles(page)).ss === '$910'
+            && text.includes('A spousal benefit adds about $910 a month at 62: half of your spouse’s full benefit, less your own, then reduced for claiming before 67.'));
+        } },
+      { name: 'spousal benefit smaller than your own', tier: 3, data: { ...EXAMPLE, spousePIA: 900, pastYears: 12, pastPay: 30000 },
+        extra: async (t, w) => {
+          check(`${t.name}: the page says it adds nothing`, w.A.ss.spousal === 0 && (await stepText(page, 2)).includes('so a spousal benefit adds nothing here'));
+        } },
+      { name: 'only the five needed numbers', tier: 3, data: { ...BLANK, birthYear: 1990, entryYear: 2015, entryMonth: 8, service: 11, salary: 60000 },
+        extra: async (t) => {
+          const text = await stepText(page, 3);
+          check(`${t.name}: a return that was never entered is not called a choice`, text.includes('0% (none entered)') && !text.includes('(your choice)'));
+        } },
+    ];
+
+    for (const t of teachers) {
+      try {
+        const file = path.join(tmp, 'teacher.json');
+        fs.writeFileSync(file, JSON.stringify({ app: 'full-credit-ky', version: 1, savedAt: '2026-11-01T12:00:00.000Z', isExample: false, data: t.data }, null, 2));
+        await openFile(page, file);
+        const loaded = await page.waitFor((want) => JSON.stringify(window.fullCreditKY.snapshot().data) === want, { timeout: 4000 }, JSON.stringify(t.data)).catch(() => false);
+        await settle(page);
+        if (!check(`${t.name}: the file opens`, !!loaded && !(await messageOpen(page)), JSON.stringify(await messageText(page)))) {
+          if (await messageOpen(page)) await page.click('#dlg-msg [data-close]');
+          continue;
+        }
+        const w = workOut(t.data);
+        const odd = [...notFinite(w.A, 'A'), ...notFinite(w.B, 'B'), ...notFinite(w.table, 'table')];
+        check(`${t.name}: calc.js gives a real number for everything`, odd.length === 0, odd.join(', '));
+        await page.click('.stepbtn[data-step="1"]');
+        await settle(page);
+        const title = await page.evaluate(() => (document.getElementById('s1-acct-title') || {}).textContent);
+        check(`${t.name}: the account type is TRS ${t.tier}`, w.tier === t.tier && title === `Your Account Type: TRS ${t.tier}`, `calc.js says ${w.tier}, page says "${title}"`);
+
+        const bad = [];
+        for (const which of w.B ? ['A', 'B'] : ['A']) {
+          await showPlan(page, which);
+          const e = w[which], strip = await stripTiles(page), worst = worstOf(e);
+          const want = { pension: usd(e.primary.pension), ss: usd(e.primary.ss), savings: usd(e.primary.savings), want: usd(e.target), left: worst.gap < 0.5 ? '$0' : `${usd(worst.gap)} at ${worst.age}` };
+          const got = { pension: strip.pension, ss: strip.ss, savings: strip.savings, want: strip.want, left: strip.left };
+          check(`${t.name}: Plan ${which} in the summary matches calc.js`, same(got, want), `page:    ${JSON.stringify(got)}\ncalc.js: ${JSON.stringify(want)}`);
+          for (const n of [1, 2, 3]) bad.push(...(await oddText(page, n)).map((b) => `Plan ${which}, Step ${n}: ${b}`));
+        }
+        check(`${t.name}: no NaN, undefined or broken amount in any step`, bad.length === 0, bad.join('\n'));
+
+        if (t.fourYears) {
+          const B = w.B, card = await stepText(page, 2);
+          const leave = await page.evaluate(() => ({ big: document.getElementById('acct-leave-big').textContent, off: document.querySelector('input[name="acctChoice"][value="leave"]').disabled }));
+          check(`${t.name}: under 5 years there is no pension, and leaving the money for one is not offered`,
+            B.pension.service === 4 && !B.pension.vested && !B.hasPension && card.includes('A pension starts at 5 years of service credit.') && leave.big === 'Opens at 5 years' && leave.off === true,
+            JSON.stringify(leave));
+          if (t.tier === 4) {
+            check(`${t.name}: the employer's supplemental share given up is shown`, B.forfeitToday > 0 && card.includes(`about ${usdRound(B.forfeitToday)}`), usdRound(B.forfeitToday));
+          }
+        }
+        if (t.cash) {
+          const B = w.B;
+          await stepText(page, 2);
+          const cash = await page.evaluate(() => ({ big: document.getElementById('acct-cash-big').textContent, text: document.getElementById('acct-cash-text').textContent }));
+          check(`${t.name}: the cash refund is the account less the penalty and tax`,
+            B.mode === 'cash' && B.cashLost > 0 && cash.big === `${usdRound(B.refundToday - B.cashLost)} to spend` && cash.text.includes(`After about ${usdRound(B.cashLost)} goes to the 10% federal penalty and income tax`),
+            `${JSON.stringify(cash)}\ncalc.js: refund ${B.refundToday}, lost ${B.cashLost}`);
+        }
+        if (t.extra) await t.extra(t, w);
+      } catch (err) { check(`${t.name}: ran to the end`, false, err.stack || err); }
+    }
+    // A teacher near 80: every age the chart offers must be one the page can save and open again.
+    const elder = { ...EXAMPLE, birthYear: new Date().getFullYear() - 79, entryYear: 1986, entryMonth: 8, service: 40, salary: 78000, retireAge: null, leaveIn: null };
+    const elderFile = path.join(tmp, 'elder.json');
+    fs.writeFileSync(elderFile, JSON.stringify({ app: 'full-credit-ky', version: 1, savedAt: '2026-11-01T12:00:00.000Z', isExample: false, data: elder }, null, 2));
+    await openFile(page, elderFile);
+    await page.waitFor((y) => window.fullCreditKY.snapshot().data.birthYear === y, { timeout: 4000 }, elder.birthYear).catch(() => {});
+    await page.click('.stepbtn[data-step="1"]');
+    await settle(page);
+    const ages = await page.evaluate(() => {
+      document.querySelector('#c1 details.tview').open = true;
+      return [...document.querySelectorAll('#c1-table .agebtn')].map((b) => Number(b.textContent));
+    });
+    check('teacher aged 79: the chart offers ages 79 and 80 and none past 80', same(ages, [79, 80]), JSON.stringify(ages));
+    await page.click('#c1-table tr:last-child .agebtn');
+    await settle(page);
+    const picked = await snapshot(page);
+    const elderSaved = await saveAndRead(page);
+    const elderCopy = path.join(tmp, 'elder-saved.json');
+    fs.writeFileSync(elderCopy, elderSaved.text);
+    await typeSalary(page, '79000');
+    await openFile(page, elderCopy);
+    await page.waitFor(() => window.fullCreditKY.snapshot().data.salary === 78000, { timeout: 4000 }).catch(() => {});
+    const elderBack = await snapshot(page);
+    check('teacher aged 79: the last age offered is taken, saved and opened again', picked.data.retireAge === ages[ages.length - 1] && same(elderBack.data, picked.data) && !(await messageOpen(page)),
+      `picked ${picked.data.retireAge}, reopened ${JSON.stringify(elderBack.data)}\n${JSON.stringify(await messageText(page))}`);
+    if (await messageOpen(page)) await page.click('#dlg-msg [data-close]');
+    check('other teachers: no page errors', page.errors.length === 0, page.errors.join('\n'));
+    await page.close();
+  } catch (err) { check('other teachers: ran to the end', false, err.stack || err); }
+
+  // ------------------------------------------------------------------ 11. A blank page
+  try {
+    const page = await openPage(browser);
+    const blankFile = path.join(tmp, 'blank.json');
+    fs.writeFileSync(blankFile, JSON.stringify({ app: 'full-credit-ky', version: 1, savedAt: '2026-11-01T12:00:00.000Z', isExample: false, data: BLANK }, null, 2));
+    await openFile(page, blankFile);
+    await page.waitFor(() => window.fullCreditKY.snapshot().data.salary === null, { timeout: 4000 }).catch(() => {});
+    await settle(page);
+    const bad = [], texts = [];
+    for (const n of [1, 2, 3]) { bad.push(...(await oddText(page, n)).map((b) => `Step ${n}: ${b}`)); texts.push(await stepText(page, n)); }
+    const strip = await stripTiles(page);
+    check('blank page: a blank plan opens from a file', same((await snapshot(page)).data, BLANK));
+    check('blank page: no NaN, undefined or broken amount in any step', bad.length === 0, bad.join('\n'));
+    check('blank page: the summary shows no amounts', Object.values(strip).every((v) => !/[\d$]/.test(v)), JSON.stringify(strip));
+    check('blank page: each step says what it still needs and shows no dollar amounts',
+      texts.every((t) => /the year you were born, your years of service credit, the month and year you started in TRS and your yearly salary/.test(t) && !/\$\s*\d/.test(t.replace(/Your Numbers[^]*$/, ''))),
+      texts.map((t) => t.slice(0, 200)).join('\n---\n'));
+    check('blank page: Plan B cannot be picked yet', await page.evaluate(() => document.querySelector('input[name="plan-strip"][value="B"]').disabled));
+
+    // Fill it in the way a teacher would, one box at a time. Nothing odd may show while it is half filled.
+    await page.click('.stepbtn[data-step="1"]');
+    const half = [];
+    const typeBox = async (id, text) => { await page.type('#' + id, text, { clear: true }); await page.press('Tab'); await settle(page); half.push(...(await oddText(page, 1)).map((b) => `after ${id}: ${b}`)); };
+    await typeBox('f-birthYear', '1990');
+    await typeBox('f-service', '11');
+    await page.evaluate(() => { const s = document.getElementById('f-entryMonth'); s.value = '8'; s.dispatchEvent(new Event('change', { bubbles: true })); });
+    await typeBox('f-entryYear', '2015');
+    check('blank page: with four of the five numbers in, the summary still shows no amounts', Object.values(await stripTiles(page)).every((v) => !/[\d$]/.test(v)), JSON.stringify(await stripTiles(page)));
+    await typeBox('f-salary', '60000');
+    const filled = { ...BLANK, birthYear: 1990, entryYear: 2015, entryMonth: 8, service: 11, salary: 60000 };
+    const w = workOut(filled), after = await stripTiles(page), snap = await snapshot(page);
+    check('blank page: nothing odd shows while the numbers are typed in', half.length === 0, half.join('\n'));
+    check('blank page: once the five numbers are in, the summary matches calc.js', same(snap.data, filled) && snap.dirty === true
+      && after.pension === usd(w.A.primary.pension) && after.want === usd(w.A.target) && after.left === `${usd(worstOf(w.A).gap)} at ${worstOf(w.A).age}`,
+      `${JSON.stringify(after)}\ncalc.js: pension ${usd(w.A.primary.pension)}, wanted ${usd(w.A.target)}`);
+    check('blank page: no page errors', page.errors.length === 0, page.errors.join('\n'));
+    await page.close();
+  } catch (err) { check('blank page: ran to the end', false, err.stack || err); }
 } finally {
   await browser.close();
   fs.rmSync(tmp, { recursive: true, force: true });
