@@ -239,11 +239,11 @@ try {
 
     const junk = path.join(tmp, 'junk.json');
     fs.writeFileSync(junk, Buffer.concat([Buffer.from([0, 1, 2, 255, 254]), Buffer.from('PK\u0003\u0004 this is not a saved plan {{{ ]]')]));
-    await expectRejected(page, 'junk file', junk, 'This Is Not A Full Credit KY File');
+    await expectRejected(page, 'junk file', junk, 'This Is Not A Full Credit File');
 
     const other = path.join(tmp, 'other-app.json');
     fs.writeFileSync(other, JSON.stringify({ app: 'budget-buddy', version: 3, exportedAt: '2026-10-01T12:00:00Z', accounts: [{ name: 'Checking', balance: 1250.5 }], data: { salary: 61000 } }, null, 2));
-    await expectRejected(page, 'file from another app', other, 'This File Came From Somewhere Else');
+    await expectRejected(page, 'file from another app', other, 'This File Came From Somewhere Else', 'It was not saved by Full Credit, so');
 
     const good = JSON.parse(fs.readFileSync(savedFile, 'utf8'));
     good.data.salary = 99999999;
@@ -1313,6 +1313,18 @@ try {
     const about = await page.evaluate(() => [...document.querySelectorAll('#dlg-about .dlg__body p')].map((p) => p.textContent.trim()));
     check('about: it says the pension math is checked against more than 100 hand-worked cases',
       about.includes('The pension math is checked against more than 100 hand-worked cases.'), about.slice(0, 3).join('\n'));
+    // The name people read is "Full Credit". The file names and the saved file's app id keep "full-credit-ky".
+    const named = await page.evaluate(() => {
+      const copy = document.body.cloneNode(true);
+      copy.querySelectorAll('script, style').forEach((n) => n.remove());
+      return { tab: document.title, label: document.getElementById('book-name').textContent, about: document.getElementById('dlg-about-title').textContent,
+        aboutText: document.querySelector('#dlg-about .dlg__body p').textContent.slice(0, 30), old: (copy.textContent.match(/.{0,40}Full Credit KY.{0,40}/) || [''])[0] };
+    });
+    // In the file itself the old name is left only in code comments, which end it with a colon.
+    const oldInFile = (fs.readFileSync(PAGE_FILE, 'utf8').match(/.{0,40}Full Credit KY(?!:).{0,40}/) || [''])[0];
+    check('name: people read "Full Credit" on the label, in About, in the messages and in the browser tab',
+      named.tab === 'Full Credit: Kentucky Teacher Pension Planner' && named.label === 'Full Credit' && named.about === 'About Full Credit'
+      && named.aboutText.startsWith('Full Credit is a planning page') && named.old === '' && oldInFile === '', `${JSON.stringify(named)}\nin the file: "${oldInFile}"`);
     check('Ctrl+S: no page errors', page.errors.length === 0, page.errors.join('\n'));
     await page.close();
   } catch (err) { check('Ctrl+S: ran to the end', false, err.stack || err); }

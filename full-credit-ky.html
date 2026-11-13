@@ -14,7 +14,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
-<title>Full Credit KY: Retirement Planning For Kentucky Public School Teachers</title>
+<title>Full Credit: Kentucky Teacher Pension Planner</title>
 <meta name="description" content="See what a Kentucky Teachers' Retirement System pension pays at each retirement age, what changes if you leave early, and how to cover the rest. For education only.">
 <meta name="theme-color" content="#ffffff">
 <meta name="color-scheme" content="light">
@@ -1209,11 +1209,11 @@ dialog[open] { display: flex; flex-direction: column; }
 <!-- ===== About ===== -->
 <dialog id="dlg-about" aria-labelledby="dlg-about-title">
   <div class="dlg__head">
-    <h2 id="dlg-about-title" tabindex="-1">About Full Credit KY</h2>
+    <h2 id="dlg-about-title" tabindex="-1">About Full Credit</h2>
     <button type="button" class="btn btn--quiet" data-close aria-label="Close About"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
   </div>
   <div class="dlg__body">
-    <p>Full Credit KY is a planning page for Kentucky public school teachers (K-12) in the Teachers' Retirement System (TRS). Service credit is TRS's term for the years you have worked. The page shows what those years have earned, what changes if you leave early or change careers, and how to cover whatever the pension does not.</p>
+    <p>Full Credit is a planning page for Kentucky public school teachers (K-12) in the Teachers' Retirement System (TRS). Service credit is TRS's term for the years you have worked. The page shows what those years have earned, what changes if you leave early or change careers, and how to cover whatever the pension does not.</p>
     <p>The pension math is checked against more than 100 hand-worked cases.</p>
 
     <h3>For Education Only</h3>
@@ -2129,13 +2129,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
   function readPlan(text) {
     var obj;
     try { obj = JSON.parse(text); } catch (e) {
-      return { ok: false, title: 'This Is Not A Full Credit KY File', text: 'The file could not be read as a saved plan. ' + UNCHANGED };
+      return { ok: false, title: 'This Is Not A Full Credit File', text: 'The file could not be read as a saved plan. ' + UNCHANGED };
     }
     if (!obj || typeof obj !== 'object' || Array.isArray(obj) || obj.app !== FILE_APP) {
-      return { ok: false, title: 'This File Came From Somewhere Else', text: 'It was not saved by Full Credit KY, so the page cannot use it. ' + UNCHANGED };
+      return { ok: false, title: 'This File Came From Somewhere Else', text: 'It was not saved by Full Credit, so the page cannot use it. ' + UNCHANGED };
     }
     if (typeof obj.version !== 'number' || obj.version > FILE_VERSION || obj.version < 1) {
-      return { ok: false, title: 'This File Needs A Newer Page', text: 'It was saved by a different version of Full Credit KY. ' + UNCHANGED };
+      return { ok: false, title: 'This File Needs A Newer Page', text: 'It was saved by a different version of Full Credit. ' + UNCHANGED };
     }
     var src = obj.data;
     if (!src || typeof src !== 'object' || Array.isArray(src)) {
