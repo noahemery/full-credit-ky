@@ -9,6 +9,9 @@
 //   4. A file with an out-of-range number is rejected and the work is unchanged.
 //   5. The browser warns before closing with unsaved changes, and only then.
 //   6. Save still downloads with the Content-Security-Policy tag in force.
+//   7. New, Clear Example and These Are Mine do what their names say.
+//   8. New asks first when the numbers on the page are not saved yet: Cancel, Escape, Continue Without Saving, Save First.
+//   9. Open asks first in the same way, and only then brings up the file chooser.
 
 import fs from 'node:fs';
 import os from 'node:os';
@@ -58,6 +61,15 @@ async function saveAndRead(page) {
 }
 // Hand a file to the page's Open input, as the file chooser would.
 async function openFile(page, file) { await page.setInputFiles('#file-input', [file]); }
+const confirmOpen = (page) => page.evaluate(() => document.getElementById('dlg-confirm').open);
+const bannerShown = (page) => page.evaluate(() => !document.getElementById('example-banner').hidden);
+// What New and Clear Example leave behind: no personal numbers, only the starting assumptions.
+const BLANK = {
+  birthYear: null, entryYear: null, entryMonth: null, service: null, salary: null, raisePct: 2.5, inflPct: 2.5, retireAge: null,
+  acctBal: null, suppBal: null, pastYears: null, pastPay: null, sidePay: null, spousePIA: null, claimAge: 67,
+  leaveIn: null, acctChoice: 'leave', nextPayA: null, workUntilA: 67, nextPayB: null, workUntilB: 67,
+  fedBracket: 12, balance: null, monthly: null, returnPct: null, targetPct: 80, drawPct: 4, plan: 'A',
+};
 const messageOpen = (page) => page.evaluate(() => document.getElementById('dlg-msg').open);
 const messageText = (page) => page.evaluate(() => ({
   title: document.getElementById('dlg-msg-title').textContent,
@@ -201,6 +213,190 @@ try {
     check('policy: the page made no network requests of its own', online.length === 0, online.map((r) => r.url).join('\n'));
     await guarded.close();
   } catch (err) { check('policy: ran to the end', false, err.stack || err); }
+
+  // ------------------------------------------------------------------ 7. New, Clear Example, These Are Mine
+  try {
+    // New on a page with nothing unsaved: no question, straight to a blank plan.
+    const fresh = await openPage(browser);
+    const example = await snapshot(fresh);
+    check('new: the page starts on the example with nothing unsaved', example.isExample === true && example.dirty === false && (await bannerShown(fresh)),
+      `example flag ${example.isExample}, dirty ${example.dirty}`);
+    await fresh.click('.stepbtn[data-step="3"]');
+    await fresh.click('#btn-new');
+    await settle(fresh);
+    const blank = await snapshot(fresh);
+    check('new: with nothing unsaved it does not ask first', !(await confirmOpen(fresh)));
+    check('new: personal numbers are empty and the starting assumptions are kept', same(blank.data, BLANK), JSON.stringify(blank.data));
+    check('new: the plan is no longer the example and has nothing unsaved', blank.isExample === false && blank.dirty === false && !(await bannerShown(fresh)),
+      `example flag ${blank.isExample}, dirty ${blank.dirty}, banner shown ${await bannerShown(fresh)}`);
+    const look = await fresh.evaluate(() => ({
+      step: document.querySelector('section.step:not([hidden])').id,
+      focus: document.activeElement && document.activeElement.id,
+      salary: document.getElementById('f-salary').value,
+      raise: document.getElementById('f-raisePct').value,
+      strip: document.getElementById('strip').innerText,
+      status: document.getElementById('file-status').textContent,
+      tags: [...document.querySelectorAll('[data-example-tag]')].filter((t) => !t.hidden).length,
+    }));
+    check('new: it returns to Step 1 with the first box ready to type in', look.step === 'step-1' && look.focus === 'f-birthYear', JSON.stringify(look));
+    check('new: the boxes are empty, the summary shows no amounts, and the page says what happened',
+      look.salary === '' && look.raise === '2.5' && !/[\d$]/.test(look.strip) && look.status === 'Started a new, blank plan.' && look.tags === 0, JSON.stringify(look));
+    await fresh.close({ runBeforeUnload: true });
+    check('new: a blank plan closes without a warning', fresh.closed === true && !fresh.dialogs.some((d) => d.type === 'beforeunload'), JSON.stringify(fresh.dialogs));
+    check('new: no page errors', fresh.errors.length === 0, fresh.errors.join('\n'));
+    if (!fresh.closed) await fresh.close();
+
+    // Clear Example, from the banner.
+    const cleared = await openPage(browser);
+    await cleared.click('#btn-clear-example');
+    await settle(cleared);
+    const afterClear = await snapshot(cleared);
+    check('clear example: the example numbers are removed without asking', same(afterClear.data, BLANK) && afterClear.isExample === false && afterClear.dirty === false && !(await confirmOpen(cleared)),
+      JSON.stringify(afterClear));
+    check('clear example: the banner goes away and the page says what happened',
+      !(await bannerShown(cleared)) && (await cleared.evaluate(() => document.getElementById('file-status').textContent)) === 'The example is cleared. Add your own numbers.');
+    check('clear example: no page errors', cleared.errors.length === 0, cleared.errors.join('\n'));
+    await cleared.close();
+
+    // These Are Mine: same numbers, now the teacher's own, and not saved yet.
+    const mine = await openPage(browser);
+    const stripBefore = (await stripText(mine)).replace(/^Example /, '');
+    await mine.click('#btn-mine');
+    await settle(mine);
+    const kept = await snapshot(mine);
+    check('these are mine: the numbers stay as they were', same(kept.data, example.data) && (await stripText(mine)) === stripBefore,
+      `summary before: ${stripBefore}\nsummary after:  ${await stripText(mine)}`);
+    check('these are mine: the plan is no longer marked as the example', kept.isExample === false && !(await bannerShown(mine))
+      && (await mine.evaluate(() => [...document.querySelectorAll('[data-example-tag]')].every((t) => t.hidden))));
+    check('these are mine: the numbers count as not saved yet', kept.dirty === true
+      && /not saved/.test(await mine.evaluate(() => document.getElementById('btn-save').textContent)));
+    mine.onDialog(() => false); // answer "stay on the page"
+    await mine.close({ runBeforeUnload: true });
+    check('these are mine: closing now brings up the browser warning', mine.closed === false && mine.dialogs.filter((d) => d.type === 'beforeunload').length === 1, JSON.stringify(mine.dialogs));
+    const mineSaved = await saveAndRead(mine);
+    check('these are mine: Save writes them as the teacher\'s own numbers', !!mineSaved.json && mineSaved.json.isExample === false && same(mineSaved.json.data, example.data),
+      mineSaved.text.slice(0, 200));
+    check('these are mine: no page errors', mine.errors.length === 0, mine.errors.join('\n'));
+    mine.onDialog(null);
+    await mine.close();
+  } catch (err) { check('new, clear example, these are mine: ran to the end', false, err.stack || err); }
+
+  // ------------------------------------------------------------------ 8. The "not saved yet" question on New
+  try {
+    const page = await openPage(browser);
+    await typeSalary(page, '61000');
+    const working = await snapshot(page);
+    const stripWorking = await stripText(page);
+    const unchanged = async () => same(await snapshot(page), working) && (await stripText(page)) === stripWorking && (await fieldText(page, 'f-salary')) === '61,000';
+
+    await page.click('#btn-new');
+    const asked = await confirmOpen(page);
+    const words = await page.evaluate(() => ({ title: document.getElementById('dlg-confirm-title').textContent, text: document.getElementById('dlg-confirm-text').textContent }));
+    check('new, not saved: the page asks before replacing the numbers', asked && words.title === 'Your Changes Are Not Saved'
+      && words.text === 'Starting new replaces the numbers on the page. They have not been saved to a file yet.', JSON.stringify(words));
+    check('new, not saved: nothing changes while the question is up', await unchanged());
+    await page.click('#confirm-cancel');
+    check('new, not saved: Cancel closes the question and keeps the work', !(await confirmOpen(page)) && (await unchanged()), JSON.stringify(await snapshot(page)));
+
+    await page.click('#btn-new');
+    await page.press('Escape');
+    await settle(page);
+    check('new, not saved: Escape closes the question and keeps the work', !(await confirmOpen(page)) && (await unchanged()), JSON.stringify(await snapshot(page)));
+
+    await page.click('#btn-clear-example');
+    const clearWords = await page.evaluate(() => document.getElementById('dlg-confirm-text').textContent);
+    check('clear example, not saved: the page asks first too', (await confirmOpen(page)) && /^Clearing the example replaces/.test(clearWords), clearWords);
+    await page.click('#confirm-cancel');
+
+    await page.click('#btn-new');
+    await page.click('#confirm-go');
+    await settle(page);
+    const gone = await snapshot(page);
+    check('new, not saved: Continue Without Saving starts a blank plan', !(await confirmOpen(page)) && same(gone.data, BLANK) && gone.dirty === false && gone.isExample === false, JSON.stringify(gone));
+    check('new, not saved: nothing was downloaded on the way', page._finished.length === 0);
+    check('new, not saved: no page errors', page.errors.length === 0, page.errors.join('\n'));
+    await page.close();
+
+    const saver = await openPage(browser);
+    await typeSalary(saver, '61000');
+    await saver.click('#btn-new');
+    await saver.click('#confirm-save');
+    const got = await saver.waitForDownload({ timeout: 10000 });
+    let kept = null;
+    try { kept = JSON.parse(fs.readFileSync(got.path, 'utf8')); } catch { /* reported below */ }
+    await settle(saver);
+    const after = await snapshot(saver);
+    check('new, not saved: Save First downloads the numbers that were on the page', !!kept && kept.app === 'full-credit-ky' && same(kept.data, working.data), JSON.stringify(kept).slice(0, 200));
+    check('new, not saved: Save First then starts a blank plan', !(await confirmOpen(saver)) && same(after.data, BLANK) && after.dirty === false, JSON.stringify(after));
+    check('new, not saved, Save First: no page errors', saver.errors.length === 0, saver.errors.join('\n'));
+    await saver.close();
+  } catch (err) { check('new, not saved: ran to the end', false, err.stack || err); }
+
+  // ------------------------------------------------------------------ 9. The "not saved yet" question on Open
+  try {
+    const page = await openPage(browser);
+    await page.interceptFileChooser();
+    const noChooser = async () => { try { await page.waitForFileChooser({ timeout: 600 }); return false; } catch { return true; } };
+    const example = await snapshot(page);
+    const planFile = path.join(tmp, 'plan-70000.json');
+    fs.writeFileSync(planFile, JSON.stringify({ app: 'full-credit-ky', version: 1, savedAt: '2026-11-01T12:00:00.000Z', isExample: false, data: { ...example.data, salary: 70000 } }, null, 2));
+    const junk = path.join(tmp, 'junk-2.json');
+    fs.writeFileSync(junk, 'this is not a saved plan {{{');
+
+    await page.click('#btn-open');
+    let chooser = await page.waitForFileChooser().catch(() => null);
+    check('open: with nothing unsaved the file chooser comes up without a question', !!chooser && !(await confirmOpen(page)));
+    await settle(page);
+    check('open: closing the file chooser without a file changes nothing', same(await snapshot(page), example));
+
+    await typeSalary(page, '61000');
+    const working = await snapshot(page);
+    await page.click('#btn-open');
+    const words = await page.evaluate(() => document.getElementById('dlg-confirm-text').textContent);
+    check('open, not saved: the page asks before the file chooser comes up', (await confirmOpen(page)) && (await noChooser())
+      && words === 'Opening a file replaces the numbers on the page. They have not been saved to a file yet.', words);
+    await page.click('#confirm-cancel');
+    check('open, not saved: Cancel closes the question, brings up no file chooser and keeps the work',
+      !(await confirmOpen(page)) && (await noChooser()) && same(await snapshot(page), working), JSON.stringify(await snapshot(page)));
+
+    await page.click('#btn-open');
+    await page.click('#confirm-go');
+    chooser = await page.waitForFileChooser().catch(() => null);
+    check('open, not saved: Continue Without Saving brings up the file chooser', !!chooser && !(await confirmOpen(page)));
+    await settle(page);
+    check('open, not saved: closing the file chooser without a file keeps the work and the unsaved mark', same(await snapshot(page), working));
+
+    await page.click('#btn-open');
+    await page.click('#confirm-go');
+    chooser = await page.waitForFileChooser().catch(() => null);
+    if (chooser) await chooser.accept(planFile);
+    await page.waitFor(() => window.fullCreditKY.snapshot().data.salary === 70000, { timeout: 4000 }).catch(() => {});
+    await settle(page);
+    const opened = await snapshot(page);
+    check('open, not saved: the chosen file replaces the numbers', opened.data.salary === 70000 && opened.dirty === false && opened.isExample === false
+      && (await fieldText(page, 'f-salary')) === '70,000', JSON.stringify(opened));
+    check('open, not saved: nothing was downloaded on the way', page._finished.length === 0);
+
+    await typeSalary(page, '64000');
+    const second = await snapshot(page);
+    await page.click('#btn-open');
+    await page.click('#confirm-save');
+    const got = await page.waitForDownload({ timeout: 10000 }).catch(() => null);
+    let kept = null;
+    try { kept = JSON.parse(fs.readFileSync(got.path, 'utf8')); } catch { /* reported below */ }
+    chooser = await page.waitForFileChooser().catch(() => null);
+    check('open, not saved: Save First downloads the numbers that were on the page', !!kept && same(kept.data, second.data), JSON.stringify(kept).slice(0, 200));
+    check('open, not saved: Save First then brings up the file chooser', !!chooser && !(await confirmOpen(page)));
+    const savedState = await snapshot(page);
+    check('open, not saved: after Save First the numbers count as saved', savedState.dirty === false && savedState.data.salary === 64000, JSON.stringify(savedState));
+    if (chooser) await chooser.accept(junk);
+    let shown = true;
+    try { await page.waitFor(() => document.getElementById('dlg-msg').open, { timeout: 4000 }); } catch { shown = false; }
+    check('open, not saved: a file that is not a plan, picked in the chooser, is rejected and the work stays',
+      shown && same(await snapshot(page), savedState) && /have not been changed/.test((await messageText(page)).text), JSON.stringify(await messageText(page)));
+    check('open, not saved: no page errors', page.errors.length === 0, page.errors.join('\n'));
+    await page.close();
+  } catch (err) { check('open, not saved: ran to the end', false, err.stack || err); }
 } finally {
   await browser.close();
   fs.rmSync(tmp, { recursive: true, force: true });

@@ -273,7 +273,7 @@ class Page {
   constructor(browser, targetId, sessionId) {
     Object.assign(this, { console: [], errors: [], requests: [], failedRequests: [], dialogs: [], closed: false, targetId });
     Object.assign(this, { _browser: browser, _sessionId: sessionId, _frames: new Set([targetId]), _adopted: new Set(), _urls: new Map() });
-    Object.assign(this, { _loaded: new Set(), _loads: 0, _dismissed: 0, _finished: [], _watchers: new Set(), _policy: null, _dsf: 1 });
+    Object.assign(this, { _loaded: new Set(), _loads: 0, _dismissed: 0, _finished: [], _choosers: [], _watchers: new Set(), _policy: null, _dsf: 1 });
   }
 
   _send(method, params = {}, timeout = CALL_TIMEOUT) {
@@ -307,6 +307,8 @@ class Page {
       this._browser._dropSession(p.sessionId);
     } else if (method === 'Page.javascriptDialogOpening') {
       this._answerDialog(p);
+    } else if (method === 'Page.fileChooserOpened') {
+      this._choosers.push(p);
     } else if (method === 'Inspector.targetCrashed') {
       this.errors.push('The page crashed');
     }
@@ -511,6 +513,25 @@ class Page {
     const { result } = await this._send('Runtime.evaluate', { expression: `document.querySelector(${JSON.stringify(selector)})` });
     if (!result.objectId) throw new Error(`setInputFiles: no element matches ${selector}`);
     await this._send('DOM.setFileInputFiles', { files: paths, objectId: result.objectId });
+  }
+
+  /** Keep the system file dialog from opening. Each time the page asks for one, the request is kept for waitForFileChooser. */
+  async interceptFileChooser(enabled = true) { await this._send('Page.setInterceptFileChooserDialog', { enabled }); }
+
+  /**
+   * Needs interceptFileChooser() first. Resolves with the oldest file chooser the page asked for and not returned before:
+   * { mode, accept(files) }. Not calling accept is the same as pressing Cancel in the dialog. Rejects when none opens in time.
+   */
+  async waitForFileChooser({ timeout = 3000 } = {}) {
+    const asked = await this._until(() => this._choosers.shift(), timeout, `waitForFileChooser: no file chooser opened within ${timeout} ms`);
+    return {
+      mode: asked.mode,
+      accept: async (files) => {
+        const paths = [].concat(files).map((file) => path.resolve(file));
+        for (const file of paths) if (!fs.existsSync(file)) throw new Error(`file chooser: file not found: ${file}`);
+        await this._send('DOM.setFileInputFiles', { files: paths, backendNodeId: asked.backendNodeId });
+      },
+    };
   }
 
   /** Browser-wide: downloads of every page land in dir, saved under their download GUID (no extension). */
