@@ -21,7 +21,8 @@
 //      the ruler, the summary strip and the step buttons are all on screen without scrolling. At 390 by 664 everything
 //      through the ruler is. A blank page shows its prompt in place of the number and hides the ruler. More works on a phone.
 //  15. The ruler: it and Step 1's chart, buttons and table stay in step both ways, and arrow keys move it one year.
-//  16. Ctrl+S and Cmd+S download the plan, the same as the Save button. About carries the line about the hand-worked cases.
+//  16. Ctrl+S and Cmd+S download the plan, the same as the Save button. About carries the line about the automated checks,
+//      and the name people read is "Full Credit".
 
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -1311,8 +1312,9 @@ try {
     check('Ctrl+S: a plain S, or Ctrl+Shift+S, does not save', page._finished.length === 0, `downloads: ${page._finished.length}`);
     await page.click('.foot [data-open="dlg-about"]');
     const about = await page.evaluate(() => [...document.querySelectorAll('#dlg-about .dlg__body p')].map((p) => p.textContent.trim()));
-    check('about: it says the pension math is checked against more than 100 hand-worked cases',
-      about.includes('The pension math is checked against more than 100 hand-worked cases.'), about.slice(0, 3).join('\n'));
+    check('about: it says how the math and the page are checked, and no longer speaks of hand-worked cases',
+      about.includes('The math runs through more than 100 automated checks against the published TRS and Social Security rules, and the page through more than 300 browser checks.')
+      && !about.some((p) => /hand-worked/.test(p)), about.slice(0, 3).join('\n'));
     // The name people read is "Full Credit". The file names and the saved file's app id keep "full-credit-ky".
     const named = await page.evaluate(() => {
       const copy = document.body.cloneNode(true);
@@ -1331,6 +1333,14 @@ try {
 } finally {
   await browser.close();
   fs.rmSync(tmp, { recursive: true, force: true });
+}
+
+// About says "more than 100 automated checks" and "more than 300 browser checks". Count both, so the line stays true.
+{
+  const { spawnSync } = await import('node:child_process');
+  const out = spawnSync(process.execPath, [path.resolve(here, '..', 'test.js')], { encoding: 'utf8' }).stdout || '';
+  const engine = Number((out.match(/(\d+) passed, 0 failed/) || [])[1] || 0), browserChecks = passed + failed + 1;
+  check(`about: its numbers hold, with ${engine} engine checks passing in test.js and ${browserChecks} browser checks here`, engine > 100 && browserChecks > 300, out.slice(-200));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);
