@@ -17,8 +17,10 @@
 //  11. A blank page shows no amounts, and fills in cleanly one box at a time.
 //  12. Show The Example brings the example back from a blank page, and asks first when numbers are not saved.
 //  13. Nothing scrolls sideways at 320 or 390 wide, in any step, for the example, a blank page and four other teachers.
-//  14. The first screen: at 1366 by 650 and at 390 by 664 the name, who the page is for, the for-education-only line,
-//      the summary strip and the whole Step 1 result are on screen without scrolling, for the example and for a blank page.
+//  14. The first screen: at 1366 by 650 the name, the Built For line, the for-education line, the big number, the sentence,
+//      the ruler, the summary strip and the step buttons are all on screen without scrolling. At 390 by 664 everything
+//      through the ruler is. A blank page shows its prompt in place of the number and hides the ruler. More works on a phone.
+//  15. The ruler: it and Step 1's chart, buttons and table stay in step both ways, and arrow keys move it one year.
 
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -130,7 +132,7 @@ async function oddText(page, n) {
   await settle(page);
   return page.evaluate((i) => {
     const re = /NaN|undefined|Infinity|\bnull\b|\[object|\$-|-\$/, found = [];
-    for (const root of [document.getElementById('strip'), document.getElementById('step-' + i)]) {
+    for (const root of [document.querySelector('.book'), document.getElementById('strip'), document.getElementById('step-' + i)]) {
       for (const el of root.querySelectorAll('*')) {
         for (const a of el.attributes) if (a.name !== 'class' && re.test(a.value)) found.push(`<${el.tagName.toLowerCase()} ${a.name}="${a.value.slice(0, 80)}">`);
       }
@@ -348,7 +350,7 @@ try {
 
     // These Are Mine: same numbers, now the teacher's own, and not saved yet.
     const mine = await openPage(browser);
-    const stripBefore = (await stripText(mine)).replace(/^Example /, '');
+    const stripBefore = (await stripText(mine)).replace(' Example ', ' ');
     await mine.click('#btn-mine');
     await settle(mine);
     const kept = await snapshot(mine);
@@ -793,7 +795,9 @@ try {
     await page.waitFor(() => window.fullCreditKY.snapshot().data.salary === null, { timeout: 4000 }).catch(() => {});
     await settle(page);
     const bad = [], texts = [];
-    for (const n of [1, 2, 3]) { bad.push(...(await oddText(page, n)).map((b) => `Step ${n}: ${b}`)); texts.push(await stepText(page, n)); }
+    // Step 1 says what it still needs at the top of the page, in place of the big number. Steps 2 and 3 say it in their own panels.
+    const firstPage = await page.evaluate(() => document.querySelector('.book .page').innerText.split(/\s+/).join(' '));
+    for (const n of [1, 2, 3]) { bad.push(...(await oddText(page, n)).map((b) => `Step ${n}: ${b}`)); texts.push((n === 1 ? firstPage + ' ' : '') + await stepText(page, n)); }
     const strip = await stripTiles(page);
     check('blank page: a blank plan opens from a file', same((await snapshot(page)).data, BLANK));
     check('blank page: no NaN, undefined or broken amount in any step', bad.length === 0, bad.join('\n'));
@@ -915,7 +919,7 @@ try {
           await settle(page);
           const over = await page.evaluate(() => {
             const root = document.documentElement, limit = root.clientWidth;
-            const out = [...document.querySelectorAll('section.step:not([hidden]) *, #strip *, header *, footer *')].filter((el) => {
+            const out = [...document.querySelectorAll('section.step:not([hidden]) *, #strip *, header *, .book *, nav.steps *, footer *')].filter((el) => {
               const r = el.getBoundingClientRect();
               if (!r.width || !r.height || r.right <= limit + 1) return false;
               for (let p = el.parentElement; p; p = p.parentElement) { const o = getComputedStyle(p).overflowX; if (o === 'auto' || o === 'scroll' || o === 'hidden') return false; }
@@ -958,6 +962,7 @@ try {
   // ------------------------------------------------------------------ 14. The first screen
   // A first-time visitor should see the answer without scrolling. The two sizes are a 768-tall laptop and a phone,
   // each with the browser's own bars taken off. "On screen" means wholly inside the window and not covered by anything.
+  // On the laptop that is everything down to the step buttons. On the phone it is everything through the ruler.
   try {
     const sizes = [['a 1366 by 650 laptop screen', 1366, 650, false], ['a 390 by 664 phone screen', 390, 664, true]];
     for (const [label, width, height, mobile] of sizes) {
@@ -966,66 +971,85 @@ try {
         await page.goto(PAGE_URL);
         await page.waitFor(() => !!(window.fullCreditKY && document.getElementById('f-salary')));
         if (state === 'a blank page') {
-          // New puts the cursor in the first box, which scrolls a phone down to it. The first screen is the top of the page.
+          // New puts the cursor in the first box, which scrolls the page down to it. The first screen is the top of the page.
           await page.click('#btn-new');
           await settle(page);
           await page.evaluate(() => { document.activeElement.blur(); window.scrollTo(0, 0); });
         }
         await settle(page);
-        const seen = await page.evaluate(() => {
-          const vh = window.innerHeight, vw = document.documentElement.clientWidth;
-          const onScreen = (el) => {
+        const seen = await page.evaluate((blank, wide) => {
+          const vh = window.innerHeight, vw = document.documentElement.clientWidth, q = (s) => document.querySelector(s);
+          // below: how far the piece reaches past its own box (the ruler's marker stands 8px proud of the ruler).
+          const onScreen = (el, below = 0) => {
             if (!el) return 'is not on the page';
             const r = el.getBoundingClientRect();
             if (!r.width || !r.height) return 'is hidden';
             if (r.top < -0.5 || r.left < -0.5 || r.right > vw + 0.5) return `is partly off the screen (left ${Math.round(r.left)}, top ${Math.round(r.top)}, right ${Math.round(r.right)})`;
-            if (r.bottom > vh + 0.5) return `ends at ${Math.round(r.bottom)}, below the bottom edge at ${vh}`;
+            if (r.bottom + below > vh + 0.5) return `ends at ${Math.round(r.bottom + below)}, below the bottom edge at ${vh}`;
             const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
             return hit && (el === hit || el.contains(hit) || hit.contains(el)) ? '' : 'is covered by something else';
           };
-          const parts = {
-            'the name': document.querySelector('.brand span'),
-            'the line saying who it is for': document.getElementById('who'),
-            'the for-education-only line': document.querySelector('#notice-top strong'),
-            'the summary strip': document.getElementById('strip'),
-          };
-          const problems = Object.entries(parts).map(([name, el]) => [name, onScreen(el)]).filter(([, why]) => why).map(([name, why]) => `${name} ${why}`);
-          const results = [...document.querySelectorAll('#s1-lead .result')].filter((el) => el.getClientRects().length);
-          const bottom = results.length ? Math.max(...results.map((el) => el.getBoundingClientRect().bottom)) : null;
-          const tabs = document.querySelector('nav.steps').getBoundingClientRect();
+          const parts = [['the name', q('.plate h1')], ['the Built For line', q('#built-for')], ['the for-education line', q('#notice-top .bar__note')]];
+          if (blank) parts.push(['the blank-state prompt', q('#hero-prompt')], ['the line saying what the page still needs', q('#hero-say')]);
+          else parts.push(['the big number', q('#hero-num')], ['its unit', q('#hero-unit')], ['the sentence', q('#hero-say')], ['the ruler\'s label', q('.pick label')], ['the ruler', q('.ruler'), 8]);
+          if (wide) parts.push(['the summary strip', q('#strip')], ['the step buttons', q('nav.steps')]);
+          const text = (s) => (q(s) ? q(s).textContent.replace(/\s+/g, ' ').trim() : null), shown = (s) => !!q(s) && q(s).getClientRects().length > 0;
+          const cover = q('.cover').getBoundingClientRect(), leaf = q('.page').getBoundingClientRect(), bar = q('.bar__note').getBoundingClientRect(), nav = q('.bar__nav').getBoundingClientRect();
+          const ruler = q('.ruler').getBoundingClientRect();
           return {
-            vh, scrollY: window.scrollY, problems, bottom, text: results.map((el) => el.textContent).join(' '),
-            resultProblems: results.map(onScreen).filter(Boolean),
-            name: (parts['the name'] || {}).textContent, who: (parts['the line saying who it is for'] || {}).textContent, notice: (parts['the for-education-only line'] || {}).textContent,
-            tabsFirst: results.length ? tabs.bottom <= results[0].getBoundingClientRect().top : null,
-            sideways: document.documentElement.scrollWidth - vw,
+            vh, scrollY: window.scrollY, sideways: document.documentElement.scrollWidth - vw,
+            problems: parts.map(([name, el, below]) => [name, onScreen(el, below)]).filter(([, why]) => why).map(([name, why]) => `${name} ${why}`),
+            room: Math.round(vh - (blank ? q('#hero-say').getBoundingClientRect().bottom : wide ? q('nav.steps').getBoundingClientRect().bottom : ruler.bottom + 8)),
+            name: text('.plate h1'), lede: text('.plate__lede'), builtFor: text('#built-for'), notice: text('#notice-top .bar__note strong'),
+            num: text('#hero-num'), unit: text('#hero-unit'), say: text('#hero-say'), prompt: text('#hero-prompt'),
+            numShown: shown('#hero-num'), promptShown: shown('#hero-prompt'), rulerShown: shown('.ruler'), nextShown: shown('#hero-next'),
+            exampleLine: shown('#example-banner') ? text('#example-text') : '', lead: text('#s1-lead'),
+            coverBesidePage: cover.right <= leaf.left + 1 && Math.abs(cover.top - leaf.top) < 2, coverAbovePage: cover.bottom <= leaf.top + 1,
+            noticeBesideButtons: bar.right <= nav.left && bar.top < nav.bottom && nav.top < bar.bottom, noticeAboveButtons: bar.bottom <= nav.top + 1,
+            marble: !!q('.cover svg.marble filter feTurbulence') && shown('.cover svg.marble'),
+            wideShown: [...document.querySelectorAll('.bar__wide')].filter((b) => b.getClientRects().length).map((b) => b.textContent), moreShown: shown('#btn-more'),
           };
-        });
-        const wantStart = state === 'the example' ? 'Teaching until 55 earns you 32 years of service credit and a pension of about $3,342 a month for life.' : 'Add your numbers to see what your teaching years have earned.';
-        check(`first screen, ${state} on ${label}: the name, who it is for, the education line and the summary are on screen`,
-          seen.scrollY === 0 && seen.problems.length === 0 && seen.sideways <= 0 && seen.name === 'Full Credit KY' && seen.notice === 'For education only.'
-          && seen.who === 'For Kentucky public school teachers (K-12) in the Teachers\' Retirement System (TRS).', seen.problems.join('\n') || JSON.stringify(seen));
-        check(`first screen, ${state} on ${label}: the whole Step 1 result is above the bottom edge`,
-          seen.scrollY === 0 && seen.bottom !== null && seen.bottom <= seen.vh && seen.resultProblems.length === 0 && seen.text.startsWith(wantStart),
-          `the result ends at ${seen.bottom === null ? 'nowhere' : Math.round(seen.bottom * 10) / 10}; the screen is ${seen.vh} tall\n${seen.resultProblems.join('\n')}\n"${seen.text.slice(0, 120)}"`);
-        if (seen.bottom !== null) { const room = Math.round((seen.vh - seen.bottom) * 10) / 10; console.log(`      the result ends ${Math.abs(room)}px ${room >= 0 ? 'above' : 'below'} the bottom edge`); }
+        }, state === 'a blank page', !mobile);
+        const through = mobile ? 'everything through the ruler' : 'everything down to the step buttons';
+        check(`first screen, ${state} on ${label}: ${state === 'the example' ? through : 'the label and the blank-state prompt'} is on screen`,
+          seen.scrollY === 0 && seen.problems.length === 0 && seen.sideways <= 0, seen.problems.join('\n') || JSON.stringify(seen));
+        console.log(`      the last piece ends ${Math.abs(seen.room)}px ${seen.room >= 0 ? 'above' : 'below'} the bottom edge`);
+        check(`first screen, ${state} on ${label}: the label holds the name, the two sentences and the Built For line`,
+          seen.name === 'Full Credit' && /^Built for .+\.$/.test(seen.builtFor || '') && seen.notice === 'For education only.' && seen.marble
+          && seen.lede === 'Kentucky teachers earn a pension instead of Social Security. See what yours is worth, what changes if you leave, and how to cover the rest.', JSON.stringify(seen));
+        check(`first screen, ${state} on ${label}: the cover sits ${mobile ? 'on top of' : 'to the left of'} the page, and the top line ${mobile ? 'wraps above the buttons with the less-used ones under More' : 'is one bar with every button'}`,
+          mobile ? seen.coverAbovePage && seen.noticeAboveButtons && seen.moreShown && seen.wideShown.length === 0
+            : seen.coverBesidePage && seen.noticeBesideButtons && !seen.moreShown && same(seen.wideShown, ['Rules And Sources', 'About']), JSON.stringify(seen));
         if (state === 'the example') {
-          check(`first screen on ${label}: the step buttons sit ${mobile ? 'below' : 'above'} the result`, seen.tabsFirst === !mobile, `step buttons above the result: ${seen.tabsFirst}`);
-          // Scroll to the foot of the page, then go on to Step 2 with the Next button there. The summary and the top of Step 2 must come back.
+          check(`first screen on ${label}: Step 1's result is one big number, its unit and one sentence`,
+            seen.num === '$3,342' && seen.unit === 'a month' && seen.numShown && !seen.promptShown && !seen.nextShown && seen.exampleLine === 'Example numbers, not yours.'
+            && seen.say === 'Teaching until 55 earns you 32 years of service credit and a pension of about $3,342 a month for life.', JSON.stringify(seen));
+          check(`first screen on ${label}: the Step 1 panel does not say the result again`, !/Teaching until 55|a pension of about \$3,342/.test(seen.lead)
+            && seen.lead.startsWith('This pension is more than the $2,034 a month Social Security would pay on the same salary, and it starts at 55 instead of 67.'), seen.lead);
+          // From the top of the page, Step 2 starts below the first screen. Picking it must bring it up.
+          await page.click('.stepbtn[data-step="2"]');
+          await settle(page);
+          const where = () => page.evaluate(() => {
+            const strip = document.getElementById('strip').getBoundingClientRect(), lead = document.querySelector('#s2-lead .result').getBoundingClientRect(), tabs = document.querySelector('nav.steps').getBoundingClientRect();
+            return { stripTop: Math.round(strip.top), stripBottom: Math.round(strip.bottom), tabsTop: Math.round(tabs.top), leadTop: Math.round(lead.top), leadBottom: Math.round(lead.bottom), vh: window.innerHeight,
+              current: document.querySelector('.stepbtn[aria-current="step"]').dataset.step, focus: document.activeElement && document.activeElement.id,
+              tabsInMain: document.querySelector('nav.steps').parentElement.parentElement.id === 'main', bannerInBook: !!document.querySelector('.book #example-banner') };
+          });
+          const picked = await where();
+          const atRest = (m) => m.stripTop >= 0 && m.stripTop <= 8 && m.tabsTop >= m.stripBottom && m.leadTop >= m.stripBottom && m.leadBottom <= m.vh && m.current === '2' && m.focus === 'step-2-title';
+          check(`first screen on ${label}: picking Step 2 from the top of the page brings the summary and the Step 2 result on screen`, atRest(picked), JSON.stringify(picked));
+          // Scroll to the foot of Step 1, then go on to Step 2 with the Next button there. The summary and the top of Step 2 must come back.
+          await page.click('.stepbtn[data-step="1"]');
           await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
           await page.click('#pager-next');
           await settle(page);
-          const moved = await page.evaluate(() => {
-            const strip = document.getElementById('strip').getBoundingClientRect(), lead = document.querySelector('#s2-lead .result').getBoundingClientRect();
-            const two = document.getElementById('step-2');
-            return { stripTop: Math.round(strip.top), stripBottom: Math.round(strip.bottom), leadTop: Math.round(lead.top), leadBottom: Math.round(lead.bottom), vh: window.innerHeight,
-              tabsInStep: two.contains(document.querySelector('nav.steps')), bannerInStep: two.contains(document.getElementById('example-banner')),
-              bannerSeen: document.getElementById('example-banner').getClientRects().length > 0, current: document.querySelector('.stepbtn[aria-current="step"]').dataset.step,
-              focus: document.activeElement && document.activeElement.id };
-          });
-          check(`first screen on ${label}: going on to Step 2 from the foot of the page brings the summary and the Step 2 result back on screen`,
-            moved.stripTop === 0 && moved.leadTop >= moved.stripBottom && moved.leadBottom <= moved.vh && moved.current === '2' && moved.focus === 'step-2-title', JSON.stringify(moved));
-          check(`first screen on ${label}: the step buttons and the example banner move with the step`, moved.tabsInStep && moved.bannerInStep && moved.bannerSeen, JSON.stringify(moved));
+          const moved = await where();
+          check(`first screen on ${label}: going on to Step 2 from the foot of the page brings the summary and the Step 2 result back on screen`, atRest(moved), JSON.stringify(moved));
+          check(`first screen on ${label}: the step buttons stay under the summary and the example line stays on the first page`, moved.tabsInMain && moved.bannerInBook, JSON.stringify(moved));
+        } else {
+          check(`first screen, ${state} on ${label}: the prompt stands in place of the number and the ruler is hidden`,
+            seen.prompt === 'Add your numbers to see what your teaching years have earned.' && seen.promptShown && !seen.numShown && !seen.rulerShown && !seen.nextShown && seen.lead === ''
+            && seen.say === 'The page still needs the year you were born, your years of service credit, the month and year you started in TRS and your yearly salary.', JSON.stringify(seen));
         }
         check(`first screen, ${state} on ${label}: no page errors`, page.errors.length === 0, page.errors.join('\n'));
         await page.close();
@@ -1038,30 +1062,225 @@ try {
       bottomSeen: document.getElementById('notice-bottom').getClientRects().length > 0 }));
     check('first screen: the full for-education-only text is still at the bottom and in About',
       kept.bottom.startsWith('For education only. ' + full) && kept.bottomSeen && kept.about.includes(full), JSON.stringify(kept).slice(0, 300));
-    const noticeAt = async (width) => {
-      const p = await browser.newPage({ width, height: 700 });
+    const noticeAt = async (width, mobile) => {
+      const p = await browser.newPage({ width, height: 700, mobile });
       await p.goto(PAGE_URL);
       await p.waitFor(() => !!window.fullCreditKY);
       const got = await p.evaluate(() => {
-        const n = document.getElementById('notice-top'), box = n.querySelector('.wrap'), style = getComputedStyle(box);
-        const inner = box.getBoundingClientRect().height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
-        return { text: n.innerText.replace(/\s+/g, ' ').trim(), lines: Math.round(inner / parseFloat(getComputedStyle(n).lineHeight)) };
+        const n = document.querySelector('#notice-top .bar__note');
+        return { text: n.innerText.replace(/\s+/g, ' ').trim(), lines: Math.round(n.getBoundingClientRect().height / parseFloat(getComputedStyle(n).lineHeight)) };
       });
       await p.close();
       return got;
     };
-    const wideNotice = await noticeAt(1366), narrowNotice = await noticeAt(390);
-    check('first screen: the top notice is one line, with the full sentence where it fits and the short one where it does not',
-      wideNotice.text === `For education only. ${full} Rules And Sources` && narrowNotice.text === 'For education only. Not advice. Rules And Sources' && wideNotice.lines === 1 && narrowNotice.lines === 1,
-      `${JSON.stringify(wideNotice)}\n${JSON.stringify(narrowNotice)}`);
+    const topLine = 'For education only. Not advice, and not connected to TRS or the Social Security Administration.';
+    const wideNotice = await noticeAt(1366, false), narrowNotice = await noticeAt(390, true);
+    check('first screen: the top line says the same thing at both sizes, on one line where it fits and wrapped on a phone',
+      wideNotice.text === topLine && narrowNotice.text === topLine && wideNotice.lines === 1 && narrowNotice.lines === 2, `${JSON.stringify(wideNotice)}\n${JSON.stringify(narrowNotice)}`);
     await page.emulateMedia({ media: 'print' });
-    const printed = await page.evaluate(() => ({ notice: document.getElementById('notice-top').innerText.replace(/\s+/g, ' ').trim(), example: document.getElementById('print-example').innerText.replace(/\s+/g, ' ').trim(),
-      banner: document.getElementById('example-banner').getClientRects().length, tabs: document.querySelector('nav.steps').getClientRects().length }));
-    check('first screen: a printed page carries the full notice and the example line at the top, and leaves out the buttons',
-      printed.notice === `For education only. ${full}` && printed.example.startsWith('Example. These numbers belong to a made-up teacher') && printed.banner === 0 && printed.tabs === 0, JSON.stringify(printed));
+    const printed = await page.evaluate(() => {
+      const seen = (s) => document.querySelector(s).getClientRects().length;
+      return { notice: document.querySelector('#notice-top .bar__note').innerText.replace(/\s+/g, ' ').trim(), example: document.getElementById('print-example').innerText.replace(/\s+/g, ' ').trim(),
+        banner: seen('#example-banner'), tabs: seen('nav.steps'), files: seen('.bar__nav'), marble: seen('.cover svg.marble'), ruler: seen('.ruler'),
+        name: seen('.plate h1'), builtFor: seen('#built-for'), num: seen('#hero-num'), say: seen('#hero-say'), coverPaint: getComputedStyle(document.querySelector('.cover')).backgroundColor };
+    });
+    check('first screen: a printed page carries the full notice, the label, the example line and the result, and leaves out the buttons and the ruler',
+      printed.notice === `For education only. ${full}` && printed.example.startsWith('Example. These numbers belong to a made-up teacher') && printed.banner === 0 && printed.tabs === 0 && printed.files === 0
+      && printed.ruler === 0 && printed.name > 0 && printed.builtFor > 0 && printed.num > 0 && printed.say > 0, JSON.stringify(printed));
+    check('first screen: the marbled texture is hidden when printing', printed.marble === 0 && /rgba\(0, 0, 0, 0\)|transparent/.test(printed.coverPaint), JSON.stringify(printed));
     await page.emulateMedia({});
     await page.close();
+
+    // On a phone the less-used buttons are under More.
+    const phone = await browser.newPage({ width: 390, height: 664, mobile: true });
+    await phone.goto(PAGE_URL);
+    await phone.waitFor(() => !!window.fullCreditKY);
+    const menu = () => phone.evaluate(() => ({ open: !document.getElementById('more-menu').hidden, expanded: document.getElementById('btn-more').getAttribute('aria-expanded'),
+      items: [...document.querySelectorAll('#more-menu button')].filter((b) => b.getClientRects().length).map((b) => b.textContent),
+      about: document.getElementById('dlg-about').open, rules: document.getElementById('dlg-rules').open, focus: document.activeElement && document.activeElement.id }));
+    const shut = await menu();
+    await phone.click('#btn-more');
+    const opened = await menu();
+    check('more: on a phone, More opens a short menu with Rules And Sources and About', !shut.open && shut.expanded === 'false' && opened.open && opened.expanded === 'true' && same(opened.items, ['Rules And Sources', 'About']),
+      `${JSON.stringify(shut)}\n${JSON.stringify(opened)}`);
+    await phone.press('Escape');
+    const escaped = await menu();
+    check('more: Escape shuts the menu and goes back to More', !escaped.open && escaped.expanded === 'false' && escaped.focus === 'btn-more', JSON.stringify(escaped));
+    await phone.click('#btn-more');
+    await phone.click('#more-menu [data-open="dlg-about"]');
+    const inAbout = await menu();
+    await phone.click('#dlg-about [data-close]');
+    await settle(phone); // focus goes back when the dialog's close event runs, a moment after the click
+    const afterAbout = await menu();
+    check('more: About opens from the menu, the menu shuts, and closing About goes back to More', inAbout.about && !inAbout.open && !afterAbout.about && afterAbout.focus === 'btn-more',
+      `${JSON.stringify(inAbout)}\n${JSON.stringify(afterAbout)}`);
+    await phone.click('#btn-more');
+    await phone.click('#hero-say');
+    check('more: a tap anywhere else shuts the menu', !(await menu()).open);
+    check('more: no page errors', phone.errors.length === 0, phone.errors.join('\n'));
+    await phone.close();
   } catch (err) { check('first screen: ran to the end', false, err.stack || err); }
+
+  // ------------------------------------------------------------------ 15. The ruler
+  // The ruler at the top and Step 1's chart, buttons and table set the same age. Whichever one moves, the others follow.
+  try {
+    const page = await openPage(browser);
+    const EXAMPLE = (await snapshot(page)).data;
+    const look = () => page.evaluate(() => {
+      const r = document.getElementById('ruler-age'), flat = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : ''), shown = (n) => !!n && n.getClientRects().length > 0;
+      const span = Math.max(1, Number(r.max) - Number(r.min));
+      return {
+        ruler: Number(r.value), min: Number(r.min), max: Number(r.max), step: r.step, type: r.type, says: r.getAttribute('aria-valuetext'),
+        label: flat(document.querySelector('label[for="ruler-age"]')), described: flat(document.getElementById(r.getAttribute('aria-describedby'))),
+        box: document.getElementById('f-retireAge').value, chart: document.querySelector('#c1-plot svg').getAttribute('aria-label'),
+        chartPick: flat(document.querySelector('#c1-plot svg text.t-halo')), pressed: [...document.querySelectorAll('#c1-table .agebtn[aria-pressed="true"]')].map((b) => b.textContent),
+        tableAges: [...document.querySelectorAll('#c1-table .agebtn')].map((b) => Number(b.textContent)),
+        num: shown(document.getElementById('hero-num')) ? flat(document.getElementById('hero-num')) : '', unit: shown(document.getElementById('hero-unit')) ? flat(document.getElementById('hero-unit')) : '',
+        say: flat(document.getElementById('hero-say')), next: shown(document.getElementById('hero-next')), stripPension: flat(document.getElementById('strip-pension')),
+        held: window.fullCreditKY.snapshot().data.retireAge, focus: document.activeElement && document.activeElement.id,
+        ticks: document.querySelectorAll('#ruler-ticks i').length, numbers: [...document.querySelectorAll('#ruler-ticks i span')].map((n) => Number(n.textContent)),
+        flags: [...document.querySelectorAll('#ruler-flags .flag')].filter((f) => !f.hidden).map((f) => [Math.round(Number(r.min) + parseFloat(f.style.left) / 100 * span), flat(f)]),
+      };
+    });
+    const pensionAt = (data, age) => { const w = workOut({ ...data, retireAge: age }); return TG.pensionAt(w.s, age); };
+    // Every piece of the page that shows the stopping age agrees on this age and on calc.js's pension for it.
+    const agrees = (got, age, data = EXAMPLE) => {
+      const p = pensionAt(data, age), amount = usd(p.monthly);
+      return got.ruler === age && got.held === age && got.box === String(age) && same(got.pressed, [String(age)]) && got.chart.includes(`At ${age}: `)
+        && (p.monthly >= 0.5 && p.vested ? got.num === amount && got.chart.includes(`At ${age}: ${amount} a month`) && got.says === `Stop teaching at ${age}, ${amount} a month${p.deferred ? ' from age ' + p.drawAge : ''}`
+          : got.num === '' && got.says === `Stop teaching at ${age}, no pension yet`);
+    };
+
+    const start = await look();
+    check('ruler: it is a real slider with a label, one year to a step, from today\'s age to the last age on the chart',
+      start.type === 'range' && start.step === '1' && start.min === 30 && start.max === 67 && start.max === start.tableAges[start.tableAges.length - 1]
+      && start.label === 'Slide the marker to the age you stop teaching.', JSON.stringify(start));
+    check('ruler: it starts on the age the page shows and speaks it with the pension', agrees(start, 55) && start.says === 'Stop teaching at 55, $3,342 a month', JSON.stringify(start));
+    check('ruler: a tick for every year and a number every five', start.ticks === 38 && same(start.numbers, [30, 35, 40, 45, 50, 55, 60, 65]), JSON.stringify(start.numbers));
+    check('ruler: three service milestones stand at the ages this teacher reaches them',
+      same(start.flags, [[33, '10 years'], [43, '20 years'], [50, '27 years, full pension']])
+      && start.described === 'Marked on the ruler: 10 years of service at age 33, 20 years of service at age 43 and 27 years of service and a full pension at age 50.', JSON.stringify(start.flags) + '\n' + start.described);
+
+    // Ruler to chart: arrow keys move the marker one year, and the chart, the buttons, the table and the big number follow.
+    await page.evaluate(() => document.getElementById('ruler-age').focus());
+    await page.press('ArrowRight');
+    await settle(page);
+    const right = await look();
+    check('ruler: the right arrow key moves it one year later', right.ruler === 56 && right.focus === 'ruler-age', JSON.stringify(right));
+    check('ruler to chart: the chart, the age box, the table, the big number and the summary follow the ruler',
+      agrees(right, 56) && right.chartPick === usd(pensionAt(EXAMPLE, 56).monthly) && right.stripPension === usd(pensionAt(EXAMPLE, 56).monthly) && (await snapshot(page)).dirty === true, JSON.stringify(right));
+    await page.press('ArrowLeft');
+    await page.press('ArrowLeft');
+    await settle(page);
+    const left = await look();
+    check('ruler: the left arrow key moves it one year earlier each time', agrees(left, 54), JSON.stringify(left));
+    await page.press('ArrowUp');
+    await settle(page);
+    const up = await look();
+    await page.press('ArrowDown');
+    await settle(page);
+    check('ruler: the up and down arrow keys move it one year too', agrees(up, 55) && agrees(await look(), 54), JSON.stringify(up));
+    await page.press('Home');
+    await settle(page);
+    const home = await look();
+    check('ruler: Home goes to today\'s age, where the pension waits, and the line that points to Step 2 shows',
+      agrees(home, 30) && home.unit === 'a month, from age 60' && home.next && home.says === `Stop teaching at 30, ${usd(pensionAt(EXAMPLE, 30).monthly)} a month from age 60`
+      && home.say.startsWith('If you stop teaching now, at 30, your 7 years of service credit stay in TRS.') && home.tableAges[0] === 30, JSON.stringify(home));
+    await page.press('ArrowRight');
+    await page.press('ArrowRight');
+    await page.press('ArrowRight');
+    await settle(page);
+    const waits = await look();
+    check('ruler: at 33 the pension waits until 60', agrees(waits, 33) && waits.unit === 'a month, from age 60' && waits.next
+      && waits.say === 'Stop teaching at 33 and your 10 years of service credit stay in TRS. They become a pension of about $351 a month for life, starting at 60.', JSON.stringify(waits));
+    await page.click('#hero-next button');
+    await settle(page);
+    check('ruler: the line that points to Step 2 goes there', (await snapshot(page)).step === 2);
+    await page.click('.stepbtn[data-step="1"]');
+    await page.evaluate(() => document.getElementById('ruler-age').focus());
+    await page.press('End');
+    await settle(page);
+    const end = await look();
+    check('ruler: End goes to the last age', agrees(end, 67) && !end.next && end.unit === 'a month', JSON.stringify(end));
+
+    // Chart to ruler: the one-year buttons, the age box, the table and the chart itself each move the ruler.
+    await page.click('#age-down');
+    await settle(page);
+    const down = await look();
+    check('chart to ruler: the One Year Earlier button moves the ruler', agrees(down, 66), JSON.stringify(down));
+    await page.click('#age-up');
+    await page.click('#age-up');
+    await settle(page);
+    const past = await look();
+    check('chart to ruler: past 67 the ruler grows with the chart, so the marker never leaves it', agrees(past, 68) && past.max === 68 && past.tableAges[past.tableAges.length - 1] === 68, JSON.stringify(past));
+    await page.type('#f-retireAge', '58', { clear: true });
+    await page.press('Tab');
+    await settle(page);
+    const typed = await look();
+    check('chart to ruler: an age typed in the box moves the ruler', agrees(typed, 58) && typed.max === 67, JSON.stringify(typed));
+    await page.evaluate(() => { document.querySelector('#c1 details.tview').open = true; });
+    await page.click('#c1-table .agebtn[data-fk="age-61"]');
+    await settle(page);
+    const tabled = await look();
+    check('chart to ruler: an age picked in the table moves the ruler', agrees(tabled, 61), JSON.stringify(tabled));
+    const firstBar = tabled.tableAges[0];
+    await page.click(`#c1-plot svg > g:nth-of-type(${52 - firstBar + 1}) .hit`);
+    await settle(page);
+    const charted = await look();
+    check('chart to ruler: an age picked on the chart moves the ruler', agrees(charted, 52), JSON.stringify(charted));
+    // A press on the ruler itself, as a finger or a mouse would: the marker jumps to the age under it.
+    const spot = await page.evaluate(() => {
+      const r = document.getElementById('ruler-age'), box = r.getBoundingClientRect(), thumb = parseFloat(getComputedStyle(r.closest('.pick')).getPropertyValue('--thumb'));
+      r.scrollIntoView({ block: 'center' });
+      const b = r.getBoundingClientRect(), age = 45, x = b.left + thumb / 2 + (age - Number(r.min)) / (Number(r.max) - Number(r.min)) * (b.width - thumb);
+      return { x, y: b.top + b.height / 2, age, width: box.width, thumb };
+    });
+    for (const [type, button, buttons] of [['mouseMoved', 'none', 0], ['mousePressed', 'left', 1], ['mouseReleased', 'left', 0]]) await page._send('Input.dispatchMouseEvent', { type, x: spot.x, y: spot.y, button, buttons, clickCount: 1 });
+    await settle(page);
+    const pressed = await look();
+    check('ruler: a press on the ruler moves the marker to the age under it, and the chart follows', agrees(pressed, 45), `${JSON.stringify(spot)}\n${JSON.stringify(pressed)}`);
+
+    // No pension to show: the sentence stays and the big number is dropped.
+    const early = { ...EXAMPLE, birthYear: 1999, entryYear: 2024, entryMonth: 8, service: 2, salary: 47000, retireAge: 28, leaveIn: null };
+    const earlyFile = path.join(tmp, 'early.json');
+    fs.writeFileSync(earlyFile, JSON.stringify({ app: 'full-credit-ky', version: 1, savedAt: '2026-11-01T12:00:00.000Z', isExample: false, data: early }, null, 2));
+    await openFile(page, earlyFile);
+    await page.waitFor(() => window.fullCreditKY.snapshot().data.service === 2, { timeout: 4000 }).catch(() => {});
+    await settle(page);
+    const none = await look(), wEarly = workOut(early);
+    check('ruler: with no pension to show, the sentence stays and the big number is dropped',
+      agrees(none, 28, early) && none.num === '' && none.unit === '' && !none.next && none.min === wEarly.s.nowYear - 1999
+      && none.say === `At 28 you would have 3 years of service credit. A pension starts at 5 years. Your own contributions plus interest, about ${usdRound(wEarly.A.refundToday)}, stay yours either way.`, JSON.stringify(none));
+    check('ruler: a TRS 4 teacher gets the TRS 4 milestones, each at the age it is reached',
+      same(none.flags.map((f) => f[1].replace(', full pension', '')), ['10 years', '20 years', '30 years']) && same(none.flags.map((f) => f[0]), [none.min + 8, none.min + 18, none.min + 28]), JSON.stringify(none.flags));
+    // A teacher with 28 years has only one milestone ahead that changes the multiplier.
+    const late = { ...EXAMPLE, birthYear: 1974, entryYear: 1998, entryMonth: 8, service: 28, salary: 78000, retireAge: 57, leaveIn: null };
+    const lateFile = path.join(tmp, 'late.json');
+    fs.writeFileSync(lateFile, JSON.stringify({ app: 'full-credit-ky', version: 1, savedAt: '2026-11-01T12:00:00.000Z', isExample: false, data: late }, null, 2));
+    await openFile(page, lateFile);
+    await page.waitFor(() => window.fullCreditKY.snapshot().data.service === 28, { timeout: 4000 }).catch(() => {});
+    await settle(page);
+    const one = await look();
+    check('ruler: milestones already reached are not marked', agrees(one, 57, late) && same(one.flags, [[one.min + 2, '30 years']]), JSON.stringify(one.flags));
+    check('ruler: no page errors', page.errors.length === 0, page.errors.join('\n'));
+    await page.close();
+
+    // On a phone the three milestones still fit above the ruler without touching, in their short form.
+    const phone = await browser.newPage({ width: 390, height: 664, mobile: true });
+    await phone.goto(PAGE_URL);
+    await phone.waitFor(() => !!window.fullCreditKY);
+    await settle(phone);
+    const small = await phone.evaluate(() => {
+      const ruler = document.querySelector('.ruler').getBoundingClientRect();
+      const boxes = [...document.querySelectorAll('#ruler-flags .flag')].filter((f) => !f.hidden).map((f) => { const r = f.querySelector('b').getBoundingClientRect(); return { text: f.innerText.trim(), left: r.left, right: r.right }; });
+      const numbers = [...document.querySelectorAll('#ruler-ticks i span')].map((n) => n.getBoundingClientRect());
+      return { boxes, inside: boxes.every((b) => b.left >= ruler.left - 0.5 && b.right <= ruler.right + 0.5), apart: boxes.every((b, i) => !i || b.left >= boxes[i - 1].right + 4),
+        numbersApart: numbers.every((n, i) => !i || n.left >= numbers[i - 1].right + 2), height: ruler.height };
+    });
+    check('ruler on a phone: the milestones fit above it without touching, and the numbers under the ticks do not touch',
+      same(small.boxes.map((b) => b.text), ['10 years', '20 years', '27 years']) && small.inside && small.apart && small.numbersApart && small.height >= 44, JSON.stringify(small));
+    await phone.close();
+  } catch (err) { check('ruler: ran to the end', false, err.stack || err); }
 } finally {
   await browser.close();
   fs.rmSync(tmp, { recursive: true, force: true });

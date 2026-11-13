@@ -47,7 +47,7 @@
   --caution: #fab219;
   --caution-soft: #fdf4dc;
   --caution-edge: #a87400;
-  --gut: 24px;
+  --gut: 12px;
   --r-sm: 6px;
   --r-md: 8px;
   --r-lg: 10px;
@@ -60,8 +60,7 @@
   --ease: cubic-bezier(.2, .8, .2, 1);
   --t-result: clamp(21px, 0.7vw + 18px, 27px);
 }
-@media (min-width: 640px) { :root { --gut: 48px; } }
-@media (min-width: 1280px) { :root { --gut: 80px; } }
+@media (min-width: 861px) { :root { --gut: 20px; } }
 
 /* ===== Base ===== */
 *, *::before, *::after { box-sizing: border-box; }
@@ -86,7 +85,7 @@ a:hover { text-decoration-thickness: 2px; }
 strong, b { font-weight: 600; }
 svg { display: block; }
 [hidden] { display: none !important; }
-.wrap { width: min(100% - 2 * var(--gut), 1280px); margin-inline: auto; }
+.wrap { width: min(100% - 2 * var(--gut), 1220px); margin-inline: auto; }
 .sr {
   position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
   clip-path: inset(50%); white-space: nowrap; border: 0;
@@ -130,69 +129,115 @@ p, li, dd { text-wrap: pretty; }
 }
 .linkbtn:hover { text-decoration-thickness: 2px; }
 
-/* ===== Notice (education only), header, intro ===== */
-.notice { background: var(--surface); font-size: 14px; line-height: 1.45; }
-.notice .wrap { padding-block: 6px; }
-/* One line at the top on every screen. The full text is always in the footer and in About. */
-.notice__short { display: none; }
-@media (max-width: 1279px) { .notice__long { display: none; } .notice__short { display: inline; } }
-.top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 6px; }
-.brand { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font-size: 19px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; min-height: 44px; }
-.brand svg { width: 28px; height: 28px; flex: none; }
-.top__actions { display: flex; align-items: center; gap: 4px; }
-.top__actions .btn--primary { margin-left: 4px; }
-.top__more { display: none; align-items: center; gap: 4px; margin-right: 8px; padding-right: 12px; border-right: 1px solid var(--line); }
-@media (min-width: 860px) { .top__more { display: inline-flex; } }
+/* ===== Top line: the for-education notice and the file buttons ===== */
+.bar { background: var(--card); border-bottom: 1px solid var(--line); }
+.bar .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.bar__note { font-size: 13px; line-height: 1.35; color: var(--muted); }
+.bar__note strong { color: var(--ink); }
+.bar__full { display: none; }
+.bar__nav { display: flex; align-items: center; gap: 2px; flex: none; }
+.barbtn {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 10px; border: 0; border-radius: var(--r-sm);
+  background: none; font-size: 14px; font-weight: 600; line-height: 1.2; white-space: nowrap; transition: background-color .12s var(--ease);
+}
+.barbtn:hover, .barbtn[aria-expanded="true"] { background: var(--surface); }
+.bar__more { position: relative; display: none; }
+.bar__menu {
+  position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; display: grid; gap: 2px; min-width: 200px; padding: 6px;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: 0 12px 24px -14px rgba(20, 23, 26, .55);
+}
+.bar__menu .barbtn { justify-content: flex-start; min-height: 44px; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
-
-.intro { padding-block: 12px 16px; }
-.intro h1 { font-size: var(--t-h1); line-height: 1.1; font-weight: 700; letter-spacing: -.01em; }
-.lede { margin-top: 8px; font-size: 18px; line-height: 1.55; max-width: 44em; }
-.example {
-  padding: 16px; border-radius: var(--r-md); background: var(--card); border: 1px solid var(--line);
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px;
-}
-.example p { max-width: 46em; }
-.example__actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .tag {
-  display: inline-block; padding: 2px 10px; border: 1px solid var(--ink); border-radius: 999px;
-  font-size: 13px; font-weight: 600; line-height: 1.5; white-space: nowrap; background: var(--card);
+  display: inline-block; padding: 1px 9px; border: 1px solid var(--ink); border-radius: 999px;
+  font-size: 12.5px; font-weight: 600; line-height: 1.5; white-space: nowrap; background: var(--card);
 }
-.filestatus { margin-top: 8px; font-size: 14px; color: var(--muted); }
-.filestatus:empty { margin-top: 0; }
 
-/* ===== Steps ===== */
-.steps { grid-area: tabs; min-width: 0; }
-.steps ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.stepbtn {
-  width: 100%; min-height: 68px; padding: 10px 16px; text-align: left;
-  display: flex; flex-direction: column; justify-content: center; gap: 2px;
-  border: 1px solid var(--edge); border-radius: var(--r-md); background: var(--card);
-  transition: background-color .12s ease;
+/* ===== The book: a composition cover on the left, the first page on the right ===== */
+.book {
+  display: grid; grid-template-columns: minmax(0, 9fr) minmax(0, 11fr); margin-top: 14px; background: var(--card); border-radius: var(--r-lg);
+  overflow: hidden; box-shadow: 0 1px 0 rgba(20, 23, 26, .1), 0 14px 26px -20px rgba(20, 23, 26, .55);
 }
-.stepbtn:hover { background: var(--surface); }
-.stepbtn__n { font-size: 13px; font-weight: 600; color: var(--muted); line-height: 1.3; }
-.stepbtn__t { font-size: 17px; font-weight: 600; line-height: 1.25; letter-spacing: -.005em; }
-.stepbtn[aria-current="step"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink), inset 0 -4px 0 var(--ink); }
-.stepbtn[aria-current="step"] .stepbtn__n { color: var(--ink); }
-@media (max-width: 639px) {
-  .stepbtn { padding: 8px 10px; min-height: 76px; justify-content: flex-start; }
-  .stepbtn__t { font-size: 15px; }
+.cover { position: relative; display: grid; align-items: center; padding: 34px 34px 34px 56px; background: #17191b; min-height: 344px; }
+.cover .marble { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cover::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 22px; background: #0d0e10; z-index: 1; box-shadow: 1px 0 0 rgba(255, 255, 255, .14); }
+.plate {
+  position: relative; background: #fdfdfb; border: 2px solid var(--ink); border-radius: 14px; padding: 22px 26px 18px;
+  box-shadow: 0 0 0 5px #fdfdfb, 0 0 0 6.5px var(--ink);
 }
+.plate h1 { margin-bottom: 10px; font: 700 clamp(38px, 4vw, 58px)/1 var(--display); letter-spacing: -.01em; }
+.plate__lede { font-size: 17.5px; line-height: 1.4; }
+.plate__for { margin-top: 14px; padding-top: 11px; border-top: 1.5px solid var(--ink); font: italic 16px/1.35 var(--display); }
+
+.page { display: flex; flex-direction: column; padding: 16px 32px 24px; min-width: 0; }
+.example { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 8px; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.example button {
+  min-height: 28px; padding: 3px 9px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--card);
+  font-size: 13px; font-weight: 600; color: var(--ink); transition: border-color .12s var(--ease);
+}
+.example button:hover { border-color: var(--ink); }
+.filestatus { margin-bottom: 8px; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.filestatus:empty { display: none; }
+.answer__line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.answer__num { font: 700 clamp(46px, 5.6vw, 78px)/1 var(--display); font-variant-numeric: lining-nums tabular-nums; letter-spacing: -.01em; }
+.answer__unit { font-size: 18px; color: var(--muted); }
+.answer__prompt { font: 700 clamp(26px, 2.7vw, 36px)/1.15 var(--display); letter-spacing: -.005em; max-width: 18em; text-wrap: balance; }
+.say { margin-top: 8px; font-size: 17.5px; line-height: 1.4; max-width: 56ch; }
+.say strong { font-weight: 600; }
+.next { margin-top: 6px; font-size: 15px; }
+
+/* The ruler is the control: slide the marker to the age you stop teaching. */
+.pick { --thumb: 30px; margin-top: auto; padding-top: 14px; }
+@media (pointer: coarse) { .pick { --thumb: 44px; } }
+.pick label { display: block; font-size: 13px; line-height: 1.45; color: var(--muted); margin-bottom: 26px; }
+.ruler {
+  position: relative; height: 56px; border-radius: 3px; border: 1px solid var(--ruler-edge);
+  background: linear-gradient(#f7d368, var(--ruler) 55%, #e8b838); box-shadow: 0 2px 0 rgba(20, 23, 26, .1);
+}
+.ruler__ticks, .ruler__flags { position: absolute; left: calc(var(--thumb) / 2); right: calc(var(--thumb) / 2); }
+.ruler__ticks { top: 0; bottom: 0; display: flex; justify-content: space-between; }
+.ruler__ticks i { position: relative; width: 0; }
+.ruler__ticks i::before { content: ""; position: absolute; left: -.5px; top: 0; width: 1px; height: 9px; background: var(--ruler-ink); opacity: .8; }
+.ruler__ticks i.five::before { left: -.75px; width: 1.5px; height: 17px; opacity: 1; }
+.ruler__ticks i span { position: absolute; top: 22px; left: 0; transform: translateX(-50%); font: 700 13px/1 var(--font); color: var(--ruler-ink); font-variant-numeric: lining-nums tabular-nums; }
+.ruler__flags { bottom: 100%; height: 22px; }
+/* A flag stands at the age a service milestone is reached. Its words may slide sideways to stay on the ruler; its mark does not. */
+.flag { position: absolute; bottom: 0; width: 0; height: 100%; }
+.flag::after { content: ""; position: absolute; left: -.5px; bottom: 0; width: 1px; height: 6px; background: var(--ink); }
+.flag b { position: absolute; left: 0; bottom: 9px; transform: translateX(calc(-50% + var(--shift, 0px))); font: 600 12px/1 var(--font); white-space: nowrap; }
+.flag.is-short .flag__long { display: none; }
+.ruler input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; background: transparent; -webkit-appearance: none; appearance: none; cursor: ew-resize; touch-action: pan-y; }
+.ruler input::-webkit-slider-runnable-track { height: 100%; background: transparent; }
+.ruler input::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: var(--thumb); height: 72px; margin-top: -9px; border: 2px solid var(--ink); border-radius: 6px;
+  background: linear-gradient(90deg, transparent calc(50% - 1px), var(--ink) calc(50% - 1px), var(--ink) calc(50% + 1px), transparent calc(50% + 1px)), rgba(255, 255, 255, .26);
+  box-shadow: 0 2px 5px rgba(20, 23, 26, .3);
+}
+.ruler input::-moz-range-track { height: 100%; background: transparent; }
+.ruler input::-moz-range-thumb {
+  width: calc(var(--thumb) - 4px); height: 68px; border: 2px solid var(--ink); border-radius: 6px;
+  background: linear-gradient(90deg, transparent calc(50% - 1px), var(--ink) calc(50% - 1px), var(--ink) calc(50% + 1px), transparent calc(50% + 1px)), rgba(255, 255, 255, .26);
+  box-shadow: 0 2px 5px rgba(20, 23, 26, .3);
+}
+/* The focus ring goes round the marker: a white gap, then 3px of blue. */
+.ruler input:focus-visible { outline: none; }
+.ruler input:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px #fff, 0 0 0 5px var(--focus); }
+.ruler input:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px #fff, 0 0 0 5px var(--focus); }
 
 /* ===== Summary strip (stays visible) ===== */
-.strip { position: sticky; top: 0; z-index: 5; background: var(--card); border-block: 1px solid var(--line); }
-.strip__row { display: grid; grid-template-columns: minmax(170px, max-content) minmax(0, 1fr); gap: 4px 24px; align-items: center; padding-block: 10px; }
-.strip__tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px 24px; align-items: start; }
-.strip__cap { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.strip__capl { display: flex; align-items: center; gap: 8px; }
-.strip__unit { font-size: 13px; color: var(--muted); line-height: 1.35; }
-.tile { display: flex; flex-direction: column; min-width: 0; }
-.tile__label { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--muted); line-height: 1.4; white-space: nowrap; }
-.tile__value { font-family: var(--display); font-variant-numeric: lining-nums tabular-nums; font-size: 22px; font-weight: 700; line-height: 1.25; white-space: nowrap; }
-.tile__note { font-size: 13px; color: var(--muted); line-height: 1.35; }
-.tile--left .tile__value { white-space: normal; }
-.sw { width: 12px; height: 12px; flex: none; border-radius: 2px; overflow: hidden; }
+/* The bar is 6px taller than it looks when stuck: it rests 6px above the window's top edge, so the strip keeps a thin margin. */
+.stripbar { position: sticky; top: -6px; z-index: 5; padding: 12px 0 6px; background: var(--bg); }
+.strip { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; }
+.strip__cap { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 34px; padding: 3px 6px 3px 16px; border-bottom: 1px solid var(--line); }
+.strip__capr { display: flex; align-items: center; gap: 8px; flex: none; }
+.strip__unit { font-size: 13px; color: var(--muted); line-height: 1.35; min-width: 0; }
+.strip__tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.tile { display: flex; flex-direction: column; min-width: 0; padding: 8px 16px 10px; border-left: 1px solid var(--line); }
+.tile:first-child { border-left: 0; }
+.tile__label { display: flex; align-items: center; gap: 7px; font-size: 13.5px; font-weight: 600; line-height: 1.4; white-space: nowrap; }
+.tile__value { margin-top: 2px; font: 700 26px/1.15 var(--display); font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; }
+.tile__note { font-size: 12.5px; color: var(--muted); line-height: 1.35; }
+.sw { width: 11px; height: 11px; flex: none; border-radius: 2px; overflow: hidden; }
 .seg { display: inline-flex; border: 1px solid var(--edge); border-radius: var(--r-sm); overflow: hidden; background: var(--card); width: max-content; }
 .seg label { position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: 32px; padding: 0 12px; font-size: 14px; font-weight: 600; cursor: pointer; }
 .seg label + label { border-left: 1px solid var(--edge); }
@@ -201,23 +246,63 @@ p, li, dd { text-wrap: pretty; }
 .seg label:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: -4px; }
 .seg label:has(input:checked:focus-visible) { outline-color: #fff; box-shadow: inset 0 0 0 1px var(--focus); }
 .seg label:has(input:disabled) { color: var(--muted); cursor: not-allowed; }
-@media (max-width: 859px) {
-  .strip__row { grid-template-columns: minmax(0, 1fr); gap: 6px; padding-block: 8px; }
-  .strip__cap { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
-  .strip__tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px 12px; }
-  .tile { grid-column: span 2; }
-  .tile--wide { grid-column: span 3; }
-  .tile__value { font-size: 17px; }
-  .tile__label { white-space: normal; }
+.strip .seg label { min-height: 26px; padding: 0 10px; font-size: 13px; }
+
+/* ===== Steps ===== */
+.steps { margin-top: 6px; }
+.steps ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.stepbtn {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 9px 14px; text-align: left;
+  border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card); font-size: 15px; font-weight: 600; line-height: 1.25;
+  transition: border-color .12s var(--ease);
 }
+.stepbtn:hover { border-color: var(--ink); }
+.stepbtn__n { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border: 1.5px solid currentColor; border-radius: 50%; font-size: 13.5px; }
+.stepbtn[aria-current="step"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+
+@media (max-width: 1199px) { .flag .flag__long { display: none; } }
+@media (max-width: 860px) {
+  .bar .wrap { flex-wrap: wrap; padding-top: 5px; padding-bottom: 2px; gap: 0 8px; }
+  .bar__note { font-size: 12px; line-height: 1.3; flex: 1 1 100%; }
+  .bar__nav { margin-left: -8px; }
+  .barbtn { padding: 0 8px; min-height: 34px; font-size: 13.5px; }
+  .bar__wide { display: none; }
+  .bar__more { display: block; }
+  .book { grid-template-columns: minmax(0, 1fr); margin-top: 8px; }
+  .cover { padding: 20px 16px 20px 36px; min-height: 0; }
+  .cover::before { width: 16px; }
+  .plate { padding: 12px 15px 11px; border-radius: 11px; box-shadow: 0 0 0 4px #fdfdfb, 0 0 0 5.5px var(--ink); }
+  .plate h1 { font-size: 33px; margin-bottom: 6px; }
+  .plate__lede { font-size: 15px; line-height: 1.35; }
+  .plate__for { font-size: 14px; margin-top: 8px; padding-top: 7px; }
+  .page { padding: 10px 14px 14px; }
+  .example { margin-bottom: 6px; font-size: 12.5px; }
+  .example span { flex: 1 1 100%; }
+  .filestatus { margin-bottom: 6px; font-size: 12.5px; }
+  .answer__num { font-size: 44px; }
+  .answer__unit { font-size: 16px; }
+  .say { font-size: 16px; margin-top: 4px; }
+  .next { font-size: 14.5px; }
+  .pick { padding-top: 10px; }
+  .pick label { margin-bottom: 24px; }
+  .stripbar { padding-top: 8px; }
+  .strip__cap { padding-left: 12px; }
+  .strip__unit { font-size: 12.5px; }
+  .strip__tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .tile { grid-column: span 2; padding: 6px 12px 7px; }
+  .tile--wide { grid-column: span 3; border-top: 1px solid var(--line); }
+  .tile--wide:not(.tile--left) { border-left: 0; }
+  .tile__label { font-size: 12.5px; gap: 5px; }
+  .tile__value { font-size: 21px; }
+  .tile__note { font-size: 12px; line-height: 1.3; }
+  .tile--left .tile__value { white-space: normal; }
+  .steps ol { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+}
+/* On a phone the strip stays small enough to keep at the top of the screen: the lines under each amount are left out. */
 @media (max-width: 639px) {
-  .strip__row { gap: 4px; padding-block: 6px; }
-  .strip__capl .tag, .tile__note, .strip__in { display: none; }
-  .strip__unit { text-align: right; }
-  .strip__tiles { grid-template-columns: repeat(3, minmax(0, max-content)); justify-content: space-between; gap: 4px 12px; }
-  .tile, .tile--wide { grid-column: auto; }
-  .tile--left { grid-column: span 2; }
-  .seg label { min-height: 30px; }
+  .strip__capr .tag, .tile__note, .strip__in { display: none; }
+  .strip .seg label { min-height: 28px; }
+  .tile { padding: 5px 12px 6px; }
 }
 
 /* ===== Step panels ===== */
@@ -227,17 +312,16 @@ p, li, dd { text-wrap: pretty; }
 .eyebrow { font-size: 14px; font-weight: 600; color: var(--muted); width: 100%; }
 .step__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
 .lead { grid-area: lead; min-width: 0; }
+.lead > div:empty { display: none; }
 .side { grid-area: form; min-width: 0; display: grid; gap: 16px; align-content: start; align-self: start; }
 .numbers { min-width: 0; }
 .body { grid-area: body; min-width: 0; display: grid; gap: 24px; align-content: start; }
 .aside { grid-area: aside; min-width: 0; display: grid; gap: 24px; align-content: start; }
 .stack { min-width: 0; display: grid; gap: 24px; align-content: start; }
 .stack > * { min-width: 0; }
-/* On a phone the result comes first and the step buttons follow it. From 640px the buttons lead. */
-.step__grid { grid-template-areas: "lead" "tabs" "form" "body" "aside"; }
-@media (min-width: 640px) { .step__grid { grid-template-areas: "tabs" "lead" "form" "body" "aside"; } }
+.step__grid { grid-template-areas: "lead" "form" "body" "aside"; }
 @media (min-width: 1080px) {
-  .step__grid { grid-template-columns: minmax(0, 1fr) 372px; grid-template-areas: "tabs tabs" "lead form" "body form" "body aside"; grid-template-rows: auto auto auto 1fr; gap: 24px 40px; }
+  .step__grid { grid-template-columns: minmax(0, 1fr) 372px; grid-template-areas: "lead form" "body form" "body aside"; grid-template-rows: auto auto 1fr; gap: 24px 40px; }
 }
 .result { font-size: var(--t-result); line-height: 1.36; font-weight: 500; letter-spacing: -.012em; max-width: 33em; }
 .result strong { font-weight: 700; }
@@ -498,22 +582,11 @@ dialog[open] { display: flex; flex-direction: column; }
 
 /* ===== Phone ===== */
 @media (max-width: 639px) {
-  .top .wrap { padding-block: 4px; }
-  .brand { font-size: 17px; gap: 8px; }
-  .brand svg { width: 24px; height: 24px; }
-  .top__actions { gap: 0; }
-  .top__actions .btn { padding: 0 10px; }
-  .top__actions .btn--primary { padding: 0 14px; }
-  .intro { padding-block: 8px 12px; }
-  .lede { font-size: 17px; margin-top: 4px; }
-  .example__actions { width: 100%; }
-  .example__actions .btn { flex: 1 1 auto; }
-  .step { padding-top: 8px; }
+  .step { padding-top: 12px; }
   .numbers { padding: 16px; }
   .pager .btn { flex: 1 1 0; padding: 0 12px; white-space: normal; text-align: center; min-height: 52px; }
 }
 @media (max-width: 359px) {
-  .brand span { display: none; }
   .fields { grid-template-columns: minmax(0, 1fr); }
 }
 
@@ -530,7 +603,9 @@ dialog[open] { display: flex; flex-direction: column; }
   .meter .f-ss { fill: CanvasText; }
   .meter .f-ss-soft { fill: Canvas; stroke: CanvasText; }
   .stepbtn[aria-current="step"], .choice:has(input:checked), .plan.is-on { outline: 2px solid CanvasText; }
-  .card, .chart, .numbers, .strip, .example, .caution { border: 1px solid CanvasText; }
+  .card, .chart, .numbers, .strip, .caution, .book { border: 1px solid CanvasText; }
+  .cover .marble { display: none; }
+  .ruler input:focus-visible { outline: 3px solid Highlight; outline-offset: 4px; }
 }
 
 /* ===== Print ===== */
@@ -538,26 +613,38 @@ dialog[open] { display: flex; flex-direction: column; }
   @page { margin: 14mm; }
   :root { --bg: #fff; --surface: #fff; --caution-soft: #fff; }
   body { font-size: 11pt; line-height: 1.45; background: #fff; }
-  .skip, .top__actions, .steps, .pager, .side, .tip, .todo__actions, dialog, .filestatus, .seg, .agepick, .no-print, .notice .linkbtn, .notice__short, .foot__links { display: none !important; }
-  .notice__long { display: inline !important; }
+  .skip, .bar__nav, .bar__short, .steps, .pager, .side, .tip, .todo__actions, dialog, .filestatus, .seg, .agepick, .no-print, .foot__links, .pick, .next, #example-banner { display: none !important; }
+  .bar__full { display: inline; }
   .print-only { display: block; }
   .strip__plan { font-weight: 600; }
   .wrap { width: 100%; }
-  .notice { border: 1px solid #000; }
-  .notice .wrap { padding: 6px 10px; }
-  .top .wrap { padding-block: 8px 0; }
-  .brand { min-height: 0; }
+  .bar { border: 1px solid #000; }
+  .bar .wrap { min-height: 0; padding: 6px 10px; }
+  .bar__note { font-size: 10pt; color: #000; }
   .readout { padding: 0; }
-  .intro { padding-block: 8px 8px; }
-  .intro h1 { font-size: 22pt; }
-  .lede { font-size: 11pt; margin-top: 6px; }
+  /* The marbled cover is for the screen. On paper the label stands alone and the first page follows it. */
+  .book { display: block; margin-top: 10px; border-radius: 0; box-shadow: none; overflow: visible; }
+  .cover { display: block; padding: 0; min-height: 0; background: none; }
+  .cover .marble, .cover::before { display: none; }
+  .plate { padding: 10px 14px; border-width: 1px; border-radius: 8px; box-shadow: none; background: #fff; }
+  .plate h1 { font-size: 22pt; margin-bottom: 4px; }
+  .plate__lede { font-size: 11pt; }
+  .plate__for { font-size: 11pt; margin-top: 6px; padding-top: 5px; border-top-width: 1px; }
+  .page { display: block; padding: 0; }
   #print-example { border: 1px solid #000; padding: 8px 12px; margin-top: 10px; }
-  .strip { position: static; border: 1px solid #000; margin-top: 10px; }
-  .strip__row { grid-template-columns: minmax(0, 1fr); padding: 8px 10px; gap: 4px; }
-  .strip__cap { flex-direction: row; gap: 12px; }
-  .strip__tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px 12px; }
-  .tile, .tile--wide { grid-column: auto; }
-  .tile__value { font-size: 13pt; }
+  .answer { margin-top: 10px; }
+  .answer__num { font-size: 26pt; }
+  .answer__unit, .say { font-size: 11pt; }
+  .say { max-width: none; margin-top: 4px; }
+  .stripbar { position: static; padding: 0; background: none; margin-top: 10px; }
+  .strip { border: 1px solid #000; border-radius: 0; }
+  .strip__cap { min-height: 0; padding: 4px 10px; }
+  .strip__unit { color: #000; }
+  .strip__tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .tile, .tile--wide { grid-column: auto; padding: 4px 10px 6px; border-top: 0; border-left: 1px solid #999; }
+  .tile:first-child { border-left: 0; }
+  .tile__note { display: block; }
+  .tile__value { font-size: 13pt; white-space: normal; }
   .step { display: block !important; padding-block: 14px 0; }
   .step[hidden] { display: block !important; }
   .step__grid { display: block; }
@@ -593,7 +680,7 @@ dialog[open] { display: flex; flex-direction: column; }
   a { color: #000; }
   /* Print only the to-do list when asked */
   html.print-todo .step:not(#step-3), html.print-todo #step-3 .lead, html.print-todo #step-3 .aside, html.print-todo #s3-main > *:not(#s3-todo-host),
-  html.print-todo .intro .lede, html.print-todo #print-example, html.print-todo #print-numbers, html.print-todo #step-3 .step__head { display: none !important; }
+  html.print-todo .page, html.print-todo .plate__lede, html.print-todo .plate__for, html.print-todo #print-numbers, html.print-todo #step-3 .step__head { display: none !important; }
 }
 </style>
 </head>
@@ -602,8 +689,8 @@ dialog[open] { display: flex; flex-direction: column; }
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
   <defs>
-    <pattern id="pat-left" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-      <rect width="6" height="6" fill="#ffffff"/><line x1="0" y1="0" x2="0" y2="6" stroke="#7b847e" stroke-width="1.5"/>
+    <pattern id="pat-left" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="4" height="4" fill="#ffffff"/><line x1="0" y1="0" x2="0" y2="4" stroke="#7b847e" stroke-width="1.5"/>
     </pattern>
     <pattern id="pat-ss" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
       <rect width="5" height="5" fill="#cfdff1"/><line x1="0" y1="0" x2="0" y2="5" stroke="#1d4a80" stroke-width="2.2"/>
@@ -611,7 +698,6 @@ dialog[open] { display: flex; flex-direction: column; }
     <pattern id="pat-savings" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(135)">
       <rect width="5" height="5" fill="#f3e2b3"/><line x1="0" y1="0" x2="0" y2="5" stroke="#6e4e00" stroke-width="2.2"/>
     </pattern>
-    <symbol id="i-mark" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#14171a"/><path d="M9 16.5l4.5 4.5L23 11" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-caution" viewBox="0 0 28 28"><path d="M14 3.5 26 24.5H2z" fill="#fab219" stroke="#14171a" stroke-width="1.6" stroke-linejoin="round"/><path d="M14 11v6.5" fill="none" stroke="#14171a" stroke-width="2.2" stroke-linecap="round"/><circle cx="14" cy="20.7" r="1.3" fill="#14171a"/></symbol>
     <symbol id="i-done" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#14171a"/><path d="M7.5 12.3l3 3 6-6.3" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-ahead" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#fff" stroke="#14171a" stroke-width="2"/></symbol>
@@ -622,39 +708,80 @@ dialog[open] { display: flex; flex-direction: column; }
   </defs>
 </svg>
 
-<div class="notice" id="notice-top">
-  <div class="wrap"><strong>For education only.</strong> <span class="notice__long">This page is not financial, tax or legal advice, and it is not connected to TRS or the Social Security Administration.</span><span class="notice__short">Not advice.</span> <button type="button" class="linkbtn" data-open="dlg-rules">Rules And Sources</button></div>
-</div>
-
-<header class="top">
+<!-- Top line: the for-education notice and the file buttons. The full notice is in the footer, in About and on a printed page. -->
+<header class="bar" id="notice-top">
   <div class="wrap">
-    <a class="brand" href="#main"><svg aria-hidden="true"><use href="#i-mark"/></svg><span>Full Credit KY</span></a>
-    <div class="top__actions">
-      <span class="top__more">
-        <button type="button" class="btn btn--quiet" data-open="dlg-rules">Rules And Sources</button>
-        <button type="button" class="btn btn--quiet" data-open="dlg-about">About</button>
-      </span>
-      <button type="button" class="btn btn--quiet" id="btn-new">New</button>
-      <button type="button" class="btn btn--quiet" id="btn-open">Open</button>
-      <button type="button" class="btn btn--primary" id="btn-save">Save</button>
-    </div>
+    <p class="bar__note"><strong>For education only.</strong> <span class="bar__short">Not advice, and not connected to TRS or the Social Security Administration.</span><span class="bar__full">This page is not financial, tax or legal advice, and it is not connected to TRS or the Social Security Administration.</span></p>
+    <nav class="bar__nav" aria-label="File And Help">
+      <button type="button" class="barbtn" id="btn-open">Open</button>
+      <button type="button" class="barbtn" id="btn-save">Save</button>
+      <button type="button" class="barbtn" id="btn-new">New</button>
+      <button type="button" class="barbtn bar__wide" data-open="dlg-rules">Rules And Sources</button>
+      <button type="button" class="barbtn bar__wide" data-open="dlg-about">About</button>
+      <div class="bar__more">
+        <button type="button" class="barbtn" id="btn-more" aria-expanded="false" aria-controls="more-menu">More</button>
+        <div class="bar__menu" id="more-menu" hidden>
+          <button type="button" class="barbtn" data-open="dlg-rules" data-opener="btn-more">Rules And Sources</button>
+          <button type="button" class="barbtn" data-open="dlg-about" data-opener="btn-more">About</button>
+        </div>
+      </div>
+    </nav>
   </div>
 </header>
 
 <main id="main" tabindex="-1">
-  <section class="intro">
-    <div class="wrap">
-      <h1>What Your Kentucky Teaching Pension Is Worth</h1>
-      <p class="lede" id="who">For Kentucky public school teachers (K-12) in the Teachers' Retirement System (TRS).</p>
-      <p class="print-only" id="print-example" hidden></p>
-      <p class="filestatus" id="file-status" role="status"></p>
-    </div>
-  </section>
+  <div class="wrap">
+    <!-- The book: a composition notebook cover with the name on its label, and the first page with Step 1's result. -->
+    <section class="book" aria-labelledby="book-name">
+      <div class="cover">
+        <svg class="marble" aria-hidden="true" focusable="false" preserveAspectRatio="none">
+          <filter id="marble" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+            <feTurbulence type="fractalNoise" baseFrequency="0.062 0.074" numOctaves="4" seed="23"/>
+            <feColorMatrix type="matrix" values="26 0 0 0 -12.2  26 0 0 0 -12.2  26 0 0 0 -12.2  0 0 0 0 1"/>
+            <feGaussianBlur stdDeviation="0.5"/>
+          </filter>
+          <rect width="100%" height="100%" filter="url(#marble)"/>
+        </svg>
+        <div class="plate">
+          <h1 id="book-name">Full Credit</h1>
+          <p class="plate__lede">Kentucky teachers earn a pension instead of Social Security. See what yours is worth, what changes if you leave, and how to cover the rest.</p>
+          <p class="plate__for" id="built-for"></p>
+        </div>
+      </div>
+      <div class="page">
+        <p class="example" id="example-banner" hidden>
+          <span id="example-text">Example numbers, not yours.</span>
+          <button type="button" id="btn-clear-example">Clear Example</button>
+          <button type="button" id="btn-mine">These Are Mine</button>
+        </p>
+        <p class="print-only" id="print-example" hidden></p>
+        <p class="filestatus" id="file-status" role="status"></p>
+        <div class="answer" id="hero">
+          <p class="answer__line" id="hero-line"><span class="answer__num" id="hero-num"></span> <span class="answer__unit" id="hero-unit"></span></p>
+          <p class="answer__prompt" id="hero-prompt" hidden></p>
+          <p class="say" id="hero-say"></p>
+          <p class="next" id="hero-next" hidden>Leaving for other work? <button type="button" class="linkbtn" data-go-step="2">Step 2 adds your new job and its Social Security.</button></p>
+        </div>
+        <div class="pick" id="pick" hidden>
+          <label for="ruler-age">Slide the marker to the age you stop teaching.</label>
+          <div class="ruler">
+            <div class="ruler__flags" id="ruler-flags" aria-hidden="true"></div>
+            <div class="ruler__ticks" id="ruler-ticks" aria-hidden="true"></div>
+            <input type="range" id="ruler-age" min="18" max="80" step="1" value="55" aria-describedby="ruler-miles">
+          </div>
+          <p class="sr" id="ruler-miles"></p>
+        </div>
+      </div>
+    </section>
+  </div>
 
-  <section class="strip" id="strip" aria-label="Summary">
-    <div class="wrap strip__row">
+  <!-- The summary stays at the top of the window while the steps scroll under it. -->
+  <div class="stripbar" id="stripbar">
+    <div class="wrap">
+    <section class="strip" id="strip" aria-label="Summary">
       <div class="strip__cap">
-        <div class="strip__capl">
+        <span class="strip__unit" id="strip-unit">A month, in today's dollars</span>
+        <div class="strip__capr">
           <span class="tag" data-example-tag hidden>Example</span>
           <div class="seg" role="radiogroup" aria-label="Plan Shown In The Summary">
             <label><input type="radio" name="plan-strip" value="A" checked><span>Plan A</span></label>
@@ -662,7 +789,6 @@ dialog[open] { display: flex; flex-direction: column; }
           </div>
           <span class="print-only strip__plan" id="strip-plan"></span>
         </div>
-        <span class="strip__unit" id="strip-unit">A month, in today's dollars</span>
       </div>
       <dl class="strip__tiles">
         <div class="tile">
@@ -686,28 +812,27 @@ dialog[open] { display: flex; flex-direction: column; }
           <dd class="tile__note" id="strip-want-note"></dd>
         </div>
         <div class="tile tile--wide tile--left">
-          <dt class="tile__label">Left To Plan For</dt>
+          <dt class="tile__label"><svg class="sw" viewBox="0 0 12 12" aria-hidden="true"><rect class="f-left" x=".5" y=".5" width="11" height="11"/></svg>Left To Plan For</dt>
           <dd class="tile__value" id="strip-left">&ndash;</dd>
           <dd class="tile__note" id="strip-left-note"></dd>
         </div>
       </dl>
+    </section>
     </div>
-  </section>
+  </div>
 
   <div class="wrap">
+    <nav class="steps" aria-label="Steps">
+      <ol>
+        <li><button type="button" class="stepbtn" data-step="1" aria-current="step"><b class="stepbtn__n" aria-hidden="true">1</b><span class="sr">Step 1: </span><span class="stepbtn__t">What You Have Earned</span></button></li>
+        <li><button type="button" class="stepbtn" data-step="2"><b class="stepbtn__n" aria-hidden="true">2</b><span class="sr">Step 2: </span><span class="stepbtn__t">If Your Plans Change</span></button></li>
+        <li><button type="button" class="stepbtn" data-step="3"><b class="stepbtn__n" aria-hidden="true">3</b><span class="sr">Step 3: </span><span class="stepbtn__t">Cover The Rest</span></button></li>
+      </ol>
+    </nav>
 
     <!-- ===== Step 1 ===== -->
     <section class="step" id="step-1" aria-labelledby="step-1-title">
       <div class="step__grid">
-        <!-- The step buttons and the example banner are single pieces. They sit in the step being shown (goStep moves them),
-             so each layout can place them: buttons above the result on wide screens and below it on a phone. -->
-        <nav class="steps" aria-label="Steps">
-          <ol>
-            <li><button type="button" class="stepbtn" data-step="1" aria-current="step"><span class="stepbtn__n">Step 1</span><span class="stepbtn__t">What You Have Earned</span></button></li>
-            <li><button type="button" class="stepbtn" data-step="2"><span class="stepbtn__n">Step 2</span><span class="stepbtn__t">If Your Plans Change</span></button></li>
-            <li><button type="button" class="stepbtn" data-step="3"><span class="stepbtn__n">Step 3</span><span class="stepbtn__t">Cover The Rest</span></button></li>
-          </ol>
-        </nav>
         <div class="lead">
           <div class="step__head">
             <p class="eyebrow">Step 1 Of 3 <span class="tag" data-example-tag hidden>Example</span></p>
@@ -716,13 +841,6 @@ dialog[open] { display: flex; flex-direction: column; }
           <div id="s1-lead"></div>
         </div>
         <div class="side">
-        <div class="example" id="example-banner" hidden>
-          <p><span class="tag">Example</span> <span id="example-text">These numbers belong to a made-up teacher. They are not yours yet.</span></p>
-          <div class="example__actions">
-            <button type="button" class="btn btn--secondary" id="btn-clear-example">Clear Example</button>
-            <button type="button" class="btn btn--secondary" id="btn-mine">These Are Mine</button>
-          </div>
-        </div>
         <details class="numbers" id="s1-numbers" open>
           <summary><span>Your Numbers</span><svg class="chev" aria-hidden="true"><use href="#i-chev"/></svg></summary>
           <form class="numbers__in" id="s1-form" novalidate autocomplete="off">
@@ -1519,6 +1637,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     leaveIn: 3, acctChoice: 'leave', nextPayA: 0, workUntilA: 67, nextPayB: 62000, workUntilB: 67,
     fedBracket: 12, balance: 4000, monthly: 100, returnPct: 6, targetPct: 80, drawPct: 4, plan: 'A'
   };
+  /* The Built For line on the cover's label. It describes the example teacher above, so change the two together. */
+  var BUILT_FOR = 'Built for a Kentucky public school teacher in year 7, deciding whether to stay in the classroom.';
 
   /* What "New" and "Clear Example" start from: no personal numbers, only
      starting assumptions the teacher can change. The yearly return is one
@@ -1953,6 +2073,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     age.addEventListener('change', function () { if (ageNow() !== null) age.value = String(ageNow()); });
     $('age-down').addEventListener('click', function () { if (ageNow() !== null) setAge(ageNow() - 1); });
     $('age-up').addEventListener('click', function () { if (ageNow() !== null) setAge(ageNow() + 1); });
+    /* The ruler at the top sets the same age. Arrow keys move it one year, as the browser does for any slider. */
+    var ruler = $('ruler-age');
+    ruler.addEventListener('input', function () { if (ruler.value !== '') setAge(Number(ruler.value)); });
   }
   /* "Your Numbers" folds away on small screens while the example is showing. */
   var wideQuery = window.matchMedia ? window.matchMedia('(min-width: 1080px)') : { matches: true };
@@ -2144,9 +2267,30 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     if (!dlg || !dlg.open) return;
     if (typeof dlg.close === 'function') dlg.close(); else dlg.removeAttribute('open');
   }
+  /* On a phone the less-used buttons sit under More. */
+  function setMoreOpen(open) {
+    var btn = $('btn-more'), menu = $('more-menu');
+    if (menu.hidden === !open) return;
+    menu.hidden = !open;
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  function wireMore() {
+    var btn = $('btn-more'), menu = $('more-menu');
+    btn.addEventListener('click', function () {
+      setMoreOpen(menu.hidden);
+      if (!menu.hidden) menu.querySelector('button').focus();
+    });
+    document.addEventListener('click', function (e) { if (!btn.contains(e.target)) setMoreOpen(false); });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !menu.hidden) { setMoreOpen(false); btn.focus(); }
+    });
+    menu.addEventListener('focusout', function (e) { if (!menu.contains(e.relatedTarget) && e.relatedTarget !== btn) setMoreOpen(false); });
+  }
   function wireDialogs() {
     Array.prototype.forEach.call(document.querySelectorAll('[data-open]'), function (b) {
-      b.addEventListener('click', function () { openDialog(b.getAttribute('data-open'), b); });
+      /* A button inside the More menu is gone once the menu shuts, so focus goes back to More when the dialog closes. */
+      var opener = b.getAttribute('data-opener') ? $(b.getAttribute('data-opener')) : b;
+      b.addEventListener('click', function () { openDialog(b.getAttribute('data-open'), opener); });
     });
     Array.prototype.forEach.call(document.querySelectorAll('dialog'), function (dlg) {
       Array.prototype.forEach.call(dlg.querySelectorAll('[data-close]'), function (b) {
@@ -2163,18 +2307,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
   }
 
   var STEP_TITLES = ['What You Have Earned', 'If Your Plans Change', 'Cover The Rest'];
-  /* The step buttons and the example banner are single pieces that sit inside the step being shown.
-     Each step's own layout then places them: the buttons above the result on wide screens and below it on a phone. */
-  function placeChrome(n) {
-    var step = $('step-' + n), grid = step.querySelector('.step__grid'), side = step.querySelector('.side');
-    var nav = document.querySelector('nav.steps'), banner = $('example-banner');
-    if (nav.parentNode !== grid) grid.insertBefore(nav, grid.firstChild);
-    if (banner.parentNode !== side) side.insertBefore(banner, side.firstChild);
+  /* Where the page rests with the summary at the top of the window: the lower edge of the book, less the summary bar's 6px tuck. */
+  function stripRest() {
+    return Math.max(0, Math.round(document.querySelector('.book').getBoundingClientRect().bottom + window.pageYOffset) + 6);
   }
   function goStep(n, moveFocus) {
     n = clamp(n, 1, 3);
     state.step = n;
-    placeChrome(n);
     for (var i = 1; i <= 3; i++) show($('step-' + i), i === n);
     Array.prototype.forEach.call(document.querySelectorAll('.stepbtn'), function (b) {
       if (Number(b.getAttribute('data-step')) === n) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
@@ -2186,10 +2325,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     if (n < 3) next.querySelector('span').textContent = 'Next: ' + STEP_TITLES[n];
     drawCharts();
     if (moveFocus) {
-      /* Bring the summary and the top of the step back if the reader had scrolled past them.
-         The summary sits right under the intro, so the intro's lower edge is where it rests. */
-      var top = Math.max(0, document.querySelector('.intro').getBoundingClientRect().bottom + window.pageYOffset);
-      if (window.pageYOffset > top) window.scrollTo(0, top);
+      /* Bring the summary and the top of the step back if the reader had scrolled past them. Steps 2 and 3 start
+         below the first screen, so from the top of the page they are brought up too. Step 1's result is already there. */
+      var top = stripRest();
+      if (window.pageYOffset > top || n > 1) window.scrollTo(0, top);
       var h = $('step-' + n + '-title');
       if (h) h.focus({ preventScroll: true });
     }
@@ -2255,8 +2394,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
   /* ---- Chart 1: pension at each retirement age ---- */
   function pensionRows() {
     var s = D.s;
+    if (D.rows) return D.rows;   // the chart and the ruler read the same rows, worked out once for each change
     /* The engine's table can run past the last age the page plans for. Those ages are not offered. */
-    return D.table.rows.filter(function (r) { return r.age <= MAX_AGE; }).map(function (r) {
+    return D.rows = D.table.rows.filter(function (r) { return r.age <= MAX_AGE; }).map(function (r) {
       var p = TG.pensionAt(s, r.age);
       var kind = r.ok ? (r.cut > 0 ? 'reduced' : 'full') : (p.vested && p.drawAge !== null ? 'waits' : 'none');
       return {
@@ -2771,32 +2911,135 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
   }
 
   /* ---------- Step 1: What You Have Earned ---------- */
-  function step1Lead() {
-    var e = D.A, p = D.pA, s = D.s, age = s.retireAge, nowStop = age === D.age0, out = [];
+  /* Step 1's result for the age picked, said once at the top of the page: the pension as one big number with its unit,
+     and one sentence. num is '' when there is no pension to show. waits is true when the pension starts at a later age.
+     compare is the Social Security comparison, which opens the Step 1 panel below. */
+  function step1Result() {
+    var e = D.A, p = D.pA, s = D.s, age = s.retireAge, nowStop = age === D.age0;
     var v = { age: age, svc: yrs(p.service), amt: usd(p.monthly), draw: p.drawAge, ss: usd(e.ssMissed), cut: pctText(p.cut * 100, 0), full: D.fullAge };
+    var r = { num: '', unit: '', say: '', compare: '', waits: false, v: v };
     if (!p.vested) {
       v.refund = usdRound(e.refundToday);
-      out.push(P('result', (nowStop ? 'You have {*svc} of service credit.' : 'At {age} you would have {*svc} of service credit.') +
-        ' A pension starts at 5 years. Your own contributions plus interest, about {*refund}, stay yours either way.', v));
+      r.say = (nowStop ? 'You have {*svc} of service credit.' : 'At {age} you would have {*svc} of service credit.') +
+        ' A pension starts at 5 years. Your own contributions plus interest, about {*refund}, stay yours either way.';
     } else if (p.deferred) {
-      out.push(P('result', (nowStop ? 'If you stop teaching now, at {age}, your {*svc} of service credit stay in TRS.' : 'Stop teaching at {age} and your {*svc} of service credit stay in TRS.') +
-        ' They become a pension of about {*amt} a month for life, starting at {draw}.', v));
+      r.num = v.amt;
+      r.unit = 'a month, from age ' + p.drawAge;
+      r.waits = true;
+      r.say = (nowStop ? 'If you stop teaching now, at {age}, your {*svc} of service credit stay in TRS.' : 'Stop teaching at {age} and your {*svc} of service credit stay in TRS.') +
+        ' They become a pension of about {*amt} a month for life, starting at {draw}.';
     } else {
-      var first = nowStop
+      r.num = v.amt;
+      r.unit = 'a month';
+      r.say = nowStop
         ? 'If you stop teaching now, at {age}, your {*svc} of service credit pay a pension of about {*amt} a month for life.'
         : 'Teaching until {age} earns you {*svc} of service credit and a pension of about {*amt} a month for life.';
       if (p.cut > 0) {
-        out.push(P('result', first + (D.tier === 4
+        r.say += (D.tier === 4
           ? ' That includes an early-retirement reduction, estimated here at {cut}%. TRS states it as up to 18%.'
-          : ' That includes an early-retirement reduction of {cut}%.') + (D.fullAge && D.fullAge > age ? ' From age {full} there is none.' : ''), v));
-        var cmp = ssCompare(e);
-        if (cmp) out.push(P('result', cmp.replace(/^ That is/, 'It is').replace(/^ /, ''), v));
-      } else {
-        out.push(P('result', first + ssCompare(e), v));
+          : ' That includes an early-retirement reduction of {cut}%.') + (D.fullAge && D.fullAge > age ? ' From age {full} there is none.' : '');
       }
+      /* The comparison used to follow the sentence above. It now stands alone, so it names the pension it means. */
+      r.compare = ssCompare(e).replace(/^ That is/, 'This pension is').replace(/^ /, '');
     }
+    return r;
+  }
+  /* The first page of the book: the big number, its sentence, and the ruler that sets the age. */
+  function renderHero() {
+    var ready = D && D.ready;
+    show($('pick'), ready);
+    if (!ready) {
+      show($('hero-line'), false);
+      show($('hero-next'), false);
+      $('hero-prompt').textContent = 'Add your numbers to see what your teaching years have earned.';
+      show($('hero-prompt'), true);
+      fill($('hero-say'), rich('The page still needs {list}.', { list: joinAnd(D ? D.missing : ['your numbers']) }));
+      return null;
+    }
+    var r = step1Result();
+    show($('hero-prompt'), false);
+    show($('hero-line'), !!r.num);
+    $('hero-num').textContent = r.num;
+    $('hero-unit').textContent = r.unit;
+    fill($('hero-say'), rich(r.say, r.v));
+    show($('hero-next'), r.waits);
+    renderRuler(r);
+    return r;
+  }
+
+  /* Up to three service milestones for the ruler, from the list the page already works out: the ones that open a
+     pension with no reduction or change the multiplier, each at the age this teacher reaches that many years.
+     A full pension comes first, then the others in order. One that would sit within two years of a flag already
+     chosen is left out, so "26 years" does not crowd "27 years". */
+  function rulerFlags(min, max) {
+    var svc0 = num(D.s.service), picked = [];
+    var list = D.miles.map(function (m) {
+      var full = /no reduction|full pension/.test(m.text), mult = /multiplier|career factor|counts at/.test(m.text);
+      return { at: m.at, age: D.age0 + (m.at - svc0), full: full, ok: (full || mult) && m.at > svc0 };
+    }).filter(function (f) { return f.ok && f.age > min && f.age <= max; });
+    list.filter(function (f) { return f.full; }).concat(list.filter(function (f) { return !f.full; })).forEach(function (f) {
+      if (picked.length < 3 && !picked.some(function (q) { return Math.abs(q.age - f.age) < 3; })) picked.push(f);
+    });
+    /* "full pension" is said only where reaching the milestone is what opens one, at that age. */
+    picked.forEach(function (f) { f.opens = f.full && D.fullAge === f.age; });
+    return picked;
+  }
+  var rulerKey = '', flagNodes = [];
+  function renderRuler(r) {
+    var input = $('ruler-age'), rows = pensionRows(), sel = D.s.retireAge;
+    /* From today's age to the last age on the Step 1 chart, so the two always offer the same top end. */
+    var min = D.age0, max = Math.max(rows[rows.length - 1].age, sel, min), span = Math.max(1, max - min);
+    var flags = rulerFlags(min, max);
+    var key = [min, max].concat(flags.map(function (f) { return f.at + '@' + f.age + (f.opens ? '!' : ''); })).join(' ');
+    if (key !== rulerKey) {
+      rulerKey = key;
+      var ticks = [];
+      for (var a = min; a <= max; a++) ticks.push(el('i', { class: a % 5 === 0 ? 'five' : null }, a % 5 === 0 ? el('span', { text: String(a) }) : null));
+      fill($('ruler-ticks'), ticks);
+      flagNodes = flags.map(function (f) {
+        return el('span', { class: 'flag', style: 'left:' + round1((f.age - min) / span * 100) + '%' },
+          el('b', null, [yrs(f.at), f.opens ? el('span', { class: 'flag__long', text: ', full pension' }) : null]));
+      });
+      /* Drawn in age order; fitFlags walks them in the order they were chosen. */
+      fill($('ruler-flags'), flagNodes.slice().sort(function (x, y) { return parseFloat(x.style.left) - parseFloat(y.style.left); }));
+      $('ruler-miles').textContent = flags.length ? 'Marked on the ruler: ' + joinAnd(flags.slice().sort(function (x, y) { return x.age - y.age; }).map(function (f) {
+        return yrs(f.at) + ' of service' + (f.opens ? ' and a full pension' : '') + ' at age ' + f.age;
+      })) + '.' : '';
+      input.min = String(min);
+      input.max = String(max);
+      fitFlags();
+    }
+    if (Number(input.value) !== sel) input.value = String(sel);
+    input.setAttribute('aria-valuetext', 'Stop teaching at ' + sel + ', ' +
+      (r.num ? r.num + ' a month' + (r.waits ? ' from age ' + r.v.draw : '') : 'no pension yet'));
+  }
+  /* Keep the words above the ruler apart and on the ruler: drop ", full pension" first, then slide a flag in from
+     the edge, then leave out the flag chosen last. Its milestone is still in Step 1's list. */
+  function fitFlags() {
+    var host = $('ruler-flags'), ruler = host.parentNode.getBoundingClientRect(), placed = [];
+    if (!ruler.width) return;
+    flagNodes.forEach(function (n) {
+      var b = n.firstChild, ok = false;
+      n.hidden = false;
+      ['', 'is-short'].forEach(function (mode) {
+        if (ok) return;
+        n.className = 'flag' + (mode ? ' ' + mode : '');
+        b.style.setProperty('--shift', '0px');
+        var box = b.getBoundingClientRect(), shift = box.left < ruler.left ? ruler.left - box.left : (box.right > ruler.right ? ruler.right - box.right : 0);
+        if (shift) b.style.setProperty('--shift', round1(shift) + 'px');
+        var left = box.left + shift, right = box.right + shift;
+        ok = box.width > 0 && !placed.some(function (q) { return left < q[1] + 8 && right > q[0] - 8; });
+        if (ok) placed.push([left, right]);
+      });
+      if (!ok) n.hidden = true;
+    });
+  }
+
+  function step1Lead(r) {
+    var out = [];
+    if (r.compare) out.push(P('result', r.compare, r.v));
     var note = 'Amounts are a month, in today’s dollars: adjusted for inflation so you can compare them with prices now.';
-    if (D.retireAuto) note += ' The page picked ' + age + (D.fullAge === age ? ', your first age with a full pension' : '') + '. Change it on the chart.';
+    if (D.retireAuto) note += ' The page picked ' + r.v.age + (D.fullAge === r.v.age ? ', your first age with a full pension' : '') + '. Change it on the ruler or the chart.';
     out.push(P('result-note', note));
     return out;
   }
@@ -2869,17 +3112,15 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     show($('c1'), ready);
     show($('s1-formula'), ready);
     show($('s1-early'), ready);
+    var result = renderHero();
     if (!ready) {
       show($('c2'), false);
-      fill($('s1-lead'), [
-        P('result', 'Add your numbers to see what your teaching years have earned.'),
-        P('result-note', 'The page still needs {list}.', { list: joinAnd(D ? D.missing : ['your numbers']) })
-      ]);
+      fill($('s1-lead'), []);
       fill($('s1-empty'), emptyBox('Your pension at each retirement age appears here once Your Numbers is filled in.', false));
       fill($('s1-aside'), []);
       return;
     }
-    var lead = step1Lead(), hu = headsUp('A');
+    var lead = step1Lead(result), hu = headsUp('A');
     if (hu) lead.splice(lead.length - 1, 0, el('div', { style: 'margin-top:16px' }, hu));
     fill($('s1-lead'), lead);
     fill($('s1-formula'), [el('h3', { id: 's1-formula-title', text: 'How This Pension Is Figured' })].concat(formulaCard()));
@@ -3347,8 +3588,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     if (!started || !liveRegion) return;
     clearTimeout(announceTimer);
     announceTimer = setTimeout(function () {
-      var r = $('s' + state.step + '-lead').querySelector('.result');
-      liveRegion.textContent = r ? r.textContent : '';
+      /* Step 1's result is the big number and its sentence at the top of the page. */
+      var r = state.step === 1 ? $('hero') : $('s' + state.step + '-lead').querySelector('.result');
+      liveRegion.textContent = r ? r.textContent.replace(/\s+/g, ' ').trim() : '';
     }, 1200);
   }
   function render() {
@@ -3365,12 +3607,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     announce();
   }
   function init() {
-    $('example-text').textContent = exampleLine();
+    $('built-for').textContent = BUILT_FOR;
     fill($('print-example'), [el('strong', { text: 'Example. ' }), exampleLine()]);
     liveRegion = el('p', { class: 'sr', role: 'status', 'aria-live': 'polite' });
     document.body.appendChild(liveRegion);
     buildForms();
     wireFileActions();
+    wireMore();
     wireDialogs();
     wireSteps();
     watchNumbers();
@@ -3401,7 +3644,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       document.documentElement.classList.remove('print-todo');
       drawCharts();
     });
-    window.addEventListener('resize', debounce(function () { if (!printing) drawCharts(); }, 150));
+    window.addEventListener('resize', debounce(function () { if (!printing) { drawCharts(); fitFlags(); } }, 150));
     setNumbersOpen(!state.isExample);
     render();
     syncAllInputs();
