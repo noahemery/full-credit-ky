@@ -2161,7 +2161,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
   /* ---- Chart 1: pension at each retirement age ---- */
   function pensionRows() {
     var s = D.s;
-    return D.table.rows.map(function (r) {
+    /* The engine's table can run past the last age the page plans for. Those ages are not offered. */
+    return D.table.rows.filter(function (r) { return r.age <= MAX_AGE; }).map(function (r) {
       var p = TG.pensionAt(s, r.age);
       var kind = r.ok ? (r.cut > 0 ? 'reduced' : 'full') : (p.vested && p.drawAge !== null ? 'waits' : 'none');
       return {
