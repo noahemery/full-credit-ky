@@ -131,6 +131,23 @@ async function oddText(page, n) {
     return found;
   }, n);
 }
+// Step 2's Plan B card: its words, the "finish this plan" line when it shows, and the lines beside it that depend on a new job.
+async function planBCard(page) {
+  await page.click('.stepbtn[data-step="2"]');
+  await settle(page);
+  return page.evaluate(() => {
+    const flat = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
+    return { text: flat(document.querySelector('#s2-plans > section:nth-child(2)')), open: flat(document.getElementById('plan-B-open')),
+      table: flat(document.getElementById('c3-table')), rollover: flat(document.getElementById('acct-rollover-text')) };
+  });
+}
+// True when the words are in the text, whatever the spacing (a label and its value sit in separate boxes with no space between).
+const has = (text, words) => text.replace(/\s+/g, '').includes(words.replace(/\s+/g, ''));
+// Which plan the summary and Step 3 have picked, and whether Plan B can be picked at all.
+const planPicks = (page) => page.evaluate(() => {
+  const read = (name) => Object.fromEntries(['A', 'B'].map((v) => { const r = document.querySelector(`input[name="${name}"][value="${v}"]`); return [v, { checked: r.checked, disabled: r.disabled }]; }));
+  return { strip: read('plan-strip'), step3: read('plan-step3'), note: document.getElementById('s3-plan-note').textContent };
+});
 const messageOpen = (page) => page.evaluate(() => document.getElementById('dlg-msg').open);
 const messageText = (page) => page.evaluate(() => ({
   title: document.getElementById('dlg-msg-title').textContent,
@@ -493,8 +510,37 @@ try {
         } },
       { name: 'TRS 4, January 2022, leaving with 4 years, cash refund', tier: 4, fourYears: true, cash: true,
         data: { ...EXAMPLE, birthYear: 1999, entryYear: 2022, entryMonth: 1, service: 2, salary: 47000, retireAge: null, leaveIn: 2, acctChoice: 'cash' } },
-      { name: 'TRS 4, leaving now with 4 years, no new work', tier: 4, fourYears: true,
-        data: { ...EXAMPLE, birthYear: 1999, entryYear: 2022, entryMonth: 1, service: 4, salary: 47000, retireAge: null, leaveIn: 0, nextPayB: 0 } },
+      { name: 'TRS 4, leaving now with 4 years, 0 entered for new work', tier: 4, fourYears: true,
+        data: { ...EXAMPLE, birthYear: 1999, entryYear: 2022, entryMonth: 1, service: 4, salary: 47000, retireAge: null, leaveIn: 0, nextPayB: 0 },
+        extra: async (t) => {
+          const card = await planBCard(page);
+          check(`${t.name}: the plan is worked out, and says it treats the leaving age as the end of paid work`,
+            has(card.text, 'New work None This plan treats leaving at 27 as the end of paid work.') && card.text.includes('Income wanted') && !card.open, card.text);
+        } },
+      { name: 'Plan B with no pay entered', tier: 3, open: true, data: { ...EXAMPLE, nextPayB: null, plan: 'B' },
+        extra: async (t, w) => {
+          const card = await planBCard(page);
+          const lead = await page.evaluate(() => document.getElementById('s2-lead').textContent);
+          check(`${t.name}: the card shows the pension that waits and the credits so far`,
+            has(card.text, `Pension ${usd(w.B.pensionMonthly)} a month For life, from age 60. It waits in TRS until then.`) && has(card.text, 'Social Security credits so far 24 of 40'), card.text);
+          check(`${t.name}: one line stands in for income, savings and what is left`,
+            card.open === 'Add what you expect to earn after teaching to finish this plan. Enter 0 if you would stop working.'
+            && !/Savings|Income wanted|Left to plan for|is covered|In The Summary|\$2,359/.test(card.text), card.text);
+          check(`${t.name}: the lead, the table and the rollover line leave out what depends on a new job`,
+            lead.includes('you keep a pension of about $351 a month from age 60.') && lead.includes('Plan B is not finished yet.') && !lead.includes('Social Security')
+            && !card.table.includes('Plan B') && !card.rollover.includes('could pay'), `${lead}\n${card.table}\n${card.rollover}`);
+          const picks = await planPicks(page);
+          check(`${t.name}: Plan B cannot be picked in the summary or in Step 3, and the summary shows Plan A`,
+            picks.strip.B.disabled && picks.step3.B.disabled && picks.strip.A.checked && picks.step3.A.checked
+            && picks.note === 'Plan B opens once you add what you expect to earn after teaching in Step 2.', JSON.stringify(picks));
+        } },
+      { name: 'Plan B with no pay entered, under 5 years', tier: 4, open: true,
+        data: { ...EXAMPLE, birthYear: 1999, entryYear: 2022, entryMonth: 1, service: 4, salary: 47000, retireAge: null, leaveIn: 0, nextPayB: null },
+        extra: async (t, w) => {
+          const card = await planBCard(page);
+          check(`${t.name}: the card shows the account that leaves with the teacher`,
+            has(card.text, 'Pension None A pension starts at 5 years of service credit.') && has(card.text, `TRS account About ${usdRound(w.B.refundToday)}`) && !!card.open, card.text);
+        } },
       { name: 'TRS 4 early retirement', tier: 4,
         data: { ...EXAMPLE, birthYear: 1985, entryYear: 2023, entryMonth: 8, service: 3, salary: 55000, retireAge: 58, leaveIn: 2, acctChoice: 'rollover' } },
       { name: 'cash refund after vesting', tier: 3, cash: true, data: { ...EXAMPLE, acctChoice: 'cash', plan: 'B' },
@@ -557,7 +603,7 @@ try {
         check(`${t.name}: the account type is TRS ${t.tier}`, w.tier === t.tier && title === `Your Account Type: TRS ${t.tier}`, `calc.js says ${w.tier}, page says "${title}"`);
 
         const bad = [];
-        for (const which of w.B ? ['A', 'B'] : ['A']) {
+        for (const which of w.B && !t.open ? ['A', 'B'] : ['A']) {
           await showPlan(page, which);
           const e = w[which], strip = await stripTiles(page), worst = worstOf(e);
           const want = { pension: usd(e.primary.pension), ss: usd(e.primary.ss), savings: usd(e.primary.savings), want: usd(e.target), left: worst.gap < 0.5 ? '$0' : `${usd(worst.gap)} at ${worst.age}` };
@@ -588,6 +634,32 @@ try {
         if (t.extra) await t.extra(t, w);
       } catch (err) { check(`${t.name}: ran to the end`, false, err.stack || err); }
     }
+    // Emptying Plan B's pay while Plan B is picked: back to Plan A. Then 0, which finishes the plan.
+    const pickedB = { ...EXAMPLE, plan: 'B' };
+    const pickedFile = path.join(tmp, 'picked-b.json');
+    fs.writeFileSync(pickedFile, JSON.stringify({ app: 'full-credit-ky', version: 1, savedAt: '2026-11-01T12:00:00.000Z', isExample: false, data: pickedB }, null, 2));
+    await openFile(page, pickedFile);
+    await page.waitFor((want) => JSON.stringify(window.fullCreditKY.snapshot().data) === want, { timeout: 4000 }, JSON.stringify(pickedB)).catch(() => {});
+    await stepText(page, 2);
+    const wPicked = workOut(pickedB);
+    check('plan B picked: the summary shows Plan B to begin with', (await stripTiles(page)).ss === usd(wPicked.B.primary.ss) && (await planPicks(page)).strip.B.checked, JSON.stringify(await stripTiles(page)));
+    await page.type('#f-nextPayB', '', { clear: true });
+    await page.press('Tab');
+    await settle(page);
+    const cleared = await snapshot(page), clearedStrip = await stripTiles(page), clearedPicks = await planPicks(page);
+    check('plan B picked, pay emptied: the page falls back to Plan A', cleared.data.nextPayB === null && cleared.data.plan === 'A' && clearedPicks.strip.A.checked && clearedPicks.strip.B.disabled
+      && clearedStrip.pension === usd(wPicked.A.primary.pension) && clearedStrip.want === usd(wPicked.A.target) && !!(await planBCard(page)).open, `${JSON.stringify(cleared.data)}\n${JSON.stringify(clearedStrip)}`);
+    await page.type('#f-nextPayB', '0', { clear: true });
+    await page.press('Tab');
+    await settle(page);
+    const zeroPicks = await planPicks(page), zeroCard = await planBCard(page);
+    check('plan B, 0 entered: the plan is finished and can be picked again', (await snapshot(page)).data.nextPayB === 0 && !zeroPicks.strip.B.disabled && zeroPicks.strip.A.checked && !zeroCard.open
+      && zeroCard.text.includes('This plan treats leaving at 33 as the end of paid work.'), zeroCard.text);
+    await showPlan(page, 'B');
+    const wZero = workOut({ ...pickedB, nextPayB: 0 }), zeroStrip = await stripTiles(page);
+    check('plan B, 0 entered: the summary matches calc.js with no new work', zeroStrip.pension === usd(wZero.B.primary.pension) && zeroStrip.ss === usd(wZero.B.primary.ss)
+      && zeroStrip.savings === usd(wZero.B.primary.savings) && zeroStrip.want === usd(wZero.B.target), JSON.stringify(zeroStrip));
+
     // A teacher near 80: every age the chart offers must be one the page can save and open again.
     const elder = { ...EXAMPLE, birthYear: new Date().getFullYear() - 79, entryYear: 1986, entryMonth: 8, service: 40, salary: 78000, retireAge: null, leaveIn: null };
     const elderFile = path.join(tmp, 'elder.json');
