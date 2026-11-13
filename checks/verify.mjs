@@ -22,7 +22,9 @@
 //      through the ruler is. A blank page shows its prompt in place of the number and hides the ruler. More works on a phone.
 //  15. The ruler: it and Step 1's chart, buttons and table stay in step both ways, and arrow keys move it one year.
 //      An ink tab under the marker says the age. From 320 to 1366 wide the flag that opens a full pension says so,
-//      and no flag touches another, the hint or the end of the ruler.
+//      and no flag touches another, the hint, the marker's focus ring or the end of the ruler. At the same widths
+//      the summary's labels stay in their boxes and Step 3's Save More table fits its card. In dark high contrast
+//      mode nothing is left in ink on the black page.
 //  16. Ctrl+S and Cmd+S download the plan, the same as the Save button. About carries the line about the automated checks,
 //      and the name people read is "Full Credit".
 
