@@ -525,13 +525,17 @@ p, li, dd { text-wrap: pretty; }
 
 /* Three ways */
 .ways { display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr); }
-@media (min-width: 860px) { .ways { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 860px) { .ways { grid-template-columns: repeat(3, minmax(0, 1fr)); } .way { padding: 20px; } }
+/* From 1080 the Your Numbers column sits beside the cards. Until the page is 1240 wide that leaves each of three
+   cards under 200px, too narrow for the Save More table, so they stack there as they do on a phone. */
+@media (min-width: 1080px) and (max-width: 1239px) { .ways { grid-template-columns: minmax(0, 1fr); } .way { padding: 24px; } }
 .way { display: flex; flex-direction: column; gap: 12px; }
 .way__n { font-size: 13px; font-weight: 600; color: var(--muted); }
-.way__big { font-family: var(--display); font-variant-numeric: lining-nums; font-size: 23px; font-weight: 700; line-height: 1.2; }
+.way__big { font-family: var(--display); font-variant-numeric: lining-nums; font-size: 23px; font-weight: 700; line-height: 1.2; text-wrap: balance; }
 .way__big small { display: block; margin-top: 4px; font-family: var(--font); font-size: 15px; font-weight: 400; letter-spacing: 0; color: var(--ink); line-height: 1.45; }
 .way .fields { margin-top: 4px; grid-template-columns: minmax(0, 1fr); }
 .way .table { margin-top: 12px; }
+.way .table th:last-child, .way .table td:last-child { white-space: nowrap; }
 .way .table + p { margin-top: 8px; }
 
 /* Meter */
@@ -3503,7 +3507,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
           el('thead', null, el('tr', null, [el('th', { scope: 'col', text: 'Yearly Return' }), el('th', { scope: 'col', text: 'Extra A Month' })])),
           el('tbody', null, rows.map(function (r) {
             return el('tr', { class: r.chosen ? 'is-on' : null }, [
-              el('th', { scope: 'row', text: pctText(r.returnPct, 2) + '%' + (r.chosen ? (noReturn ? ' (none entered)' : (zeroReturn ? ' (your choice)' : ' (used here)')) : '') }),
+              /* In a narrow card the note goes under the rate whole, and is not cut in two. */
+              el('th', { scope: 'row' }, [pctText(r.returnPct, 2) + '%', r.chosen ? ' ' : null,
+                r.chosen ? el('span', { class: 'nowrap', text: noReturn ? '(none entered)' : (zeroReturn ? '(your choice)' : '(used here)') }) : null]),
               el('td', { text: r.extra === null ? 'None' : usd(r.extra) })
             ]);
           }))

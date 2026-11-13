@@ -1323,7 +1323,7 @@ try {
     const nearFull = { ...EXAMPLE, birthYear: new Date().getFullYear() - 49, entryYear: 2000, entryMonth: 8, service: 26, salary: 78000, retireAge: 55, leaveIn: null };
     const nearFile = path.join(tmp, 'near-full.json');
     fs.writeFileSync(nearFile, JSON.stringify({ app: 'full-credit-ky', version: 1, savedAt: '2026-11-01T12:00:00.000Z', isExample: false, data: nearFull }, null, 2));
-    for (const [width, height, mobile] of [[1366, 650, false], [1024, 700, false], [768, 900, false], [390, 664, true], [360, 640, true], [320, 568, true]]) {
+    for (const [width, height, mobile] of [[1366, 650, false], [1240, 700, false], [1100, 700, false], [1024, 700, false], [768, 900, false], [390, 664, true], [360, 640, true], [320, 568, true]]) {
       const narrow = await browser.newPage({ width, height, mobile });
       await narrow.goto(PAGE_URL);
       await narrow.waitFor(() => !!window.fullCreditKY);
@@ -1361,6 +1361,23 @@ try {
       check(`ruler at ${width} wide: "27 years, full pension" keeps its reason, and the flags stay apart, on the ruler and clear of the hint and the tick numbers`,
         eg.boxes.some((b) => b.text === '27 years, full pension') && eg.inside && eg.apart && eg.byMark && eg.clearOfLabel && eg.aboveRuler && eg.numbersApart && eg.height >= 44
         && same(eg.boxes.map((b) => b.text), ['10 years', '20 years', '27 years, full pension']), JSON.stringify(eg));
+      // Step 3's three cards: side by side they are narrow, and the Save More table must still fit with nothing cut in two.
+      await narrow.click('.stepbtn[data-step="3"]');
+      await settle(narrow);
+      const ways = await narrow.evaluate(() => {
+        const cards = [...document.querySelectorAll('#s3-ways .way')], table = document.querySelector('#way-save-body table'), oneLine = (n) => n.getClientRects().length === 1;
+        const lines = (n) => Math.round(n.getBoundingClientRect().height / parseFloat(getComputedStyle(n).lineHeight));
+        const card = table.closest('.way').getBoundingClientRect(), pad = parseFloat(getComputedStyle(table.closest('.way')).paddingRight);
+        return { across: new Set(cards.map((c) => Math.round(c.getBoundingClientRect().top))).size === 1 ? 3 : 1, width: Math.round(card.width), spill: cards.map((c) => c.scrollWidth - c.clientWidth),
+          tableFits: table.getBoundingClientRect().right <= card.right - pad + 0.5, head: [...table.querySelectorAll('thead th')].map((th) => th.textContent + ':' + Math.round(th.getBoundingClientRect().height)),
+          headHeights: new Set([...table.querySelectorAll('thead th')].map((th) => Math.round(th.getBoundingClientRect().height))).size,
+          noteWhole: oneLine(table.querySelector('tr.is-on th .nowrap')), chosen: table.querySelector('tr.is-on th').textContent, bigLines: lines(document.querySelector('#way-save-body .way__big')) };
+      });
+      check(`three ways at ${width} wide: ${width >= 1080 && width < 1240 ? 'the cards stack' : width >= 860 ? 'the cards sit three across' : 'the cards stack'}, and the Save More table fits its card with "(used here)" in one piece`,
+        ways.across === (width >= 860 && !(width >= 1080 && width < 1240) ? 3 : 1) && ways.spill.every((s) => s <= 0) && ways.tableFits && ways.noteWhole && ways.chosen === '6% (used here)' && ways.width >= 240, JSON.stringify(ways));
+      await narrow.click('.stepbtn[data-step="1"]');
+      await narrow.evaluate(() => window.scrollTo(0, 0));
+      await settle(narrow);
       await openFile(narrow, nearFile);
       await narrow.waitFor(() => window.fullCreditKY.snapshot().data.service === 26, { timeout: 4000 }).catch(() => {});
       await settle(narrow);
