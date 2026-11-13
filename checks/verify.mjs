@@ -605,6 +605,21 @@ try {
           check(`${t.name}: savings grow at the 6% starting assumption`, text.includes('6% (used here)') && text.includes('The same goal at two points lower and higher.')
             && text.includes('The yearly return is an assumption you can change.') && !text.includes('No yearly return is entered'));
         } },
+      { name: 'yearly return typed as 0', tier: 3, data: { ...EXAMPLE, returnPct: 0 },
+        extra: async (t) => {
+          await showPlan(page, 'A');
+          const text = await stepText(page, 3), card = await planBCard(page);
+          check(`${t.name}: Step 3 says the teacher entered 0% and marks the row as their choice`, text.includes('You entered a 0% yearly return, so the page shows no growth.')
+            && text.includes('0% (your choice)') && !text.includes('No yearly return is entered') && !text.includes('(none entered)'), (text.match(/Save More[^]{0,300}/) || [''])[0]);
+          check(`${t.name}: the rollover line names the 0% return`, card.rollover.includes('At your 0% yearly return it could pay about') && !card.rollover.includes('no yearly return entered'), card.rollover);
+        } },
+      { name: 'yearly return emptied, with a rollover shown', tier: 3, data: { ...EXAMPLE, returnPct: null },
+        extra: async (t) => {
+          await showPlan(page, 'A');
+          const text = await stepText(page, 3), card = await planBCard(page);
+          check(`${t.name}: the empty box keeps the none-entered wording`, text.includes('No yearly return is entered, so the page shows no growth.') && text.includes('0% (none entered)')
+            && !text.includes('(your choice)') && card.rollover.includes('With no yearly return entered it could pay about'), `${(text.match(/Save More[^]{0,300}/) || [''])[0]}\n${card.rollover}`);
+        } },
       { name: 'yearly return emptied', tier: 3, data: { ...BLANK, birthYear: 1990, entryYear: 2015, entryMonth: 8, service: 11, salary: 60000, returnPct: null },
         extra: async (t) => {
           const text = await stepText(page, 3);
@@ -806,6 +821,15 @@ try {
     check('blank page: a new plan counts savings at 6%, and emptying the box goes back to no growth',
       withReturn.includes('6% (used here)') && emptied.data.returnPct === null && noReturn.includes('0% (none entered)') && noReturn.includes('No yearly return is entered, so the page shows no growth.'),
       `return held: ${emptied.data.returnPct}`);
+    check('blank page: an emptied yearly return is not called a choice', !noReturn.includes('(your choice)') && !noReturn.includes('You entered a 0% yearly return'));
+    await page.type('#f-returnPct', '0', { clear: true });
+    await page.press('Tab');
+    await settle(page);
+    const zeroed = await snapshot(page), zeroText = await stepText(page, 3);
+    check('blank page: a typed 0 yearly return is called the teacher\'s choice, with its own sentence',
+      zeroed.data.returnPct === 0 && (await fieldText(page, 'f-returnPct')) === '0' && zeroText.includes('0% (your choice)')
+      && zeroText.includes('You entered a 0% yearly return, so the page shows no growth.') && !zeroText.includes('No yearly return is entered') && !zeroText.includes('(none entered)'),
+      `return held: ${zeroed.data.returnPct}\n${(zeroText.match(/Save More[^]{0,300}/) || [''])[0]}`);
     check('blank page: no page errors', page.errors.length === 0, page.errors.join('\n'));
     await page.close();
   } catch (err) { check('blank page: ran to the end', false, err.stack || err); }

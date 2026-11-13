@@ -2961,7 +2961,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     $('acct-rollover-big').textContent = usdRound(eRoll.refundToday) + ' moves with you';
     /* What a rollover could pay depends on when work stops, so it waits until Plan B has its pay. */
     $('acct-rollover-text').textContent = 'Into your own retirement account, with no tax now.' + (D.bOpen ? '' : ' ' +
-      (num(s.returnPct) > 0 ? 'At your ' + pctText(s.returnPct, 2) + '% yearly return' : 'With no yearly return entered') +
+      (D.d.returnPct !== null ? 'At your ' + pctText(s.returnPct, 2) + '% yearly return' : 'With no yearly return entered') +
       ' it could pay about ' + usd(rollM) + ' a month from age ' + eRoll.stopAge + '.');
     $('acct-cash-big').textContent = usdRound(net) + ' to spend';
     $('acct-cash-text').textContent = 'After about ' + usdRound(eCash.cashLost) + ' goes to ' + (eCash.penaltyRate > 0 ? 'the 10% federal penalty and ' : '') +
@@ -3124,7 +3124,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
         save.push(pastLimit || P(null, 'The other two ways bring this number down, and a mix can cover it.'));
         save.push(P('small muted', 'In today’s dollars. The page does not recommend any investment.'));
       } else {
-        var payMonth = s.salary / 12, noReturn = D.d.returnPct === null;
+        /* An empty box and a typed 0 both mean no growth, but only the 0 is something the teacher chose. */
+        var payMonth = s.salary / 12, noReturn = D.d.returnPct === null, zeroReturn = D.d.returnPct === 0;
         var spread = rows.length === 3 && rows[0].returnPct === mid.returnPct - 2 && rows[2].returnPct === mid.returnPct + 2;
         save.push(el('p', { class: 'way__big' }, [usd(mid.extra) + ' more a month', el('small', { text: 'About ' + pctText(mid.extra * 12 / s.salary * 100, 0) + '% of your pay, from now until work stops at ' + e.stopAge + '.' })]));
         if (mid.extraWait5 === null) save.push(P(null, 'No more than 5 working years are left in this plan, so there is no room to wait.'));
@@ -3136,7 +3137,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
           el('thead', null, el('tr', null, [el('th', { scope: 'col', text: 'Yearly Return' }), el('th', { scope: 'col', text: 'Extra A Month' })])),
           el('tbody', null, rows.map(function (r) {
             return el('tr', { class: r.chosen ? 'is-on' : null }, [
-              el('th', { scope: 'row', text: pctText(r.returnPct, 2) + '%' + (r.chosen ? (noReturn ? ' (none entered)' : ' (used here)') : '') }),
+              el('th', { scope: 'row', text: pctText(r.returnPct, 2) + '%' + (r.chosen ? (noReturn ? ' (none entered)' : (zeroReturn ? ' (your choice)' : ' (used here)')) : '') }),
               el('td', { text: r.extra === null ? 'None' : usd(r.extra) })
             ]);
           }))
@@ -3236,7 +3237,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     if (th) th.textContent = pctText(s.targetPct, 2) + '% of ' + usdRound(e.basePay) + ' a year is ' + usd(e.target) + ' a month.';
     var potKids = [P(null, 'By age {stop} your savings reach about {*pot} in today’s dollars' + (num(s.returnPct) > 0 ? ' at a {r}% yearly return' : '') + '. Taking out {draw}% a year gives about {*sav} a month.',
       { stop: e.stopAge, pot: usdRound(e.pot), r: pctText(s.returnPct, 2), draw: pctText(s.drawPct, 2), sav: usd(e.savingsMonthly) })];
-    if (!(num(s.returnPct) > 0)) potKids.push(P('small', 'No yearly return is entered, so the page shows no growth. Add your own choice in Your Numbers.'));
+    if (D.d.returnPct === 0) potKids.push(P('small', 'You entered a 0% yearly return, so the page shows no growth.'));
+    else if (!(num(s.returnPct) > 0)) potKids.push(P('small', 'No yearly return is entered, so the page shows no growth. Add your own choice in Your Numbers.'));
     if (e.potParts.rollover >= 0.5) potKids.push(P('small', 'That counts about ' + usdRound(e.potParts.rollover) + ' from the TRS rollover.'));
     if (e.potParts.supplemental >= 0.5) potKids.push(P('small', 'That counts about ' + usdRound(e.potParts.supplemental) + ' from your TRS 4 supplemental account, at an assumed 4% a year.'));
     potKids.push(P('small muted', 'The yearly return is an assumption you can change. The page does not recommend any investment.'));
