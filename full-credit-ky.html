@@ -554,11 +554,12 @@ p, li, dd { text-wrap: pretty; }
 /* Empty state */
 .empty { padding: 32px 24px; border: 1px dashed var(--edge); border-radius: var(--r-md); background: var(--card); }
 .empty p { max-width: 36em; }
-.empty .btn { margin-top: 16px; }
+.empty__actions { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* Pager, footer */
 .pager { display: flex; justify-content: space-between; gap: 12px; padding-block: 24px 48px; }
 .pager .btn svg { width: 18px; height: 18px; }
+#pager-next { margin-left: auto; }
 .foot { border-top: 1px solid var(--line); background: var(--card); padding-block: 32px 40px; font-size: 14px; line-height: 1.55; }
 .foot__grid { display: grid; gap: 20px; }
 .foot__links { display: flex; flex-wrap: wrap; gap: 4px 20px; }
@@ -596,6 +597,7 @@ dialog[open] { display: flex; flex-direction: column; }
   .step { padding-top: 12px; }
   .numbers { padding: 16px; }
   .pager .btn { flex: 1 1 0; padding: 0 12px; white-space: normal; text-align: center; min-height: 52px; }
+  .todo__actions .btn { flex: 1 1 0; padding: 0 12px; white-space: normal; text-align: center; }
 }
 @media (max-width: 359px) {
   .fields { grid-template-columns: minmax(0, 1fr); }
@@ -628,7 +630,7 @@ dialog[open] { display: flex; flex-direction: column; }
   :root { --bg: #fff; --surface: #fff; --caution-soft: #fff; }
   /* 1px of room on the right: a box that ends exactly at the paper's margin loses its right border in the PDF. */
   body { font-size: 11pt; line-height: 1.45; background: #fff; padding-right: 1px; }
-  .skip, .bar__nav, .bar__short, .steps, .pager, .side, .tip, .todo__actions, dialog, .filestatus, .seg, .agepick, .no-print, .foot__links, .pick, .next, #example-banner { display: none !important; }
+  .skip, .bar__nav, .bar__short, .steps, .pager, .side, .tip, .todo__actions, .empty__actions, dialog, .filestatus, .seg, .agepick, .no-print, .foot__links, .pick, .next, #example-banner { display: none !important; }
   .bar__full { display: inline; }
   .print-only { display: block; }
   .strip__plan { font-weight: 600; }
@@ -1081,7 +1083,6 @@ dialog[open] { display: flex; flex-direction: column; }
 
     <div class="pager">
       <button type="button" class="btn btn--secondary" id="pager-back"><svg aria-hidden="true"><use href="#i-back"/></svg><span></span></button>
-      <span></span>
       <button type="button" class="btn btn--secondary" id="pager-next"><span></span><svg aria-hidden="true"><use href="#i-next"/></svg></button>
     </div>
   </div>
@@ -1249,23 +1250,11 @@ dialog[open] { display: flex; flex-direction: column; }
 
 Copyright (c) 2026 Noah Emery, Noah Crider, and Jackson Hall
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.</pre>
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</pre>
   </div>
 </dialog>
 
@@ -2347,8 +2336,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       if (Number(b.getAttribute('data-step')) === n) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
     });
     var back = $('pager-back'), next = $('pager-next');
-    back.style.visibility = n > 1 ? 'visible' : 'hidden';
-    next.style.visibility = n < 3 ? 'visible' : 'hidden';
+    /* Step 1 has no Back and Step 3 no Next. The one that is left keeps its side on a laptop and takes the row on a phone. */
+    back.hidden = n <= 1;
+    next.hidden = n >= 3;
     if (n > 1) back.querySelector('span').textContent = 'Back: ' + STEP_TITLES[n - 2];
     if (n < 3) next.querySelector('span').textContent = 'Next: ' + STEP_TITLES[n];
     drawCharts();
@@ -2827,11 +2817,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     return el('div', { class: 'caution' }, [icon('i-caution'), el('p', { class: 'caution__title', text: title })].concat(paras));
   }
   function emptyBox(text, withStepLink) {
-    return [
-      el('p', { text: text }),
+    var buttons = [
       withStepLink ? el('button', { type: 'button', class: 'btn btn--secondary', 'data-go-step': '1', text: 'Go To Step 1' }) : null,
-      state.isExample ? null : el('button', { type: 'button', class: 'btn btn--secondary', 'data-show-example': '1', style: withStepLink ? 'margin-left:8px' : null, text: 'Show The Example' })
-    ];
+      state.isExample ? null : el('button', { type: 'button', class: 'btn btn--secondary', 'data-show-example': '1', text: 'Show The Example' })
+    ].filter(Boolean);
+    return [el('p', { text: text }), buttons.length ? el('div', { class: 'empty__actions' }, buttons) : null];
   }
   function phone() { return el('span', { class: 'nowrap', text: '800-618-1687' }); }
   function exampleLine() {

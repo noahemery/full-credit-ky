@@ -1137,6 +1137,31 @@ try {
     await phone.click('#btn-more');
     await phone.click('#hero-say');
     check('more: a tap anywhere else shuts the menu', !(await menu()).open);
+    // The buttons at the foot of a step. Step 1 has no Back, so Next takes the row and its words stay on one line.
+    const pager = async (n) => {
+      await phone.click(`.stepbtn[data-step="${n}"]`);
+      await settle(phone);
+      return phone.evaluate(() => {
+        const wrap = document.querySelector('.pager').getBoundingClientRect();
+        return [...document.querySelectorAll('.pager .btn')].filter((b) => b.getClientRects().length).map((b) => {
+          const r = b.getBoundingClientRect(), words = b.querySelector('span');
+          return { text: b.textContent.trim(), share: Math.round(r.width / wrap.width * 100), lines: Math.round(words.getBoundingClientRect().height / parseFloat(getComputedStyle(words).lineHeight)) };
+        });
+      });
+    };
+    const foot1 = await pager(1), foot2 = await pager(2), foot3 = await pager(3);
+    check('pager on a phone: Step 1 shows only Next and Step 3 only Back, each across the row on one line, and Step 2 shows both',
+      same(foot1.map((b) => b.text), ['Next: If Your Plans Change']) && foot1[0].share === 100 && foot1[0].lines === 1
+      && same(foot3.map((b) => b.text), ['Back: If Your Plans Change']) && foot3[0].share === 100 && foot3[0].lines === 1
+      && same(foot2.map((b) => b.text), ['Back: What You Have Earned', 'Next: Cover The Rest']) && foot2.every((b) => b.share >= 45), JSON.stringify([foot1, foot2, foot3]));
+    // A blank plan's box in Step 2 has two buttons. They share a left edge, side by side or one under the other.
+    await phone.click('#btn-new');
+    await settle(phone);
+    await phone.click('.stepbtn[data-step="2"]');
+    await settle(phone);
+    const blankButtons = await phone.evaluate(() => [...document.querySelectorAll('#s2-empty .btn')].map((b) => { const r = b.getBoundingClientRect(); return { text: b.textContent, left: Math.round(r.left), top: Math.round(r.top) }; }));
+    check('blank plan on a phone: the two buttons in the Step 2 box line up', same(blankButtons.map((b) => b.text), ['Go To Step 1', 'Show The Example'])
+      && (blankButtons[0].left === blankButtons[1].left || blankButtons[0].top === blankButtons[1].top), JSON.stringify(blankButtons));
     check('more: no page errors', phone.errors.length === 0, phone.errors.join('\n'));
     await phone.close();
   } catch (err) { check('first screen: ran to the end', false, err.stack || err); }
@@ -1420,6 +1445,12 @@ try {
     check('about: it says how the math and the page are checked, and no longer speaks of hand-worked cases',
       about.includes('The math runs through more than 100 automated checks against the published TRS and Social Security rules, and the page through more than 300 browser checks.')
       && !about.some((p) => /hand-worked/.test(p)), about.slice(0, 3).join('\n'));
+    // The MIT text in About is set to wrap at the dialog's width. Its words must still be the license, word for word.
+    const MIT = 'MIT License Copyright (c) 2026 Noah Emery, Noah Crider, and Jackson Hall Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.';
+    const license = await page.evaluate(() => { const pre = document.querySelector('#dlg-about pre'); return { text: pre.textContent.replace(/\s+/g, ' ').trim(), paragraphs: pre.textContent.trim().split(/\n\s*\n/).length, spill: pre.scrollWidth - pre.clientWidth }; });
+    check('about: the MIT License text is there word for word, in five paragraphs that wrap inside their box',
+      license.text === MIT && license.paragraphs === 5 && license.spill <= 0 && fs.readFileSync(PAGE_FILE, 'utf8').startsWith('<!-- Copyright (c) 2026 Noah Emery, Noah Crider, and Jackson Hall. Released under the MIT License. -->'),
+      JSON.stringify({ ...license, text: license.text.slice(0, 120) }));
     // The name people read is "Full Credit". The file names and the saved file's app id keep "full-credit-ky".
     const named = await page.evaluate(() => {
       const copy = document.body.cloneNode(true);
