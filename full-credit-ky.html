@@ -304,7 +304,12 @@ p, li, dd { text-wrap: pretty; }
 @media (max-width: 639px) {
   .strip__capr .tag, .tile__note, .strip__in { display: none; }
   .strip .seg label { min-height: 28px; }
-  .tile { padding: 5px 12px 6px; }
+  .tile { padding: 5px 10px 6px; }
+  .tile:first-child, .tile--wide:not(.tile--left) { padding-left: 12px; }
+  /* On a phone narrower than about 375 "Social Security" does not fit one line of its third. It takes two, and the amounts stay level. */
+  .tile__label { white-space: normal; align-items: flex-start; gap: 4px; }
+  .tile__label .sw { margin-top: 3px; }
+  .tile__value { margin-top: auto; padding-top: 2px; }
 }
 
 /* ===== Step panels ===== */

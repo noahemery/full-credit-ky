@@ -1348,6 +1348,15 @@ try {
       });
       check(`summary at ${width} wide: the caption reads "Monthly income at 55", on one line from 390 up, and keeps "today's dollars" together where it wraps`,
         cap.text === (width >= 640 ? 'Monthly income at 55, in today’s dollars' : 'Monthly income at 55, today’s dollars') && cap.lines <= (width >= 390 ? 1 : 2) && cap.tailWhole && cap.clearOfButtons, JSON.stringify(cap));
+      // No label in the summary may run out of its own box (at 320 "Social Security" once ran over the Savings swatch).
+      const tiles = await narrow.evaluate(() => [...document.querySelectorAll('#strip .tile')].map((t) => {
+        const label = t.querySelector('.tile__label'), words = document.createRange();
+        words.selectNodeContents(label);
+        return { name: label.textContent.trim(), room: Math.round((t.getBoundingClientRect().right - words.getBoundingClientRect().right) * 10) / 10, valueBottom: Math.round(t.querySelector('.tile__value').getBoundingClientRect().bottom) };
+      }));
+      check(`summary at ${width} wide: every label stays inside its own box, and the amounts in a row sit level`,
+        tiles.length === 5 && tiles.every((t) => t.room >= 4) && (width >= 861 ? tiles.every((t) => t.valueBottom === tiles[0].valueBottom)
+          : tiles[1].valueBottom === tiles[0].valueBottom && tiles[2].valueBottom === tiles[0].valueBottom && tiles[4].valueBottom === tiles[3].valueBottom), JSON.stringify(tiles));
       const eg = await flagsNow();
       check(`ruler at ${width} wide: "27 years, full pension" keeps its reason, and the flags stay apart, on the ruler and clear of the hint and the tick numbers`,
         eg.boxes.some((b) => b.text === '27 years, full pension') && eg.inside && eg.apart && eg.byMark && eg.clearOfLabel && eg.aboveRuler && eg.numbersApart && eg.height >= 44
