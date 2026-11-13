@@ -58,7 +58,7 @@
   --t-h1: clamp(28px, 1.3vw + 22px, 40px);
   --t-h2: clamp(24px, 0.6vw + 21.5px, 30px);
   --ease: cubic-bezier(.2, .8, .2, 1);
-  --t-result: clamp(21px, 0.7vw + 18px, 27px);
+  --t-result: clamp(17.5px, 0.45vw + 15.8px, 21px);
 }
 @media (min-width: 861px) { :root { --gut: 20px; } }
 
@@ -189,7 +189,7 @@ p, li, dd { text-wrap: pretty; }
 /* The ruler is the control: slide the marker to the age you stop teaching. */
 .pick { --thumb: 30px; margin-top: auto; padding-top: 14px; }
 @media (pointer: coarse) { .pick { --thumb: 44px; } }
-.pick label { display: block; font-size: 13px; line-height: 1.45; color: var(--muted); margin-bottom: 26px; }
+.pick label { display: block; font-size: 13px; line-height: 1.45; color: var(--muted); margin-bottom: 29px; }
 .ruler {
   position: relative; height: 56px; border-radius: 3px; border: 1px solid var(--ruler-edge);
   background: linear-gradient(#f7d368, var(--ruler) 55%, #e8b838); box-shadow: 0 2px 0 rgba(20, 23, 26, .1);
@@ -200,11 +200,11 @@ p, li, dd { text-wrap: pretty; }
 .ruler__ticks i::before { content: ""; position: absolute; left: -.5px; top: 0; width: 1px; height: 9px; background: var(--ruler-ink); opacity: .8; }
 .ruler__ticks i.five::before { left: -.75px; width: 1.5px; height: 17px; opacity: 1; }
 .ruler__ticks i span { position: absolute; top: 22px; left: 0; transform: translateX(-50%); font: 700 13px/1 var(--font); color: var(--ruler-ink); font-variant-numeric: lining-nums tabular-nums; }
-.ruler__flags { bottom: 100%; height: 22px; }
+.ruler__flags { bottom: 100%; height: 24px; }
 /* A flag stands at the age a service milestone is reached. Its words may slide sideways to stay on the ruler; its mark does not. */
 .flag { position: absolute; bottom: 0; width: 0; height: 100%; }
-.flag::after { content: ""; position: absolute; left: -.5px; bottom: 0; width: 1px; height: 6px; background: var(--ink); }
-.flag b { position: absolute; left: 0; bottom: 9px; transform: translateX(calc(-50% + var(--shift, 0px))); font: 600 12px/1 var(--font); white-space: nowrap; }
+.flag::after { content: ""; position: absolute; left: -.5px; bottom: 0; width: 1px; height: 8px; background: var(--ink); }
+.flag b { position: absolute; left: 0; bottom: 11px; transform: translateX(calc(-50% + var(--shift, 0px))); font: 600 12px/1 var(--font); white-space: nowrap; }
 .flag.is-short .flag__long { display: none; }
 .ruler input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; background: transparent; -webkit-appearance: none; appearance: none; cursor: ew-resize; touch-action: pan-y; }
 .ruler input::-webkit-slider-runnable-track { height: 100%; background: transparent; }
@@ -284,7 +284,7 @@ p, li, dd { text-wrap: pretty; }
   .say { font-size: 16px; margin-top: 4px; }
   .next { font-size: 14.5px; }
   .pick { padding-top: 10px; }
-  .pick label { margin-bottom: 24px; }
+  .pick label { margin-bottom: 28px; }
   .stripbar { padding-top: 8px; }
   .strip__cap { padding-left: 12px; }
   .strip__unit { font-size: 12.5px; }
@@ -323,8 +323,8 @@ p, li, dd { text-wrap: pretty; }
 @media (min-width: 1080px) {
   .step__grid { grid-template-columns: minmax(0, 1fr) 372px; grid-template-areas: "lead form" "body form" "body aside"; grid-template-rows: auto auto 1fr; gap: 24px 40px; }
 }
-.result { font-size: var(--t-result); line-height: 1.36; font-weight: 500; letter-spacing: -.012em; max-width: 33em; }
-.result strong { font-weight: 700; }
+.result { font-size: var(--t-result); line-height: 1.4; max-width: 36em; }
+.result strong { font-weight: 600; }
 .result + .result { margin-top: 12px; }
 .result-note { margin-top: 12px; font-size: 15px; color: var(--muted); max-width: 44em; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 24px; min-width: 0; }
@@ -521,7 +521,7 @@ p, li, dd { text-wrap: pretty; }
 @media (min-width: 860px) { .ways { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .way { display: flex; flex-direction: column; gap: 12px; }
 .way__n { font-size: 13px; font-weight: 600; color: var(--muted); }
-.way__big { font-family: var(--display); font-variant-numeric: lining-nums; font-size: 26px; font-weight: 700; line-height: 1.2; }
+.way__big { font-family: var(--display); font-variant-numeric: lining-nums; font-size: 23px; font-weight: 700; line-height: 1.2; }
 .way__big small { display: block; margin-top: 4px; font-family: var(--font); font-size: 15px; font-weight: 400; letter-spacing: 0; color: var(--ink); line-height: 1.45; }
 .way .fields { margin-top: 4px; grid-template-columns: minmax(0, 1fr); }
 .way .table { margin-top: 12px; }
@@ -605,7 +605,9 @@ dialog[open] { display: flex; flex-direction: column; }
   .stepbtn[aria-current="step"], .choice:has(input:checked), .plan.is-on { outline: 2px solid CanvasText; }
   .card, .chart, .numbers, .strip, .caution, .book { border: 1px solid CanvasText; }
   .cover .marble { display: none; }
-  .ruler input:focus-visible { outline: 3px solid Highlight; outline-offset: 4px; }
+  /* The ruler keeps its own yellow and ink, which already contrast strongly. Its focus ring becomes an outline. */
+  .ruler { forced-color-adjust: none; }
+  .ruler input:focus-visible { outline: 3px solid Highlight; outline-offset: 10px; }
 }
 
 /* ===== Print ===== */
@@ -641,8 +643,8 @@ dialog[open] { display: flex; flex-direction: column; }
   .strip__cap { min-height: 0; padding: 4px 10px; }
   .strip__unit { color: #000; }
   .strip__tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .tile, .tile--wide { grid-column: auto; padding: 4px 10px 6px; border-top: 0; border-left: 1px solid #999; }
-  .tile:first-child { border-left: 0; }
+  .strip .tile, .strip .tile--wide { grid-column: auto; padding: 4px 10px 6px; border-top: 0; border-left: 1px solid #999; }
+  .strip .tile:first-child { border-left: 0; }
   .tile__note { display: block; }
   .tile__value { font-size: 13pt; white-space: normal; }
   .step { display: block !important; padding-block: 14px 0; }
