@@ -21,6 +21,7 @@
 //      the ruler, the summary strip and the step buttons are all on screen without scrolling. At 390 by 664 everything
 //      through the ruler is. A blank page shows its prompt in place of the number and hides the ruler. More works on a phone.
 //  15. The ruler: it and Step 1's chart, buttons and table stay in step both ways, and arrow keys move it one year.
+//  16. Ctrl+S and Cmd+S download the plan, the same as the Save button. About carries the line about the hand-worked cases.
 
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -1281,6 +1282,40 @@ try {
       same(small.boxes.map((b) => b.text), ['10 years', '20 years', '27 years']) && small.inside && small.apart && small.numbersApart && small.height >= 44, JSON.stringify(small));
     await phone.close();
   } catch (err) { check('ruler: ran to the end', false, err.stack || err); }
+
+  // ------------------------------------------------------------------ 16. Ctrl+S and Cmd+S save, and the line in About
+  try {
+    const page = await openPage(browser);
+    await typeSalary(page, '61000');
+    const edited = await snapshot(page);
+    for (const [keys, name] of [['Control+s', 'Ctrl+S'], ['Meta+s', 'Cmd+S']]) {
+      if (name === 'Cmd+S') await typeSalary(page, '62000');
+      const before = await snapshot(page);
+      await page.press(keys);
+      const got = await page.waitForDownload({ timeout: 10000 }).catch(() => null);
+      let json = null;
+      try { json = JSON.parse(fs.readFileSync(got.path, 'utf8')); } catch { /* reported below */ }
+      await settle(page);
+      const after = await snapshot(page);
+      check(`${name}: it downloads the plan, the same file the Save button writes`,
+        !!got && /^full-credit-ky-\d{4}-\d{2}-\d{2}\.json$/.test(got.suggestedFilename) && !!json && json.app === 'full-credit-ky' && json.version === 1 && same(json.data, before.data),
+        got ? `${got.suggestedFilename}\n${JSON.stringify(json).slice(0, 200)}` : 'nothing was downloaded');
+      check(`${name}: the numbers then count as saved, and the page says so`, before.dirty === true && after.dirty === false && same(after.data, before.data)
+        && /^Saved as full-credit-ky-.+\.json/.test(await page.evaluate(() => document.getElementById('file-status').textContent)), JSON.stringify(after));
+    }
+    check('Ctrl+S: one press saves one file', page._finished.length === 0 && edited.data.salary === 61000, `downloads left over: ${page._finished.length}`);
+    await page.evaluate(() => document.activeElement.blur());
+    await page.press('s');
+    await page.press('Shift+Control+s');
+    await settle(page);
+    check('Ctrl+S: a plain S, or Ctrl+Shift+S, does not save', page._finished.length === 0, `downloads: ${page._finished.length}`);
+    await page.click('.foot [data-open="dlg-about"]');
+    const about = await page.evaluate(() => [...document.querySelectorAll('#dlg-about .dlg__body p')].map((p) => p.textContent.trim()));
+    check('about: it says the pension math is checked against more than 100 hand-worked cases',
+      about.includes('The pension math is checked against more than 100 hand-worked cases.'), about.slice(0, 3).join('\n'));
+    check('Ctrl+S: no page errors', page.errors.length === 0, page.errors.join('\n'));
+    await page.close();
+  } catch (err) { check('Ctrl+S: ran to the end', false, err.stack || err); }
 } finally {
   await browser.close();
   fs.rmSync(tmp, { recursive: true, force: true });

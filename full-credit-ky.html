@@ -1212,6 +1212,7 @@ dialog[open] { display: flex; flex-direction: column; }
   </div>
   <div class="dlg__body">
     <p>Full Credit KY is a planning page for Kentucky public school teachers (K-12) in the Teachers' Retirement System (TRS). Service credit is TRS's term for the years you have worked. The page shows what those years have earned, what changes if you leave early or change careers, and how to cover whatever the pension does not.</p>
+    <p>The pension math is checked against more than 100 hand-worked cases.</p>
 
     <h3>For Education Only</h3>
     <p>This page is not financial, tax or legal advice, and it is not connected to TRS or the Social Security Administration. It does not recommend any investment. Its numbers are estimates. Check your own figures with TRS at <span class="nowrap">800-618-1687</span> before you decide anything.</p>
@@ -2221,6 +2222,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
   function wireFileActions() {
     var input = $('file-input');
     $('btn-save').addEventListener('click', saveFile);
+    /* Ctrl+S, or Cmd+S on a Mac, saves the plan, the same as the Save button. Without this the browser would offer to save the page itself. */
+    document.addEventListener('keydown', function (e) {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === 's' || e.key === 'S')) {
+        e.preventDefault();
+        if (!e.repeat) saveFile();
+      }
+    });
     $('btn-open').addEventListener('click', function () { guard('Opening a file', function () { input.click(); }); });
     $('btn-new').addEventListener('click', function () { guard('Starting new', function () { startBlank('Started a new, blank plan.'); }); });
     $('btn-clear-example').addEventListener('click', function () { guard('Clearing the example', function () { startBlank('The example is cleared. Add your own numbers.'); }); });
