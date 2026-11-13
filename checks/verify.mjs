@@ -673,6 +673,34 @@ try {
     check('plan B, 0 entered: the summary matches calc.js with no new work', zeroStrip.pension === usd(wZero.B.primary.pension) && zeroStrip.ss === usd(wZero.B.primary.ss)
       && zeroStrip.savings === usd(wZero.B.primary.savings) && zeroStrip.want === usd(wZero.B.target), JSON.stringify(zeroStrip));
 
+    // More service than the time since joining TRS: a soft note under the box, never an error.
+    const today = new Date(), sinceJoining = (today.getFullYear() * 12 + today.getMonth() - (EXAMPLE.entryYear * 12 + EXAMPLE.entryMonth - 1)) / 12;
+    const mostQuiet = Math.floor(sinceJoining + 1), SERVICE_NOTE = 'This is more service than the time since you joined TRS. That is fine if you bought service credit. If not, check your dates.';
+    const longService = { ...EXAMPLE, service: mostQuiet + 4 };
+    const longFile = path.join(tmp, 'long-service.json');
+    fs.writeFileSync(longFile, JSON.stringify({ app: 'full-credit-ky', version: 1, savedAt: '2026-11-01T12:00:00.000Z', isExample: false, data: longService }, null, 2));
+    await openFile(page, longFile);
+    await page.waitFor((n) => window.fullCreditKY.snapshot().data.service === n, { timeout: 4000 }, longService.service).catch(() => {});
+    await page.click('.stepbtn[data-step="1"]');
+    await settle(page);
+    const serviceLook = () => page.evaluate(() => ({
+      note: document.getElementById('n-service').textContent, shown: document.getElementById('n-service').offsetHeight > 0,
+      error: document.getElementById('e-service').textContent, invalid: document.getElementById('f-service').hasAttribute('aria-invalid'),
+      described: document.getElementById('f-service').getAttribute('aria-describedby'),
+    }));
+    const noted = await serviceLook(), wLong = workOut(longService);
+    check('long service: the note shows under the box and it is not an error', noted.note === SERVICE_NOTE && noted.shown && noted.error === '' && !noted.invalid && noted.described.includes('n-service'), JSON.stringify(noted));
+    check('long service: the page still works the plan out with the service entered', (await stripTiles(page)).pension === usd(wLong.A.primary.pension) && (await snapshot(page)).data.service === longService.service, JSON.stringify(await stripTiles(page)));
+    await page.type('#f-service', String(mostQuiet), { clear: true });
+    await page.press('Tab');
+    await settle(page);
+    const quiet = await serviceLook();
+    check('long service: service within a year of the time since joining gets no note', quiet.note === '' && !quiet.shown, JSON.stringify(quiet));
+    await page.type('#f-service', String(mostQuiet + 1), { clear: true });
+    await page.press('Tab');
+    await settle(page);
+    check('long service: one year more brings the note back', (await serviceLook()).note === SERVICE_NOTE);
+
     // A teacher near 80: every age the chart offers must be one the page can save and open again.
     const elder = { ...EXAMPLE, birthYear: new Date().getFullYear() - 79, entryYear: 1986, entryMonth: 8, service: 40, salary: 78000, retireAge: null, leaveIn: null };
     const elderFile = path.join(tmp, 'elder.json');

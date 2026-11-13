@@ -296,6 +296,8 @@ p, li, dd { text-wrap: pretty; }
 .select:hover { border-color: var(--ink); }
 .field__error { font-size: 14px; font-weight: 600; line-height: 1.4; }
 .field__error:empty { display: none; }
+.field__note { grid-column: 1 / -1; margin-top: -8px; font-size: 14px; line-height: 1.45; }
+.field__note:empty { display: none; }
 .pair { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 8px; }
 .more > summary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 600; cursor: pointer; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; list-style: none; border-radius: 4px; }
 .more > summary::-webkit-details-marker { display: none; }
@@ -1846,11 +1848,29 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     (inputs[key] = inputs[key] || []).push(rec);
     return wrap;
   }
+  /* More service than the time since joining TRS can be right (bought service credit), so the page says so and moves on. */
+  var serviceNote = null;
+  function renderServiceNote() {
+    if (!serviceNote) return;
+    var d = state.data, text = '';
+    if (d.service !== null && d.entryYear !== null) {
+      var now = new Date(), month = d.entryMonth === null ? 0 : d.entryMonth - 1;
+      var since = Math.max(0, (now.getFullYear() * 12 + now.getMonth() - (d.entryYear * 12 + month)) / 12);
+      if (d.service > since + 1) text = 'This is more service than the time since you joined TRS. That is fine if you bought service credit. If not, check your dates.';
+    }
+    if (serviceNote.textContent !== text) serviceNote.textContent = text;
+  }
   function buildForms() {
     Array.prototype.forEach.call(document.querySelectorAll('[data-fields]'), function (host) {
       var dup = host.getAttribute('data-dup') || '';
       host.getAttribute('data-fields').split(/\s+/).forEach(function (key) {
         if (FIELD[key]) host.appendChild(buildField(key, dup));
+        if (key === 'service' && !dup) {
+          /* A note, not an error: it sits under the row, is read out politely, and never blocks the number. */
+          serviceNote = el('p', { class: 'field__note', id: 'n-service', role: 'status' });
+          host.appendChild(serviceNote);
+          $('f-service').setAttribute('aria-describedby', $('f-service').getAttribute('aria-describedby') + ' n-service');
+        }
       });
     });
     Array.prototype.forEach.call(document.querySelectorAll('form'), function (form) {
@@ -3240,6 +3260,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     catch (err) { D = { d: state.data, s: engineState(state.data), ready: false, missing: ['numbers the page can work with'] }; }
     covJobs = [];
     renderChrome();
+    renderServiceNote();
     renderStep1();
     renderStep2();
     renderStep3();
