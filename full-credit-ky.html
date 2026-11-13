@@ -521,6 +521,8 @@ dialog[open] { display: flex; flex-direction: column; }
 @media (forced-colors: active) {
   .f-ss { fill: url(#pat-ss); }
   .f-savings { fill: url(#pat-savings); }
+  .meter .f-ss { fill: CanvasText; }
+  .meter .f-ss-soft { fill: Canvas; stroke: CanvasText; }
   .stepbtn[aria-current="step"], .choice:has(input:checked), .plan.is-on { outline: 2px solid CanvasText; }
   .card, .chart, .numbers, .strip, .example, .caution { border: 1px solid CanvasText; }
 }
@@ -533,10 +535,13 @@ dialog[open] { display: flex; flex-direction: column; }
   .skip, .top__actions, .steps, .pager, .side, .tip, .todo__actions, dialog, .filestatus, .seg, .agepick, .no-print, .notice .linkbtn, .notice__short, .foot__links { display: none !important; }
   .notice__long { display: inline !important; }
   .print-only { display: block; }
+  .strip__plan { font-weight: 600; }
   .wrap { width: 100%; }
   .notice { border: 1px solid #000; }
   .notice .wrap { padding: 6px 10px; }
   .top .wrap { padding-block: 8px 0; }
+  .brand { min-height: 0; }
+  .readout { padding: 0; }
   .intro { padding-block: 8px 8px; }
   .intro h1 { font-size: 22pt; }
   .lede { font-size: 11pt; margin-top: 6px; }
@@ -553,19 +558,31 @@ dialog[open] { display: flex; flex-direction: column; }
   .step__grid > * + * { margin-top: 12px; }
   .body, .aside { display: block; }
   .body > * + *, .aside > * + * { margin-top: 12px; }
-  .step__head { margin-bottom: 8px; break-after: avoid; }
+  .step__head { margin-bottom: 8px; }
   .step__head h2 { font-size: 17pt; }
   .result { font-size: 13pt; max-width: none; }
-  .card, .chart, .caution, .cov__row, .choice, .way, .plan, .miles li, .todo li, .table tr { break-inside: avoid; }
-  .card, .chart { padding: 12px 14px; border-color: #999; }
+  /* Pages: a heading stays with what it heads and small pieces stay whole. A long card or chart may run on to the
+     next page between its rows, so no page is left mostly blank. */
+  .step__head, .chart__head, .chart__title, .chart__sub, .chart__plot, .legend, .card > h3, .card > h3 + p,
+  #s3-ways-title, #s3-ways-sub, #print-numbers h2 { break-after: avoid; }
+  .card, .lead, .chart__plot, .readout, .caution, .cov__row, .choice, .way, .ssblock, .miles li, .todo li, .table tr, .facts > div, .foot { break-inside: avoid; }
+  .plan, #s2-ss, #s3-todo-host, .card[aria-labelledby="s1-miles-title"] { break-inside: auto; }
+  p, li, h2, h3, h4 { break-inside: avoid; }
+  .way .fields { display: none !important; }
+  .card, .chart { padding: 12px 14px; border-color: #999; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
   .chart__plot svg { max-width: 170mm; }
-  .plans, .ways, .choices--3 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  .ways { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .plans { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .ways, .choices--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
   .tview > summary { display: none; }
-  .tview > *:not(summary) { display: block; }
+  .tview > *:not(summary) { display: block; overflow: visible; }
+  /* On paper the ages in the table are plain numbers, not buttons. */
+  .table .agebtn, .table .agebtn[aria-pressed="true"] { min-width: 0; min-height: 0; padding: 0; border: 0; background: none; color: #000; font-weight: inherit; }
   .f-ss { fill: url(#pat-ss); }
   .f-savings { fill: url(#pat-savings); }
   .f-left { fill: #fff; stroke: #000; stroke-dasharray: 4 3; }
+  /* The credits bar is stretched to its box, which would smear the stripe pattern. Plain grays there. */
+  .meter .f-ss { fill: #555; }
+  .meter .f-ss-soft { fill: #ddd; }
   .foot { background: #fff; padding-block: 12px 0; margin-top: 16px; }
   a { color: #000; }
   /* Print only the to-do list when asked */
@@ -637,6 +654,7 @@ dialog[open] { display: flex; flex-direction: column; }
             <label><input type="radio" name="plan-strip" value="A" checked><span>Plan A</span></label>
             <label><input type="radio" name="plan-strip" value="B"><span>Plan B</span></label>
           </div>
+          <span class="print-only strip__plan" id="strip-plan"></span>
         </div>
         <span class="strip__unit" id="strip-unit">A month, in today's dollars</span>
       </div>
@@ -2252,7 +2270,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     var host = $('c1-plot'), W = widthOf(host);
     if (!D || !D.ready || W < 200) return;
     var rows = pensionRows(), sel = D.s.retireAge, small = W < 520;
-    var m = { l: 50, r: 6, t: 34, b: 60 }, ph = small ? 180 : 220, H = m.t + ph + m.b, base = m.t + ph;
+    var m = { l: 50, r: 6, t: 34, b: 60 }, ph = (small || printing) ? 180 : 220, H = m.t + ph + m.b, base = m.t + ph;
     var pw = W - m.l - m.r, band = pw / rows.length, bw = Math.max(5, Math.min(24, band - (band > 22 ? 8 : 4)));
     var ax = axis(Math.max.apply(null, rows.map(function (r) { return r.value; }).concat([100])));
     function y(v) { return round1(base - (v / ax.top) * ph); }
@@ -2715,9 +2733,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
         $(id + '-note').textContent = '';
       });
       unit.textContent = 'A month, in today’s dollars';
+      $('strip-plan').textContent = '';
       return;
     }
     var e = D.sel, p = e.primary, w = worstSnap(e);
+    /* The plan buttons do not print, so the printed summary names its plan in words. */
+    $('strip-plan').textContent = D.which === 'B' ? 'Plan B: Leave Early' : 'Plan A: Stay';
     setTile('strip-pension', usd(p.pension), e.hasPension && e.drawAge !== null ? 'from age ' + e.drawAge : 'none in this plan');
     setTile('strip-ss', usd(p.ss), e.ss.monthly >= 0.5 ? 'from age ' + e.claimAge : Math.min(e.ss.credits, RULES.ss.need) + ' of ' + RULES.ss.need + ' credits');
     setTile('strip-savings', usd(p.savings), 'from age ' + e.stopAge);
