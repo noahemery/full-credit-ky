@@ -1,62 +1,100 @@
 # Full Credit KY: Build Notes
 
-Written November 12, 2026. The build was stopped early at the team's request, so this file records an unfinished job. Read "Where I Stopped" first. Updated later the same day, after the team's fix to the final average salary went into the page, and again after the save and open checks were written and run. Updated November 13 after the New and Open checks and the other-teacher loads, and again that day after the nine fixes from that report. Updated once more on November 13 from the git log, after Step 3 was cut short by a usage limit.
+Written November 12, 2026. The build was stopped early at the team's request, so this file records an unfinished job. Read "Where I Stopped" first. Updated later the same day, after the team's fix to the final average salary went into the page, and again after the save and open checks were written and run. Updated November 13 after the New and Open checks and the other-teacher loads, and again that day after the nine fixes from that report. Updated once more on November 13 from the git log, after Step 3 was cut short by a usage limit. Updated that evening after Step 4, the notebook top, which is on the branch `notebook-top`.
 
 ## Where I Stopped
 
-Updated November 13, 2026, at the start of a new session. The session before this one ran out of usage partway through Step 3, part C, and wrote no notes. This section was rebuilt from the git log, so it lists only what a commit records. The working folder was clean: nothing was half-edited.
+Updated November 13, 2026, at the end of Step 4. The work is on the branch `notebook-top`, pushed and not merged into `main`. `main` is still the page as it was after Step 3.
 
 **Done**
 
-- `full-credit-ky.html` is one self-contained file (about 213 KB). Line 1 is the copyright comment. `calc.js` is inlined unchanged between the `ENGINE START` and `ENGINE END` comments. A script search at the start of this session found the whole of `calc.js`, word for word, inside that block. `calc.js` and `test.js` have not changed since the nine fixes.
+- `full-credit-ky.html` is one self-contained file (about 225 KB). Line 1 is the copyright comment. `calc.js` is inlined unchanged between the `ENGINE START` and `ENGINE END` comments; a script compared the two at the end of this step and they match. `calc.js` and `test.js` were not touched.
 - `node test.js` passes: 105 passed, 0 failed.
-- `node checks/verify.mjs` runs 269 checks in headless Chrome and all pass. Both were run again at the start of this session, on the last commit.
+- `node checks/verify.mjs` runs 316 checks in headless Chrome and all pass. It takes under a minute.
 - The example still matches the wiring check, tested on every run: pension $3,342, income wanted $3,467, savings $187, $0 left at 55, $789 left at 85, $505 more a month covers it.
+- No network requests, no browser storage, and the Content-Security-Policy tag is unchanged. The marbled texture is an SVG filter inside the file.
 
-**Step 3, Finished**
+**Step 4, Finished: The Notebook Top**
 
-- **Part A, two small fixes** (both were under "Seen, Not Changed" before):
-  1. **Bought service** (`19973c0`). What The Page Simplifies said "No sick leave credit and no purchased service", which pulled against the service note. It now reads "Sick leave credit is not added. Service you bought counts only if it is in the service number you enter."
-  2. **A typed 0% yearly return** (`bae8e3b`). Typing 0 read the same as an empty box. It now reads "You entered a 0% yearly return, so the page shows no growth.", the Save More row says "0% (your choice)", and the Step 2 rollover line says "At your 0% yearly return". An empty box keeps the none-entered wording in all three places.
-- **Part B, the first screen** (`db77413`). The team's goal: with the example loaded, at 1366 by 650 and at 390 by 664, the name, the who-it-is-for line, a for-education-only line, the summary strip and the whole Step 1 result are on screen. Before, the result ended 301px below the bottom edge on the laptop and 625px below it on the phone. Now it ends 45px above the edge on the laptop and 35px above it on the phone. What moved, shrank and was cut is under "Choices I Made". `verify.mjs` checks the goal at both sizes, for the example and for a blank page.
+The target was `design/first-screen-mock.html` with its two screenshots. Five commits on the branch, each with both test commands passing, then a sixth for this file.
 
-**Step 3, Part C: What The Look-Through Fixed Before It Was Cut Short**
+1. **The mock** (`f88acfc`). `design/` was in the folder but not in git. It is committed so the branch carries its own target.
+2. **Colors and type** (`2e8b751`). The mock's ink, paper, desk gray and serif stack carried through every step, dialog and chart. New data colors everywhere.
+3. **The new top** (`a102245`). The slim bar, the cover with its label, the first page with the big number, sentence and ruler, the summary strip and the step buttons. `verify.mjs` went from 269 to 308 checks.
+4. **Ctrl+S, Cmd+S and the About line** (`ed5a46e`). 316 checks.
+5. **Look-through fixes** (`a50fdae`). Styles only, from reading the screenshots.
 
-- **Line chart on a phone** (`a2716d4`), from the Step 1 phone screenshot. "Age 55" ran into "60" under After You Retire, and at 320 wide the note "What the first check buys" ran into the dollar labels. A later age is now left out when it would touch the first, and on a narrow plot the note reads "First check: $3,342". `verify.mjs` now fails when any two words inside a chart overlap on a narrow screen.
-- **Save More card** (`9c021ff`), from the Step 3 screenshots. Space between the sentence, the table and the fine print. Styles only.
-- **Social Security card** (`0b064b4`), from the Step 2 screenshots. Even space between the lines under each plan's name, and before the closing line. Styles and one wrapper class.
-- **Printed plan** (`ee866b2`), from `plan.pdf` for the example. 13 pages in place of 16. Long pieces may run on to the next page between rows, a heading stays with what it heads, the printed summary names the plan it shows, the ages in the pension table print as plain numbers, and the credits bar prints in plain gray (also in high contrast mode).
+**What Matches The Mock**
+
+- The top line: notice on the left, file buttons on the right, one bar. On a phone the notice wraps above the buttons and Rules And Sources and About sit under More.
+- The cover: the mock's SVG filter word for word, the black spine strip, the white label with its double border, the name, the two sentences and the Built For line.
+- The page: example line with its two buttons, big number with its unit, one sentence, the line that points to Step 2 when the pension waits.
+- The ruler: yellow, a tick for every year, a number every five, three milestones for the example at 33, 43 and 50, the mock's marker.
+- The strip and step buttons: bordered cells with serif amounts and color swatches, numbered step buttons with the current one in ink.
+- Sizes, spacing, corners and breakpoints come from the mock's CSS.
+
+**What Differs From The Mock, And Why**
+
+- **The sentence beside the number** is the page's own: "Teaching until 55 earns you 32 years of service credit and a pension of about $3,342 a month for life." The brief said the mock's sentences were examples.
+- **The strip keeps the page's words:** "Pension", "Savings", "from age 55", "80% of pay", "$789 at 85" with "$0 at 55" under it, and the caption "A month at 55, in today's dollars". The mock's words were examples and several checks read these.
+- **The strip's caption row also holds Plan A and Plan B and the Example tag,** which the mock does not show and the brief said to keep.
+- **On a phone the strip leaves out the small line under each amount,** as it did before. With them the strip is about 200px tall and it stays at the top of the screen while the page scrolls.
+- **The serif on this machine is Palatino Linotype,** the first face in the mock's stack that this Windows laptop has. The mock's own screenshots were made where Century Schoolbook is installed. The stack is the mock's, unchanged.
+- **Milestone words sit 4px higher** than in the mock, so the marker does not touch them when it stands on that age.
+- **The step buttons are a nav with the current step marked,** not the mock's tab list. They looked the same and the page's buttons already worked that way with a screen reader.
 
 **Screenshots On File**
 
-- These eight were retaken right after the last change to the page (`ee866b2`, 12:32 on November 13) and are current: `first-desktop-after.png`, `first-phone-after.png`, `step1-desktop.png`, `step2-desktop.png`, `step3-desktop.png`, `step1-phone.png`, `step2-phone.png`, `step3-phone.png`. In this session I checked that they exist and are newer than the page. I did not read them.
-- `rules.png`, `about.png`, `planb-unfinished.png`, `save-more-limits.png` and `plan.pdf` were taken in the same run. No commit says they were read after that last change.
-- The `x-` files (tablet, 1024 wide, a blank page, the dialogs on a phone) are from 12:11, before the last four fixes. They are out of date.
+- Taken after the last change to the page (`a50fdae`) and read: `notebook-first-desktop.png` (1366 by 650), `notebook-first-phone.png` (390 by 664), `notebook-step1-desktop.png`, `notebook-step2-desktop.png`, `notebook-step3-desktop.png` (1366 wide, whole page) and `notebook-step1-phone.png` (390 wide, whole page).
+- Every older screenshot in the folder shows the old look and is out of date, `plan.pdf` included.
+
+**Looked At In Step 4, Not Saved As Files**
+
+- The first screen at 1024, 768 and 320 wide, a blank page, a pension that waits, a reduced TRS 4 pension, the More menu open, the ruler with keyboard focus, About, and page 1 and 2 of a printed plan.
 
 **Still Unchecked**
 
-The look-through is on hold on purpose: the team may change the look of the page next, so the full visual check waits until after that.
-
-- **The eight current screenshots have not been read since the print fix.** That commit touched print styles, one printed label and the high contrast credits bar, so the screen should be the same, but no one has looked.
-- **No commit records a look at:** a tablet width, 1024 wide, 320 wide as a full page, a blank page, Rules And Sources, About, Step 2 with Plan B unfinished, the Save More limits sentence, or the service note, since the first screen was rearranged.
-- **Step 2 and Step 3 past the two cards fixed above.** Their screenshots were opened and gave those two fixes. No commit says whether the rest was read through: the TRS account card, Work After Teaching and the to-do list on screen.
-- **Printing.** Only the example's plan was printed and read. An unfinished Plan B, a teacher with the service note, and the to-do list printed on its own have not been. Nothing in `verify.mjs` checks page breaks.
-- **Keyboard reach and contrast** have not been checked for the service note, the unfinished Plan B line, the table view that scrolls, or the step buttons in their new place.
-- **The test driver `checks/cdp.mjs` has no self-test of its own.** The 269 checks exercise it.
+- **Steps 2 and 3 on a phone** in the new look. Only Step 1 was read at 390 wide, and only its top half. The checks confirm nothing scrolls sideways at 320 or 390.
+- **Rules And Sources** in the new look, and both dialogs on a phone.
+- **The printed plan past page 2,** the to-do list printed on its own, an unfinished Plan B and a teacher with the service note. The right-hand border of the printed boxes does not show in the PDF picture. That was the same before this step, and no one has checked it on paper.
+- **The ruler under a real finger.** The checks move it with arrow keys and with a mouse press. Its marker is 44px wide on touch screens, 30px with a mouse.
+- **Safari and Firefox.** The ruler has styles for both, and only Chrome was run.
+- **High contrast mode** with the new top. The rules are written and no one has looked.
+- **Keyboard reach and contrast** past the first screen, as before.
+- **The test driver `checks/cdp.mjs` has no self-test of its own.** The 316 checks exercise it.
 - **Input ranges are my own first choices,** and have not been checked against a sweep of `calc.js`.
-- **This file is not the full record yet.** The exact prompts and replies still need to be added for the finalist requirement. The Step 3 entry under "What Was Asked" is written from commit messages, not from the prompt.
+- **This file is not the full record yet.** The exact prompts and replies still need to be added for the finalist requirement.
+
+**For The Team To Decide**
+
+1. **Merge `notebook-top` into `main`, or not.**
+2. **Where the Social Security comparison goes.** It used to follow the result sentence. With it beside the number, the ruler ends 7px below a 390 by 664 phone screen, so the comparison now opens the Step 1 panel as "This pension is more than the $2,034 a month Social Security would pay on the same salary, and it starts at 55 instead of 67." On a 1366 by 650 laptop it would fit beside the number.
+3. **The strip on a phone:** keep the small lines hidden (now), or show them as the mock does and accept a taller strip.
+4. **The strip's words:** keep the page's (now) or take the mock's ("TRS Pension", "starts at 55", "by age 85, after inflation").
+5. **Savings gold beside the heads-up amber.** Savings is now `#b98300`. The heads-up box border is `#a87400` and the ruler is yellow. Warning styling is meant only for things that cannot be undone, and a gold savings swatch near an amber box could read as one. I did not change the heads-up colors.
+6. **The Built For line shows for every teacher,** also after the example is cleared. It is one constant, `BUILT_FOR`, next to `EXAMPLE`.
+7. **The name.** The label says "Full Credit", as the mock does. The browser tab, About and the saved file still say "Full Credit KY".
+8. **"More than 100 hand-worked cases."** The line is in About as written. `test.js` has 105 checks. Whether each is a hand-worked case is the team's to confirm.
 
 **Seen, Not Changed**
 
 - **Work After Teaching can still run to 75 with Social Security claimed at 67** when the teacher enters such a plan. A line under What The Page Simplifies says how that is figured.
-- **At 320 wide the six-column table view is cut at the right edge** until it is swiped. It needs 300px and has 272. Smaller type would make it fit, and I did not shrink it.
-- **A plan saved with Plan B picked and no pay entered opens on Plan A** (checked) but keeps "B" in the file, so entering pay should show Plan B again without picking it (from reading the code).
+- **At 320 wide the six-column table view is cut at the right edge** until it is swiped.
+- **At 320 wide the ruler shows two of the example's three milestones.** The third would touch its neighbor, so it is left out. All three are in Step 1's list.
+- **A plan saved with Plan B picked and no pay entered opens on Plan A** (checked) but keeps "B" in the file.
+- **Page 1 of a printed plan is half empty,** because the pension chart does not split across pages. The same as before this step.
 
 **Next 3 steps**
 
-1. The team decides whether the look of the page changes. If it does, make that change first.
-2. Then the full visual check: read full-page screenshots of all three steps at 1280, a tablet width, 390 and 320, both dialogs, a blank page, an unfinished Plan B and the service note. Print the plan and the to-do list for the example, an unfinished Plan B and a teacher with the service note. Then keyboard reach and contrast.
+1. The team looks at the branch and decides the eight points above.
+2. Then the full visual check that Step 3 put on hold: every step at 1366, a tablet width, 390 and 320, both dialogs, a blank page, an unfinished Plan B and the service note. Print the plan and the to-do list. Then keyboard reach, contrast, Safari and Firefox.
 3. Review the words and rules, then finish this file: headings and labels for the banned words, the Rules And Sources dialog against the brief line by line, and the full ask-and-answer record.
+
+**Earlier: Step 3, Before The Look Changed**
+
+- **Part A, two small fixes:** the bought-service line (`19973c0`) and a typed 0% yearly return (`bae8e3b`).
+- **Part B, the first screen** (`db77413`). The team's goal then: the name, the who-it-is-for line, a for-education-only line, the summary strip and the whole Step 1 result on screen at 1366 by 650 and 390 by 664. Step 4 replaced that layout and its checks.
+- **Part C, the look-through, cut short by a usage limit:** the line chart on a phone (`a2716d4`), spacing in the Save More card (`9c021ff`) and the Social Security card (`0b064b4`), and the printed plan at 13 pages in place of 16 (`ee866b2`). All four still hold in the new look. `verify.mjs` still fails when two words inside a chart overlap on a narrow screen.
 
 **Earlier: The Nine Fixes Of November 13**
 
@@ -83,6 +121,7 @@ Each is one commit. Both test commands were run after every item.
 7. "Step 2: fixes from your last report", nine items in order, one commit each, no sub-agents, `calc.js` frozen except for item 1 as written: (1) engine, stop now uses last year's salary, with the exact code and test lines; (2) a new plan starts at a 6% yearly return; (3) Plan B with no pay entered is an unfinished plan; (4) no half-pay example in Work After Teaching; (5) a sentence when Save More is past the yearly limits; (6) a soft note when service is more than the time since joining TRS; (7) fix the milestone sentence that names an age already passed and the two long Step 2 sentences; (8) three lines under What The Page Simplifies; (9) run Show The Example on a blank page and check sideways scroll at 320. Run both test commands after each item, update `verify.mjs` where a rule changes what is expected, update this file, push. Result: all nine done, `test.js` at 105 and `verify.mjs` at 230, both passing after every item. Item 9 found one overflow at 320 and fixed it.
 8. "Step 3", in three parts. This entry is written from the commit messages, because that session ended before it wrote notes. (A) Two small fixes from "Seen, Not Changed": the bought-service line and a typed 0% yearly return. (B) The first screen: with the example loaded, at 1366 by 650 and at 390 by 664, show the name, who it is for, a for-education-only line, the summary strip and the whole Step 1 result without scrolling. (C) Look at screenshots of everything and fix what looks off. Result: A and B done. C fixed four things (the line chart on a phone, spacing in the Save More and Social Security cards, the printed plan) and then ran out of usage. `verify.mjs` went from 230 to 269 checks.
 9. New session, no sub-agents, `calc.js` frozen: check git for uncommitted work and finish or revert it; do not go on with the look-through, because the look of the page may change next; make sure eight named screenshots exist and are current; bring "Where I Stopped" up to date from the git log; commit and push. Result: nothing was uncommitted, both test commands pass, the eight screenshots were already newer than the page so none were retaken, and the page was not changed.
+10. "Step 4: rebuild the top of the page to match a design mock." New session, no sub-agents, `calc.js` frozen, the mock in place of the taste skill, on a new branch `notebook-top` that is pushed and not merged. The target: `design/first-screen-mock.html` and its two screenshots, matched in structure, type, colors and objects, not pixel for pixel, with the page keeping its own logic and wording. Five parts: (1) one slim top line with the for-education notice and the file buttons, More on a phone; (2) a composition notebook cover with the marbled texture, a spine and a label holding the name, two sentences and a Built For line kept in one constant; (3) the page beside it with the example line, Step 1's result as one big number, its unit and one sentence, and the duplicate removed from the Step 1 panel; (4) a real range input styled as a yellow ruler that sets the stopping age, in step with the chart, with ticks, numbers, up to three milestones, arrow keys, a focus ring and a spoken value; (5) the summary strip and step buttons styled as in the mock, keeping Plan A and Plan B. Carry the type and colors through the page, with new data colors (pension `#1F7A4D`, Social Security `#2F6DB5`, savings `#B98300`) and a colorblind check. Also Ctrl+S and Cmd+S, one line in About, no marble in print, and no break of the hard rules. Update the first-screen checks, add checks for the ruler and Ctrl+S, compare screenshots with the mock, save six named screenshots, update this file, commit and push. Result: all of it done in five commits. `verify.mjs` went from 269 to 316 checks, all passing, with `test.js` at 105. The colorblind check passed on the colors as given, so none was adjusted. What differs from the mock, and eight points for the team to decide, are under "Where I Stopped".
 
 ## What The Team Changed
 
@@ -94,11 +133,12 @@ Each is one commit. Both test commands were run after every item.
 
 ## What I Built
 
-- **Step 1, What You Have Earned:** result sentence, account type card, a bar chart of the pension at each retirement age (pick the age on the chart, with the buttons, or in the table view), how the pension is figured, full and early retirement rules, service milestones, and a line chart of the 1.5% yearly increase against inflation.
+- **The top of the page (Step 4):** a slim bar with the for-education line and Open, Save, New, Rules And Sources and About; a composition notebook cover with the name on its label; and the first page beside it, with Step 1's result as one big number and a yellow ruler that sets the age you stop teaching.
+- **Step 1, What You Have Earned:** the Social Security comparison, account type card, a bar chart of the pension at each retirement age (pick the age on the chart, with the buttons, or in the table view), how the pension is figured, full and early retirement rules, service milestones, and a line chart of the 1.5% yearly increase against inflation.
 - **Step 2, If Your Plans Change:** Plan A beside Plan B with coverage bars, a heads-up when one more year crosses a milestone, the three TRS account choices (leave it, roll it over, cash), Social Security credits and claim ages, spousal benefit, and work after teaching.
 - **Step 3, Cover The Rest:** income at each age checked against income wanted, three ways to cover it side by side (save more, teach longer, work after teaching), and a printable to-do list.
-- **Around the steps:** a summary strip that stays visible, Save, Open and New, an example banner with Clear Example and These Are Mine, Rules And Sources with the ten links, About with the MIT text, and print styles.
-- **The example lives in one constant,** `EXAMPLE`, at the top of the page script. The banner sentence is written from it.
+- **Around the steps:** a summary strip that stays visible, Save (also Ctrl+S and Cmd+S), Open and New, an example line with Clear Example and These Are Mine, Rules And Sources with the ten links, About with the MIT text, and print styles.
+- **The example lives in one constant,** `EXAMPLE`, at the top of the page script, with the Built For line in `BUILT_FOR` right under it. The printed example sentence is written from `EXAMPLE`. `BUILT_FOR` is plain text, so change the two together.
 
 ## Choices I Made
 
@@ -106,10 +146,10 @@ Each is one commit. Both test commands were run after every item.
 - **Teach Longer:** measured against the largest amount left at any age checked (age 85 in the example), not only `primary.gap`, which is already 0 at 55 in the example. Save More and Work After Teaching use the same number.
 - **Summary strip:** shows the three sources at the age every check is running, and Left To Plan For at the age where it is largest, with the other ages beside it.
 - **Social Security comparison:** the page says the pension is "more than" Social Security only when that holds at 67 and still holds at 85.
-- **Page colors:** from the taste skill's dealt palettes. Its first had a cobalt accent too close to the pension blue, so I took the second: off-white `#f8f8f8`, near-black `#0a0a0a`, deep green `#1f6b3a`. I darkened the gray text to `#5f5f5f` for small print on school laptops.
-- **Chart colors:** pension `#2a78d6`, Social Security `#eb6834`, savings `#1baf7a`. A colorblind-safety script passed all three against each other. The teal is under 3:1 against white, so every value is also printed in words and in a table view. Print and high-contrast mode swap in stripe patterns.
+- **Page colors (Step 4):** the mock's. Ink `#14171a`, paper `#ffffff`, desk gray `#e9ece8`, rule lines `#d3d8d2`, gray text `#56605a`, ruler yellow `#f2c649`. Primary buttons are ink. Links are ink and underlined. The focus ring is the mock's 3px blue. I added one gray the mock does not have, `#6b746e`, for the edges of boxes you type in, because the mock's rule line is too faint to mark a field. Before Step 4 the page was off-white, near-black and deep green from the taste skill.
+- **Chart colors (Step 4):** the team's. Pension `#1f7a4d`, Social Security `#2f6db5`, savings `#b98300`, in every chart, legend, swatch and bar. The colorblind check is the validator from the dataviz skill, run on all three pairs: lightness, chroma, separation under red-green color blindness (worst pair 10.1, target 8), normal vision (18.2, floor 15) and 3:1 against white all pass, so no value was adjusted. The script also prints a blue-yellow (tritan) figure of 4.0 for green against blue and does not fail on it; that form is rare, and every amount is also in words and in a table view. Lighter tints are my own: `#9ac3af` for the bars not picked, `#d3e1f1` for the empty part of the credits bar. Print and high contrast mode swap in stripes: Social Security `#1d4a80` on `#cfdff1`, savings `#6e4e00` on `#f3e2b3`, leaning opposite ways. Before Step 4 the three were blue, orange and teal.
 - **Left To Plan For:** a hatched gray outline. The amber caution style appears only on milestone heads-ups and refund notes. Input errors are in black, not red.
-- **Fonts:** system fonts only, so nothing is downloaded and no font license applies.
+- **Fonts:** system fonts only, so nothing is downloaded and no font license applies. Since Step 4 the name, headings, big numbers and summary amounts use the mock's serif stack, and the browser takes the first one the device has: Century Schoolbook where it is installed, Palatino Linotype on a plain Windows laptop, Georgia after that. Everything else is the system sans.
 - **Taste skill:** the installed version is 2.5.1, a kit for marketing sites. I used its spacing, type sizes, corner sizes, button timing and copy rules. I did not use its hero screen, photographs, web fonts, sentence-case rule, "nothing sticky" rule or its finish gate, because the brief's rules win. For the November 13 fixes I loaded it again and kept to its "one system" rule: every new piece reuses a style the page already had, and the only new style is the service note. I did not run its dealer or its gate.
 - **Network block:** a Content-Security-Policy tag in the file stops the page from loading or sending anything. The ten source links still open when clicked.
 - **Blank page:** New and Clear Example leave personal numbers empty and keep starting assumptions: 2.5% raises, 2.5% inflation, 6% yearly return, 80% income wanted, 4% withdrawal, claim at 67.
@@ -117,7 +157,19 @@ Each is one commit. Both test commands were run after every item.
 - **Plan B unfinished:** the team's rule and line. My choices inside it: the line sits in the same quiet box style as the sentence under the pension chart, not in the amber caution style, because nothing here is irreversible. When there is no pension the card adds a "TRS account" row with the amount. The Social Security row counts credits from other work only. The Step 2 lead ends with a short note that Plan B is not finished. The rollover choice drops "it could pay about $X a month", because that depends on when work stops. The table view shows Plan A only. Emptying the pay while Plan B is picked sets the picked plan back to A in the saved numbers too.
 - **Plan B with 0 entered:** a "New work: None" row with "This plan treats leaving at 33 as the end of paid work." It also shows when pay is entered but Until Age is not past the leaving age, because the engine counts no new work then either.
 - **New Work Pays hint:** "Enter 0 if you would stop working."
-- **First screen:** the team set the goal and I chose how to meet it. The summary strip sits right under the headline, above the steps. The step buttons live inside the step being shown: above the result from 640px wide, after it on a phone. The example banner sits with Your Numbers. The headline went from 51px to 40px on a laptop and 32px to 28px on a phone, and the step title from 39px to 30px and 28px to 24px. The lede is the who-it-is-for line alone. The top notice is one line: the full sentence from 1280px wide, "For education only. Not advice." below that. The full text is unchanged in the footer, in About and in print. Body text, buttons and inputs keep their sizes.
+- **The big number's sentence (Step 4):** one sentence, the first of the old result, from the same cases as before. A reduced pension keeps its sentence about the reduction there too. The Social Security comparison moved to the top of the Step 1 panel and starts "This pension is" in place of "That is", because it no longer follows the sentence it pointed back to. I measured it both ways: with the comparison beside the number, the ruler's marker ends 7px below the bottom of a 390 by 664 phone screen. On a 1366 by 650 laptop it would fit, with the step buttons ending 22px above the edge.
+- **No pension, a waiting pension, a blank plan (Step 4):** under 5 years the number is dropped and the sentence stays. A pension that waits shows its amount with "a month, from age 60" and the line "Leaving for other work? Step 2 adds your new job and its Social Security." A blank plan shows "Add your numbers to see what your teaching years have earned." in the number's place, what the page still needs under it, and no ruler.
+- **The ruler's range (Step 4):** from the teacher's age now to the last age on the Step 1 chart, which is 67 unless a later age is picked. The chart starts just before the first pension age, so the ruler reaches further left than the chart does until an earlier age is picked; then the chart grows to meet it.
+- **The ruler's milestones (Step 4):** from the list Step 1 already shows. One counts when its sentence speaks of the multiplier, the career factor or a pension with no reduction. A full pension is picked first, then the others in order, up to three, and one within two years of a flag already picked is left out (26 years beside 27). Each stands at the age that many years are reached. ", full pension" is added only where that age is the first with no reduction, and only where the words fit. On a narrow ruler a flag that would touch its neighbor is left out. A screen reader hears the list as one sentence.
+- **The ruler for hands and keys (Step 4):** a real slider, so arrow keys, Home and End work as the browser provides. It says "Stop teaching at 55, $3,342 a month". The marker is 30px wide with a mouse and 44px on a touch screen. The focus ring is a white gap and 3px of blue round the marker.
+- **The summary strip (Step 4):** a bar the width of the page in the desk color holds it, so nothing shows beside it while it rests at the top of the window. The caption row carries Plan A and Plan B on the right.
+- **Step buttons (Step 4):** one row under the strip on a laptop, three stacked rows on a phone, as in the mock. They no longer move into each step. Picking Step 2 or 3 from the top of the page scrolls down until the strip is at the top of the window, because those steps start below the first screen. Picking Step 1 from the top does not scroll.
+- **Example line and status (Step 4):** "Example numbers, not yours." with the two buttons, on the first page. The longer sentence about the made-up teacher prints with the plan. The line that says what Save, Open and New just did sits in the same place.
+- **More (Step 4):** a small menu under the button. Escape or a tap elsewhere shuts it, and focus goes back to More when a dialog opened from it closes.
+- **Width (Step 4):** the page is 1220px wide at most with 20px at the sides, 12px on a phone, as in the mock. Before it was 1280px with wider margins.
+- **Lead sentences (Step 4):** 21px on a laptop and 17.5px on a phone, down from 27px and 21px, so they do not outweigh the sentence beside the big number. Corners are 10px on cards and 6px on fields, from the mock.
+- **Printing (Step 4):** no marbled texture, spine, ruler or buttons. The label prints as a plain bordered box, then the example line, the number and its sentence.
+- **First screen (Step 3, replaced in Step 4):** the team set the goal and I chose how to meet it. The summary strip sits right under the headline, above the steps. The step buttons live inside the step being shown: above the result from 640px wide, after it on a phone. The example banner sits with Your Numbers. The headline went from 51px to 40px on a laptop and 32px to 28px on a phone, and the step title from 39px to 30px and 28px to 24px. The lede is the who-it-is-for line alone. The top notice is one line: the full sentence from 1280px wide, "For education only. Not advice." below that. The full text is unchanged in the footer, in About and in print. Body text, buttons and inputs keep their sizes.
 - **Line chart labels on a phone:** a later age is left out when it would touch the first one, and not shrunk.
 - **Printed plan:** long pieces may break between rows, small cards and single rows stay whole, and a paragraph never splits. The two entry boxes in Work After Teaching do not print.
 - **Saved file:** JSON with an app name, version, date and the numbers. Open rejects a file unless every field is present, the right type and in range.
@@ -147,7 +199,8 @@ Each is one commit. Both test commands were run after every item.
 - `full-credit-ky.html`: the entry. It is now the source of truth; edit it directly. If `calc.js` changes, replace the block between the `ENGINE START` and `ENGINE END` comments.
 - `calc.js`, `test.js`: the team's replacements from November 12, 2026, with the final average salary fix, plus the one "stop now" edit of November 13 that the team wrote and I applied.
 - `checks/cdp.mjs`: drives the installed Chrome with nothing to install. Not needed by the entry.
-- `checks/verify.mjs`: the browser checks: save and open, New, Clear Example, These Are Mine, Show The Example, the "not saved yet" question, other teachers against `calc.js`, an unfinished Plan B, the service note, a typed 0% return, a blank page, the first screen at 1366 by 650 and 390 by 664, and sideways scroll and overlapping chart words at 320 and 390. Run `node checks/verify.mjs` from the project folder. It takes a few minutes.
+- `checks/verify.mjs`: the browser checks: save and open, New, Clear Example, These Are Mine, Show The Example, the "not saved yet" question, other teachers against `calc.js`, an unfinished Plan B, the service note, a typed 0% return, a blank page, sideways scroll and overlapping chart words at 320 and 390, the first screen at 1366 by 650 and 390 by 664, More on a phone, the ruler and the chart in step both ways, and Ctrl+S. Run `node checks/verify.mjs` from the project folder. It takes about a minute.
+- `design/`: the team's mock of the first screen and its two screenshots. Not part of the entry.
 - `CLAUDE.md`, `.claude/`: the team's instructions, test hook and reviewer agents.
 - `screenshots/`: where screenshots go. Git ignores it.
 - `BUILD-NOTES.md`: this file.
