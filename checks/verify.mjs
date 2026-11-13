@@ -91,7 +91,7 @@ function workOut(data) {
   for (let a = b.age0; a <= 80 && full === null; a++) { const e = TG.elig(b.tier, a, s.service + a - b.age0); if (e.ok && e.cut === 0) full = a; }
   s.retireAge = clamp(data.retireAge === null ? (full || 65) : data.retireAge, b.age0, 80);
   if (data.leaveIn !== null) s.leaveIn = clamp(s.leaveIn, 0, 80 - b.age0);
-  return { tier: b.tier, table: TG.pensionTable(s, s.retireAge), A: TG.evalPlan(s, 'A'), B: data.leaveIn !== null ? TG.evalPlan(s, 'B') : null };
+  return { s, tier: b.tier, table: TG.pensionTable(s, s.retireAge), A: TG.evalPlan(s, 'A'), B: data.leaveIn !== null ? TG.evalPlan(s, 'B') : null };
 }
 // The age checked with the most left to plan for (the first one wins a tie), as the summary shows it.
 function worstOf(e) { let w = e.snaps[0]; for (const x of e.snaps) if (x.gap > w.gap + 0.005) w = x; return w; }
@@ -493,7 +493,18 @@ try {
           check(`${t.name}: Step 3 says about $505 more a month covers it`, (await stepText(page, 3)).includes('$505 more a month'));
         } },
       { name: 'TRS 1 start date', tier: 1,
-        data: { ...EXAMPLE, birthYear: 1974, entryYear: 1998, entryMonth: 8, service: 28, salary: 78000, retireAge: 57, leaveIn: 1, nextPayB: 40000 } },
+        data: { ...EXAMPLE, birthYear: 1974, entryYear: 1998, entryMonth: 8, service: 28, salary: 78000, retireAge: 57, leaveIn: 1, nextPayB: 40000 },
+        extra: async (t, w) => {
+          // Age 52: two plans at $24,500 plus two catch-ups at $8,000. The extra saving plus the $100 a month saved now is past that.
+          await showPlan(page, 'A');
+          const text = await stepText(page, 3), L = TG.RULES.limits, limit = 2 * L.deferral + 2 * L.catch50;
+          const extra = TG.closeGap(w.s, 'A', worstOf(w.A).age).find((r) => r.chosen).extra, year = (100 + extra) * 12;
+          check(`${t.name}: Save More keeps the amount and says it is past the yearly limits`, year > limit && text.includes(`${usd(extra)} more a month`)
+            && text.includes(`With what you save now, that comes to ${usdRound(year)} a year, more than the ${usd(limit)} the yearly limits allow at 52, so teaching longer or working after teaching can cover part of it.`),
+            (text.match(/Save More[^]{0,400}/) || [''])[0]);
+          await showPlan(page, 'B');
+          check(`${t.name}: an amount inside the limits gets no such sentence`, !(await stepText(page, 3)).includes('yearly limits allow'));
+        } },
       { name: 'TRS 1, June 2002', tier: 1, data: { ...BLANK, birthYear: 1974, entryYear: 2002, entryMonth: 6, service: 24, salary: 78000 },
         extra: async (t) => {
           const text = await stepText(page, 3);
