@@ -924,6 +924,20 @@ try {
             return { extra: root.scrollWidth - limit, out };
           });
           if (over.extra > 0 || over.out.length) wide.push(`${name}, Step ${n}: page is ${over.extra}px too wide${over.out.length ? '; ' + over.out.join('; ') : ''}`);
+          // Words drawn inside a chart must not sit on top of each other (the ages under the line chart once did on a phone).
+          const clash = await page.evaluate(() => {
+            const hits = [];
+            for (const plot of document.querySelectorAll('section.step:not([hidden]) .chart__plot')) {
+              const words = [...plot.querySelectorAll('svg text')].map((t) => ({ t: t.textContent, r: t.getBoundingClientRect() })).filter((w) => w.r.width && w.r.height);
+              for (let a = 0; a < words.length; a++) for (let b = a + 1; b < words.length; b++) {
+                const x = Math.min(words[a].r.right, words[b].r.right) - Math.max(words[a].r.left, words[b].r.left);
+                const y = Math.min(words[a].r.bottom, words[b].r.bottom) - Math.max(words[a].r.top, words[b].r.top);
+                if (x > 1 && y > 3) hits.push(`"${words[a].t}" and "${words[b].t}" in ${plot.id}`);
+              }
+            }
+            return hits.slice(0, 4);
+          });
+          if (clash.length) wide.push(`${name}, Step ${n}: chart words overlap: ${clash.join('; ')}`);
         }
         if (!data) {
           // The two dialogs a teacher can open, on the example page.
@@ -937,7 +951,7 @@ try {
         if (page.errors.length) wide.push(`${name}: page errors: ${page.errors.join(' | ')}`);
         await page.close();
       }
-      check(`narrow screen: nothing scrolls sideways at ${width} wide`, wide.length === 0, wide.join('\n'));
+      check(`narrow screen: nothing scrolls sideways at ${width} wide, and no words in a chart overlap`, wide.length === 0, wide.join('\n'));
     }
   } catch (err) { check('narrow screen: ran to the end', false, err.stack || err); }
 

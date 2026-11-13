@@ -2406,7 +2406,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     pts.forEach(function (p) {
       var isStart = p.age === start;
       if (p.age % 5 === 0 || isStart) {
-        if (!isStart && (p.age - start) < 3) return;
+        /* "Age 55" is about 44px wide and starts at the left edge. Leave out a later age that would run into it. */
+        if (!isStart && X(p.age) - X(start) < 58) return;
         svg.appendChild(sv('text', { class: 't-axis', x: X(p.age), y: base + 18, 'text-anchor': isStart ? 'start' : 'middle', text: (isStart ? 'Age ' : '') + p.age }));
       }
     });
@@ -2414,7 +2415,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     svg.appendChild(sv('path', { class: 'f-pension', d: d + 'L' + X(end) + ',' + base + 'L' + X(start) + ',' + base + 'Z', style: 'fill-opacity:.1' }));
     /* What the first check buys, as a level line to compare against. */
     svg.appendChild(sv('line', { x1: X(start), x2: X(end), y1: Y(v0), y2: Y(v0), stroke: '#0a0a0a', 'stroke-width': 1 }));
-    svg.appendChild(sv('text', { class: 't-note', x: X(end), y: Y(v0) + (rising ? 17 : -8), 'text-anchor': 'end', text: 'What the first check buys: ' + usd(v0) }));
+    /* The full note needs about 215px. On a plot narrower than that it would run into the dollar labels, so it is shortened. */
+    svg.appendChild(sv('text', { class: 't-note', x: X(end), y: Y(v0) + (rising ? 17 : -8), 'text-anchor': 'end',
+      text: (pw >= 230 ? 'What the first check buys: ' : 'First check: ') + usd(v0) }));
     svg.appendChild(sv('path', { class: 's-pension', d: d, fill: 'none', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
     function dot(p) { return sv('circle', { class: 'f-pension', cx: X(p.age), cy: Y(p.v), r: 5, stroke: '#fff', 'stroke-width': 2 }); }
     svg.appendChild(dot(pts[0]));
