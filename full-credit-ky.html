@@ -822,7 +822,11 @@ dialog[open] { display: flex; flex-direction: column; }
             </fieldset>
             <fieldset class="fieldset">
               <legend>Savings</legend>
-              <div class="fields" data-fields="balance monthly returnPct drawPct"></div>
+              <div class="fields" data-fields="balance monthly"></div>
+            </fieldset>
+            <fieldset class="fieldset">
+              <legend>Assumptions You Can Change</legend>
+              <div class="fields" data-fields="returnPct drawPct"></div>
             </fieldset>
           </form>
         </details>
@@ -1459,14 +1463,15 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
   };
 
   /* What "New" and "Clear Example" start from: no personal numbers, only
-     starting assumptions the teacher can change. */
+     starting assumptions the teacher can change. The yearly return is one
+     of them: an empty return made every new plan look far worse than it is. */
   var BLANK = {
     birthYear: null, entryYear: null, entryMonth: null, service: null, salary: null,
     raisePct: 2.5, inflPct: 2.5, retireAge: null,
     acctBal: null, suppBal: null,
     pastYears: null, pastPay: null, sidePay: null, spousePIA: null, claimAge: 67,
     leaveIn: null, acctChoice: 'leave', nextPayA: null, workUntilA: 67, nextPayB: null, workUntilB: 67,
-    fedBracket: 12, balance: null, monthly: null, returnPct: null, targetPct: 80, drawPct: 4, plan: 'A'
+    fedBracket: 12, balance: null, monthly: null, returnPct: 6, targetPct: 80, drawPct: 4, plan: 'A'
   };
 
   var NOW_YEAR = new Date().getFullYear();
@@ -1525,7 +1530,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     monthly: { label: 'You Save Each Month', kind: 'money', min: 0, max: 20000, blank: true, full: true,
       hint: 'The page raises it with inflation each year.' },
     returnPct: { label: 'Yearly Return', kind: 'pct', min: 0, max: 12, blank: true,
-      hint: 'Your own choice. The page also shows two points lower and higher.' },
+      hint: 'Starts at 6%, an assumption you can change.' },
     targetPct: { label: 'Income Wanted', kind: 'pct', min: 10, max: 150, post: '% of pay', full: true },
     drawPct: { label: 'Yearly Withdrawal', kind: 'pct', min: 1, max: 10,
       hint: 'The share of your savings you take out each year once work stops.' },
@@ -3052,7 +3057,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
           el('thead', null, el('tr', null, [el('th', { scope: 'col', text: 'Yearly Return' }), el('th', { scope: 'col', text: 'Extra A Month' })])),
           el('tbody', null, rows.map(function (r) {
             return el('tr', { class: r.chosen ? 'is-on' : null }, [
-              el('th', { scope: 'row', text: pctText(r.returnPct, 2) + '%' + (r.chosen ? (noReturn ? ' (none entered)' : ' (your choice)') : '') }),
+              el('th', { scope: 'row', text: pctText(r.returnPct, 2) + '%' + (r.chosen ? (noReturn ? ' (none entered)' : ' (used here)') : '') }),
               el('td', { text: r.extra === null ? 'None' : usd(r.extra) })
             ]);
           }))
@@ -3164,7 +3169,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     if (!(num(s.returnPct) > 0)) potKids.push(P('small', 'No yearly return is entered, so the page shows no growth. Add your own choice in Your Numbers.'));
     if (e.potParts.rollover >= 0.5) potKids.push(P('small', 'That counts about ' + usdRound(e.potParts.rollover) + ' from the TRS rollover.'));
     if (e.potParts.supplemental >= 0.5) potKids.push(P('small', 'That counts about ' + usdRound(e.potParts.supplemental) + ' from your TRS 4 supplemental account, at an assumed 4% a year.'));
-    potKids.push(P('small muted', 'The yearly return is your own choice. The page does not recommend any investment.'));
+    potKids.push(P('small muted', 'The yearly return is an assumption you can change. The page does not recommend any investment.'));
     var L = RULES.limits;
     fill($('s3-aside'), [
       card('s3-pot-title', 'How Your Savings Are Counted', potKids),

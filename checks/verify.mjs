@@ -72,7 +72,7 @@ const BLANK = {
   birthYear: null, entryYear: null, entryMonth: null, service: null, salary: null, raisePct: 2.5, inflPct: 2.5, retireAge: null,
   acctBal: null, suppBal: null, pastYears: null, pastPay: null, sidePay: null, spousePIA: null, claimAge: 67,
   leaveIn: null, acctChoice: 'leave', nextPayA: null, workUntilA: 67, nextPayB: null, workUntilB: 67,
-  fedBracket: 12, balance: null, monthly: null, returnPct: null, targetPct: 80, drawPct: 4, plan: 'A',
+  fedBracket: 12, balance: null, monthly: null, returnPct: 6, targetPct: 80, drawPct: 4, plan: 'A',
 };
 
 // ---- helpers for the "other teachers" checks ----
@@ -295,13 +295,14 @@ try {
       focus: document.activeElement && document.activeElement.id,
       salary: document.getElementById('f-salary').value,
       raise: document.getElementById('f-raisePct').value,
+      ret: document.getElementById('f-returnPct').value,
       strip: document.getElementById('strip').innerText,
       status: document.getElementById('file-status').textContent,
       tags: [...document.querySelectorAll('[data-example-tag]')].filter((t) => !t.hidden).length,
     }));
     check('new: it returns to Step 1 with the first box ready to type in', look.step === 'step-1' && look.focus === 'f-birthYear', JSON.stringify(look));
     check('new: the boxes are empty, the summary shows no amounts, and the page says what happened',
-      look.salary === '' && look.raise === '2.5' && !/[\d$]/.test(look.strip) && look.status === 'Started a new, blank plan.' && look.tags === 0, JSON.stringify(look));
+      look.salary === '' && look.raise === '2.5' && look.ret === '6' && !/[\d$]/.test(look.strip) && look.status === 'Started a new, blank plan.' && look.tags === 0, JSON.stringify(look));
     await fresh.close({ runBeforeUnload: true });
     check('new: a blank plan closes without a warning', fresh.closed === true && !fresh.dialogs.some((d) => d.type === 'beforeunload'), JSON.stringify(fresh.dialogs));
     check('new: no page errors', fresh.errors.length === 0, fresh.errors.join('\n'));
@@ -525,7 +526,14 @@ try {
       { name: 'only the five needed numbers', tier: 3, data: { ...BLANK, birthYear: 1990, entryYear: 2015, entryMonth: 8, service: 11, salary: 60000 },
         extra: async (t) => {
           const text = await stepText(page, 3);
-          check(`${t.name}: a return that was never entered is not called a choice`, text.includes('0% (none entered)') && !text.includes('(your choice)'));
+          check(`${t.name}: savings grow at the 6% starting assumption`, text.includes('6% (used here)') && text.includes('The same goal at two points lower and higher.')
+            && text.includes('The yearly return is an assumption you can change.') && !text.includes('No yearly return is entered'));
+        } },
+      { name: 'yearly return emptied', tier: 3, data: { ...BLANK, birthYear: 1990, entryYear: 2015, entryMonth: 8, service: 11, salary: 60000, returnPct: null },
+        extra: async (t) => {
+          const text = await stepText(page, 3);
+          check(`${t.name}: the page shows no growth and says so`, text.includes('0% (none entered)') && !text.includes('(used here)')
+            && text.includes('No yearly return is entered, so the page shows no growth.'));
         } },
     ];
 
@@ -645,6 +653,15 @@ try {
     check('blank page: once the five numbers are in, the summary matches calc.js', same(snap.data, filled) && snap.dirty === true
       && after.pension === usd(w.A.primary.pension) && after.want === usd(w.A.target) && after.left === `${usd(worstOf(w.A).gap)} at ${worstOf(w.A).age}`,
       `${JSON.stringify(after)}\ncalc.js: pension ${usd(w.A.primary.pension)}, wanted ${usd(w.A.target)}`);
+    // The yearly return starts at 6%. Emptying the box goes back to no growth, with its label.
+    const withReturn = await stepText(page, 3);
+    await page.type('#f-returnPct', '', { clear: true });
+    await page.press('Tab');
+    await settle(page);
+    const emptied = await snapshot(page), noReturn = await stepText(page, 3);
+    check('blank page: a new plan counts savings at 6%, and emptying the box goes back to no growth',
+      withReturn.includes('6% (used here)') && emptied.data.returnPct === null && noReturn.includes('0% (none entered)') && noReturn.includes('No yearly return is entered, so the page shows no growth.'),
+      `return held: ${emptied.data.returnPct}`);
     check('blank page: no page errors', page.errors.length === 0, page.errors.join('\n'));
     await page.close();
   } catch (err) { check('blank page: ran to the end', false, err.stack || err); }
