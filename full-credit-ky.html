@@ -622,7 +622,8 @@ dialog[open] { display: flex; flex-direction: column; }
 @media print {
   @page { margin: 14mm; }
   :root { --bg: #fff; --surface: #fff; --caution-soft: #fff; }
-  body { font-size: 11pt; line-height: 1.45; background: #fff; }
+  /* 1px of room on the right: a box that ends exactly at the paper's margin loses its right border in the PDF. */
+  body { font-size: 11pt; line-height: 1.45; background: #fff; padding-right: 1px; }
   .skip, .bar__nav, .bar__short, .steps, .pager, .side, .tip, .todo__actions, dialog, .filestatus, .seg, .agepick, .no-print, .foot__links, .pick, .next, #example-banner { display: none !important; }
   .bar__full { display: inline; }
   .print-only { display: block; }
@@ -670,6 +671,10 @@ dialog[open] { display: flex; flex-direction: column; }
   #s3-ways-title, #s3-ways-sub, #print-numbers h2 { break-after: avoid; }
   .card, .lead, .chart__plot, .readout, .caution, .cov__row, .choice, .way, .ssblock, .miles li, .todo li, .table tr, .facts > div, .foot { break-inside: avoid; }
   .plan, #s2-ss, #s3-todo-host, .card[aria-labelledby="s1-miles-title"] { break-inside: auto; }
+  /* An unfinished Plan B is short. It keeps its own height and stays whole, so its one line is not left alone at
+     the top of the next page in a box as tall as Plan A. The two plans then start a page together. */
+  .plan.plan--open { align-self: start; break-inside: avoid; }
+  .table caption { break-after: avoid; }
   p, li, h2, h3, h4 { break-inside: avoid; }
   .way .fields { display: none !important; }
   .card, .chart { padding: 12px 14px; border-color: #999; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
@@ -3239,7 +3244,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       ];
       if (!e.hasPension) openRows.push(fact('TRS account', 'About ' + usdRound(e.refundToday), 'Your own contributions plus interest, in today’s dollars.'));
       openRows.push(fact('Social Security credits so far', Math.min(e.ss.credits, need) + ' of ' + need, 'From other work. New work would add to them.'));
-      return el('section', { class: 'card plan', 'aria-labelledby': 'plan-B-title' }, [
+      return el('section', { class: 'card plan plan--open', 'aria-labelledby': 'plan-B-title' }, [
         head,
         el('dl', { class: 'facts' }, openRows),
         el('p', { class: 'readout', id: 'plan-B-open', style: 'margin-top:0', text: 'Add what you expect to earn after teaching to finish this plan. Enter 0 if you would stop working.' })
