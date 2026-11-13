@@ -21,6 +21,8 @@
 //      the ruler, the summary strip and the step buttons are all on screen without scrolling. At 390 by 664 everything
 //      through the ruler is. A blank page shows its prompt in place of the number and hides the ruler. More works on a phone.
 //  15. The ruler: it and Step 1's chart, buttons and table stay in step both ways, and arrow keys move it one year.
+//      An ink tab under the marker says the age. From 320 to 1366 wide the flag that opens a full pension says so,
+//      and no flag touches another, the hint or the end of the ruler.
 //  16. Ctrl+S and Cmd+S download the plan, the same as the Save button. About carries the line about the automated checks,
 //      and the name people read is "Full Credit".
 
@@ -1181,7 +1183,7 @@ try {
     const start = await look();
     check('ruler: it is a real slider with a label, one year to a step, from today\'s age to the last age on the chart',
       start.type === 'range' && start.step === '1' && start.min === 30 && start.max === 67 && start.max === start.tableAges[start.tableAges.length - 1]
-      && start.label === 'Slide the marker to the age you stop teaching.', JSON.stringify(start));
+      && start.label === 'Slide the marker to the age you stop teaching. The flags mark your years of service.', JSON.stringify(start));
     check('ruler: it starts on the age the page shows and speaks it with the pension', agrees(start, 55) && start.says === 'Stop teaching at 55, $3,342 a month', JSON.stringify(start));
     // The tab hangs under the ruler, centred on the marker, so it cannot cover a tick number or a flag.
     const tabOk = (got, age) => got.tab.text === String(age) && got.tab.shown && got.tab.offCentre <= 1 && got.tab.inside && got.tab.under && got.tab.clear && got.tab.onPage;
@@ -1309,21 +1311,42 @@ try {
     check('ruler: no page errors', page.errors.length === 0, page.errors.join('\n'));
     await page.close();
 
-    // On a phone the three milestones still fit above the ruler without touching, in their short form.
-    const phone = await browser.newPage({ width: 390, height: 664, mobile: true });
-    await phone.goto(PAGE_URL);
-    await phone.waitFor(() => !!window.fullCreditKY);
-    await settle(phone);
-    const small = await phone.evaluate(() => {
-      const ruler = document.querySelector('.ruler').getBoundingClientRect();
-      const boxes = [...document.querySelectorAll('#ruler-flags .flag')].filter((f) => !f.hidden).map((f) => { const r = f.querySelector('b').getBoundingClientRect(); return { text: f.innerText.trim(), left: r.left, right: r.right }; });
-      const numbers = [...document.querySelectorAll('#ruler-ticks i span')].map((n) => n.getBoundingClientRect());
-      return { boxes, inside: boxes.every((b) => b.left >= ruler.left - 0.5 && b.right <= ruler.right + 0.5), apart: boxes.every((b, i) => !i || b.left >= boxes[i - 1].right + 4),
-        numbersApart: numbers.every((n, i) => !i || n.left >= numbers[i - 1].right + 2), height: ruler.height };
-    });
-    check('ruler on a phone: the milestones fit above it without touching, and the numbers under the ticks do not touch',
-      same(small.boxes.map((b) => b.text), ['10 years', '20 years', '27 years']) && small.inside && small.apart && small.numbersApart && small.height >= 44, JSON.stringify(small));
-    await phone.close();
+    // At every width the flag that opens a full pension says so, and no flag touches another or runs past the ruler.
+    // Two teachers: the example, whose full pension opens in the middle of the ruler, and one a year from it at the left end.
+    const nearFull = { ...EXAMPLE, birthYear: new Date().getFullYear() - 49, entryYear: 2000, entryMonth: 8, service: 26, salary: 78000, retireAge: 55, leaveIn: null };
+    const nearFile = path.join(tmp, 'near-full.json');
+    fs.writeFileSync(nearFile, JSON.stringify({ app: 'full-credit-ky', version: 1, savedAt: '2026-11-01T12:00:00.000Z', isExample: false, data: nearFull }, null, 2));
+    for (const [width, height, mobile] of [[1366, 650, false], [1024, 700, false], [768, 900, false], [390, 664, true], [360, 640, true], [320, 568, true]]) {
+      const narrow = await browser.newPage({ width, height, mobile });
+      await narrow.goto(PAGE_URL);
+      await narrow.waitFor(() => !!window.fullCreditKY);
+      await settle(narrow);
+      const flagsNow = () => narrow.evaluate(() => {
+        const ruler = document.querySelector('.ruler').getBoundingClientRect(), label = document.querySelector('.pick label').getBoundingClientRect();
+        const boxes = [...document.querySelectorAll('#ruler-flags .flag')].filter((f) => !f.hidden).map((f) => {
+          const r = f.querySelector('b').getBoundingClientRect(), mark = f.getBoundingClientRect().left;
+          return { text: f.innerText.trim(), left: Math.round(r.left * 10) / 10, right: Math.round(r.right * 10) / 10, top: r.top, bottom: r.bottom, mark: Math.round(mark * 10) / 10 };
+        });
+        const numbers = [...document.querySelectorAll('#ruler-ticks i span')].map((n) => n.getBoundingClientRect());
+        return { boxes, inside: boxes.every((b) => b.left >= ruler.left - 0.5 && b.right <= ruler.right + 0.5), apart: boxes.every((b, i) => !i || b.left >= boxes[i - 1].right + 4),
+          // a flag's words stay over or beside its own mark, never more than a few pixels away from it
+          byMark: boxes.every((b) => b.mark >= b.left - 8 && b.mark <= b.right + 8),
+          clearOfLabel: boxes.every((b) => b.top >= label.bottom - 0.5), aboveRuler: boxes.every((b) => b.bottom <= ruler.top),
+          numbersApart: numbers.every((n, i) => !i || n.left >= numbers[i - 1].right + 2), height: ruler.height, hint: document.querySelector('.pick label').textContent };
+      });
+      const eg = await flagsNow();
+      check(`ruler at ${width} wide: "27 years, full pension" keeps its reason, and the flags stay apart, on the ruler and clear of the hint and the tick numbers`,
+        eg.boxes.some((b) => b.text === '27 years, full pension') && eg.inside && eg.apart && eg.byMark && eg.clearOfLabel && eg.aboveRuler && eg.numbersApart && eg.height >= 44
+        && (width < 360 || same(eg.boxes.map((b) => b.text), ['10 years', '20 years', '27 years, full pension'])), JSON.stringify(eg));
+      await openFile(narrow, nearFile);
+      await narrow.waitFor(() => window.fullCreditKY.snapshot().data.service === 26, { timeout: 4000 }).catch(() => {});
+      await settle(narrow);
+      const edge = await flagsNow();
+      check(`ruler at ${width} wide: a full pension one year away still says "27 years, full pension", on the ruler at its left end`,
+        edge.boxes.length > 0 && edge.boxes[0].text === '27 years, full pension' && edge.inside && edge.apart && edge.byMark && edge.clearOfLabel && edge.aboveRuler, JSON.stringify(edge));
+      check(`ruler at ${width} wide: no page errors`, narrow.errors.length === 0, narrow.errors.join('\n'));
+      await narrow.close();
+    }
   } catch (err) { check('ruler: ran to the end', false, err.stack || err); }
 
   // ------------------------------------------------------------------ 16. Ctrl+S and Cmd+S save, and the line in About

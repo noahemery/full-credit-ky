@@ -203,7 +203,6 @@ p, li, dd { text-wrap: pretty; }
 .flag { position: absolute; bottom: 0; width: 0; height: 100%; }
 .flag::after { content: ""; position: absolute; left: -.5px; bottom: 0; width: 1px; height: 8px; background: var(--ink); }
 .flag b { position: absolute; left: 0; bottom: 11px; transform: translateX(calc(-50% + var(--shift, 0px))); font: 600 12px/1 var(--font); white-space: nowrap; }
-.flag.is-short .flag__long { display: none; }
 /* The marker's foot: an ink tab with the chosen age, hanging under the ruler where no tick number or flag can be covered. */
 .ruler__tabs { top: 100%; height: 0; pointer-events: none; }
 .ruler__tab {
@@ -264,7 +263,6 @@ p, li, dd { text-wrap: pretty; }
 .stepbtn__n { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border: 1.5px solid currentColor; border-radius: 50%; font-size: 13.5px; }
 .stepbtn[aria-current="step"] { background: var(--ink); border-color: var(--ink); color: #fff; }
 
-@media (max-width: 1199px) { .flag .flag__long { display: none; } }
 @media (max-width: 860px) {
   .bar .wrap { flex-wrap: wrap; padding-top: 5px; padding-bottom: 2px; gap: 0 8px; }
   .bar__note { font-size: 12px; line-height: 1.3; flex: 1 1 100%; }
@@ -273,7 +271,7 @@ p, li, dd { text-wrap: pretty; }
   .bar__wide { display: none; }
   .bar__more { display: block; }
   .book { grid-template-columns: minmax(0, 1fr); margin-top: 8px; }
-  .cover { padding: 20px 16px 20px 36px; min-height: 0; }
+  .cover { padding: 17px 16px 17px 36px; min-height: 0; }
   .cover::before { width: 16px; }
   .plate { padding: 12px 15px 11px; border-radius: 11px; box-shadow: 0 0 0 4px #fdfdfb, 0 0 0 5.5px var(--ink); }
   .plate h1 { font-size: 33px; margin-bottom: 6px; }
@@ -287,8 +285,8 @@ p, li, dd { text-wrap: pretty; }
   .answer__unit { font-size: 16px; }
   .say { font-size: 16px; margin-top: 4px; }
   .next { font-size: 14.5px; }
-  .pick { padding-top: 10px; }
-  .pick label { margin-bottom: 28px; }
+  .pick { padding-top: 6px; }
+  .pick label { margin-bottom: 28px; line-height: 1.4; }
   .stripbar { padding-top: 8px; }
   .strip__cap { padding-left: 12px; }
   .strip__unit { font-size: 12.5px; }
@@ -770,7 +768,7 @@ dialog[open] { display: flex; flex-direction: column; }
           <p class="next" id="hero-next" hidden>Leaving for other work? <button type="button" class="linkbtn" data-go-step="2">Step 2 adds your new job and its Social Security.</button></p>
         </div>
         <div class="pick" id="pick" hidden>
-          <label for="ruler-age">Slide the marker to the age you stop teaching.</label>
+          <label for="ruler-age">Slide the marker to the age you stop teaching. The flags mark your years of service.</label>
           <div class="ruler">
             <div class="ruler__flags" id="ruler-flags" aria-hidden="true"></div>
             <div class="ruler__ticks" id="ruler-ticks" aria-hidden="true"></div>
@@ -3013,7 +3011,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       for (var a = min; a <= max; a++) ticks.push(el('i', { class: a % 5 === 0 ? 'five' : null }, a % 5 === 0 ? el('span', { text: String(a) }) : null));
       fill($('ruler-ticks'), ticks);
       flagNodes = flags.map(function (f) {
-        return el('span', { class: 'flag', style: 'left:' + round1((f.age - min) / span * 100) + '%' },
+        return el('span', { class: 'flag', 'data-opens': f.opens ? '1' : null, style: 'left:' + round1((f.age - min) / span * 100) + '%' },
           el('b', null, [yrs(f.at), f.opens ? el('span', { class: 'flag__long', text: ', full pension' }) : null]));
       });
       /* Drawn in age order; fitFlags walks them in the order they were chosen. */
@@ -3037,26 +3035,46 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     tab.textContent = input.value;
     tab.style.left = round1((Number(input.value) - min) / span * 100) + '%';
   }
-  /* Keep the words above the ruler apart and on the ruler: drop ", full pension" first, then slide a flag in from
-     the edge, then leave out the flag chosen last. Its milestone is still in Step 1's list. */
+  /* Keep the words above the ruler apart and on the ruler, at every width. The flag that opens a full pension goes
+     first and always keeps its reason. Its words sit centred on its mark where there is room; where there is not
+     they hang to the right of the mark, or to the left, whichever lets more of the other flags show. The others
+     take the room that is left, in the order they were chosen: centred, or hung to one side. One that still touches
+     is left out. Its milestone is still in Step 1's list. A flag's mark never moves from its age. */
   function fitFlags() {
-    var host = $('ruler-flags'), ruler = host.parentNode.getBoundingClientRect(), placed = [];
+    var host = $('ruler-flags'), ruler = host.parentNode.getBoundingClientRect(), GAP = 8;
     if (!ruler.width) return;
-    flagNodes.forEach(function (n) {
-      var b = n.firstChild, ok = false;
+    var items = flagNodes.map(function (n) {
+      var b = n.firstChild;
       n.hidden = false;
-      ['', 'is-short'].forEach(function (mode) {
-        if (ok) return;
-        n.className = 'flag' + (mode ? ' ' + mode : '');
-        b.style.setProperty('--shift', '0px');
-        var box = b.getBoundingClientRect(), shift = box.left < ruler.left ? ruler.left - box.left : (box.right > ruler.right ? ruler.right - box.right : 0);
-        if (shift) b.style.setProperty('--shift', round1(shift) + 'px');
-        var left = box.left + shift, right = box.right + shift;
-        ok = box.width > 0 && !placed.some(function (q) { return left < q[1] + 8 && right > q[0] - 8; });
-        if (ok) placed.push([left, right]);
-      });
-      if (!ok) n.hidden = true;
+      b.style.setProperty('--shift', '0px');
+      var box = b.getBoundingClientRect();
+      return { n: n, b: b, mid: (box.left + box.right) / 2, w: box.width, lead: n.getAttribute('data-opens') === '1' };
     });
+    /* Where the words would be, [left, right], after sliding them by shift and then back onto the ruler. */
+    function at(it, shift) {
+      var left = it.mid - it.w / 2 + shift, right = left + it.w;
+      if (left < ruler.left) { right += ruler.left - left; left = ruler.left; }
+      else if (right > ruler.right) { left -= right - ruler.right; right = ruler.right; }
+      return [left, right];
+    }
+    function touches(a, b) { return a[0] < b[1] + GAP && a[1] > b[0] - GAP; }
+    function sides(it) { var hang = Math.max(0, it.w / 2 - 6); return [at(it, 0), at(it, hang), at(it, -hang)]; }
+    function put(it, where) { it.b.style.setProperty('--shift', round1(where[0] - (it.mid - it.w / 2)) + 'px'); }
+    var lead = items.filter(function (it) { return it.lead && it.w > 0; })[0];
+    var rest = items.filter(function (it) { return it !== lead; });
+    /* With the first flag's words in one place, where do the others go, and how many of them fit? */
+    function arrange(first) {
+      var taken = first ? [first] : [], spots = rest.map(function (it) {
+        var free = it.w > 0 ? sides(it).filter(function (where) { return !taken.some(function (q) { return touches(where, q); }); })[0] : null;
+        if (free) taken.push(free);
+        return free || null;
+      });
+      return { first: first, spots: spots, shown: spots.filter(Boolean).length };
+    }
+    var plans = lead ? sides(lead).map(arrange) : [arrange(null)], best = plans[0];
+    plans.forEach(function (p) { if (p.shown > best.shown) best = p; });
+    if (lead) put(lead, best.first);
+    rest.forEach(function (it, i) { if (best.spots[i]) put(it, best.spots[i]); else it.n.hidden = true; });
   }
 
   function step1Lead(r) {
