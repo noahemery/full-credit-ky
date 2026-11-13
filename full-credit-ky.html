@@ -3130,23 +3130,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
         else if (wl) work.push(el('p', { class: 'way__big' }, ['Working until ' + wl.until + ' narrows it', el('small', { text: 'To ' + usd(wl.gap) + ' a month. It does not cover all of it.' })]));
         else work.push(P(null, 'This plan already works to age ' + TEACH_CAP + ', as far as the page looks.'));
       }
-    } else if (!need) {
-      work.push(el('p', { class: 'way__big', text: 'Nothing more needed' }));
-      work.push(P(null, 'You can still add work below to see what it would change.'));
     } else {
-      var pay = Math.max(1000, Math.round(s.salary / 2 / 1000) * 1000), wl2 = workLonger(pay);
-      if (wl2 && wl2.found) {
-        work.push(el('p', { class: 'way__big' }, [usdRound(pay) + ' a year until ' + wl2.until, el('small', { text: 'One example: half your teaching pay, in work that pays Social Security tax.' })]));
-        var gain = wl2.e.ss.monthly - e.ss.monthly;
-        work.push(gain >= 0.5
-          ? P(null, 'It would add about {*amt} a month of Social Security and cover it.', { amt: usd(gain) })
-          : P(null, 'The extra years of saving and pay would cover it.'));
-      } else if (wl2) {
-        work.push(el('p', { class: 'way__big' }, ['Half pay until ' + wl2.until + ' narrows it', el('small', { text: 'To ' + usd(wl2.gap) + ' a month, at ' + usdRound(pay) + ' a year. It does not cover all of it.' })]));
-      } else {
-        work.push(P(null, 'This plan already runs to age ' + TEACH_CAP + ', as far as the page looks.'));
-      }
-      work.push(P('small muted', 'Add your own numbers here to see what they change.'));
+      /* No pay after teaching yet: no made-up example, only the two boxes and one line asking for them. */
+      var payIn = num(which === 'A' ? s.nextPayA : s.nextPayB) > 0;
+      work.push(P(null, payIn
+        ? 'Work after teaching counts once Until Age is later than {age}, the age this plan stops teaching.'
+        : (need ? 'Add what you expect to earn after teaching, and the age you would work until, to see what it covers.'
+          : 'Add what you expect to earn after teaching, and the age you would work until, to see what it changes.'), { age: e.sepAge }));
     }
     fill($('way-work-body'), work);
   }

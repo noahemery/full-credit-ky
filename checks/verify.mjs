@@ -572,6 +572,8 @@ try {
       { name: 'only the five needed numbers', tier: 3, data: { ...BLANK, birthYear: 1990, entryYear: 2015, entryMonth: 8, service: 11, salary: 60000 },
         extra: async (t) => {
           const text = await stepText(page, 3);
+          check(`${t.name}: Work After Teaching asks for pay and shows no made-up example`, text.includes('Add what you expect to earn after teaching, and the age you would work until, to see what it covers.')
+            && !/half your teaching pay|Half pay|One example/.test(text));
           check(`${t.name}: savings grow at the 6% starting assumption`, text.includes('6% (used here)') && text.includes('The same goal at two points lower and higher.')
             && text.includes('The yearly return is an assumption you can change.') && !text.includes('No yearly return is entered'));
         } },
