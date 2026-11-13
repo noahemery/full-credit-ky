@@ -15,6 +15,8 @@
 //  10. Other teachers: TRS 1, 2, 3 and 4 start dates, leaving with 4 years, a cash refund and a spousal benefit.
 //      The summary must match calc.js run here in Node, and no step may show NaN, undefined or a broken amount.
 //  11. A blank page shows no amounts, and fills in cleanly one box at a time.
+//  12. Show The Example brings the example back from a blank page, and asks first when numbers are not saved.
+//  13. Nothing scrolls sideways at 320 or 390 wide, in any step, for the example, a blank page and four other teachers.
 
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -803,6 +805,106 @@ try {
     check('blank page: no page errors', page.errors.length === 0, page.errors.join('\n'));
     await page.close();
   } catch (err) { check('blank page: ran to the end', false, err.stack || err); }
+
+  // ------------------------------------------------------------------ 12. Show The Example, from a blank page
+  try {
+    const page = await openPage(browser);
+    const example = await snapshot(page);
+    const stripExample = await stripText(page);
+    await page.click('#btn-new');
+    await settle(page);
+    await page.click('#s1-empty [data-show-example]');
+    await settle(page);
+    const back = await snapshot(page);
+    check('show the example: on a blank page with nothing typed it comes back without a question',
+      !(await confirmOpen(page)) && same(back.data, example.data) && back.isExample === true && back.dirty === false, JSON.stringify(back));
+    check('show the example: the banner, the summary and the boxes show the example again',
+      (await bannerShown(page)) && (await stripText(page)) === stripExample && (await fieldText(page, 'f-salary')) === '52,000'
+      && (await page.evaluate(() => document.getElementById('file-status').textContent)) === 'The example is showing again.',
+      `summary: ${await stripText(page)}`);
+    check('show the example: no Show The Example button is left on screen once the example is showing',
+      (await page.evaluate(() => [...document.querySelectorAll('[data-show-example]')].filter((b) => b.offsetParent !== null).length)) === 0);
+
+    // With a number typed and not saved, it asks first. Step 2's blank box has the same button.
+    await page.click('#btn-new');
+    await settle(page);
+    await page.type('#f-birthYear', '1990', { clear: true });
+    await page.press('Tab');
+    await settle(page);
+    const typed = await snapshot(page);
+    await page.click('.stepbtn[data-step="2"]');
+    await page.click('#s2-empty [data-show-example]');
+    const words = await page.evaluate(() => document.getElementById('dlg-confirm-text').textContent);
+    check('show the example, not saved: the page asks before replacing the numbers', (await confirmOpen(page)) && typed.dirty === true
+      && words === 'Showing the example replaces the numbers on the page. They have not been saved to a file yet.', words);
+    await page.click('#confirm-cancel');
+    check('show the example, not saved: Cancel keeps the work', !(await confirmOpen(page)) && same(await snapshot(page), { ...typed, step: 2 }), JSON.stringify(await snapshot(page)));
+    await page.click('#s2-empty [data-show-example]');
+    await page.click('#confirm-go');
+    await settle(page);
+    const replaced = await snapshot(page);
+    check('show the example, not saved: Continue Without Saving brings the example back', same(replaced.data, example.data) && replaced.isExample === true && replaced.dirty === false, JSON.stringify(replaced));
+    check('show the example: no page errors', page.errors.length === 0, page.errors.join('\n'));
+    await page.close();
+  } catch (err) { check('show the example: ran to the end', false, err.stack || err); }
+
+  // ------------------------------------------------------------------ 13. No sideways scroll on a small phone
+  try {
+    const first = await openPage(browser);
+    const EXAMPLE = (await snapshot(first)).data;
+    await first.close();
+    const cases = [
+      ['the example', null],
+      ['a blank page', BLANK],
+      ['a TRS 1 teacher past the saving limits', { ...EXAMPLE, birthYear: 1974, entryYear: 1998, entryMonth: 8, service: 28, salary: 78000, retireAge: 57, leaveIn: 1, nextPayB: 40000, plan: 'B' }],
+      ['a TRS 4 teacher leaving with 4 years, cash refund', { ...EXAMPLE, birthYear: 1999, entryYear: 2022, entryMonth: 1, service: 2, salary: 47000, retireAge: null, leaveIn: 2, acctChoice: 'cash', plan: 'B' }],
+      ['Plan B with no pay entered', { ...EXAMPLE, nextPayB: null }],
+      ['more service than the time since joining', { ...EXAMPLE, service: 20, spousePIA: 2800, claimAge: 62 }],
+    ];
+    for (const width of [320, 390]) {
+      const wide = [];
+      for (const [name, data] of cases) {
+        const page = await browser.newPage({ width, height: 700, mobile: true });
+        await page.goto(PAGE_URL);
+        await page.waitFor(() => !!(window.fullCreditKY && document.getElementById('f-salary')));
+        if (data) {
+          const file = path.join(tmp, 'narrow.json');
+          fs.writeFileSync(file, JSON.stringify({ app: 'full-credit-ky', version: 1, savedAt: '2026-11-01T12:00:00.000Z', isExample: false, data }, null, 2));
+          await openFile(page, file);
+          await page.waitFor((want) => JSON.stringify(window.fullCreditKY.snapshot().data) === want, { timeout: 4000 }, JSON.stringify(data));
+        }
+        for (const n of [1, 2, 3]) {
+          await page.click(`.stepbtn[data-step="${n}"]`);
+          // Open Your Numbers and every table view, so the widest things the step can show are on the page.
+          await page.evaluate(() => { document.querySelectorAll('details').forEach((d) => { d.open = true; }); window.dispatchEvent(new Event('resize')); });
+          await settle(page);
+          const over = await page.evaluate(() => {
+            const root = document.documentElement, limit = root.clientWidth;
+            const out = [...document.querySelectorAll('section.step:not([hidden]) *, #strip *, header *, footer *')].filter((el) => {
+              const r = el.getBoundingClientRect();
+              if (!r.width || !r.height || r.right <= limit + 1) return false;
+              for (let p = el.parentElement; p; p = p.parentElement) { const o = getComputedStyle(p).overflowX; if (o === 'auto' || o === 'scroll' || o === 'hidden') return false; }
+              return !el.classList.contains('sr');
+            }).slice(0, 3).map((el) => `<${el.tagName.toLowerCase()} class="${el.getAttribute('class') || ''}"> ends at ${Math.round(el.getBoundingClientRect().right)}`);
+            return { extra: root.scrollWidth - limit, out };
+          });
+          if (over.extra > 0 || over.out.length) wide.push(`${name}, Step ${n}: page is ${over.extra}px too wide${over.out.length ? '; ' + over.out.join('; ') : ''}`);
+        }
+        if (!data) {
+          // The two dialogs a teacher can open, on the example page.
+          for (const id of ['dlg-rules', 'dlg-about']) {
+            await page.click(`.foot [data-open="${id}"]`);
+            const extra = await page.evaluate((i) => { const d = document.getElementById(i), b = d.querySelector('.dlg__body'); return Math.max(b.scrollWidth - b.clientWidth, Math.round(d.getBoundingClientRect().right - document.documentElement.clientWidth)); }, id);
+            if (extra > 0) wide.push(`${name}, ${id}: ${extra}px too wide`);
+            await page.click(`#${id} [data-close]`);
+          }
+        }
+        if (page.errors.length) wide.push(`${name}: page errors: ${page.errors.join(' | ')}`);
+        await page.close();
+      }
+      check(`narrow screen: nothing scrolls sideways at ${width} wide`, wide.length === 0, wide.join('\n'));
+    }
+  } catch (err) { check('narrow screen: ran to the end', false, err.stack || err); }
 } finally {
   await browser.close();
   fs.rmSync(tmp, { recursive: true, force: true });
