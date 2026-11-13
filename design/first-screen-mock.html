@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Full Credit: First Screen Mock</title>
+<!--
+Design mock for the first screen of Full Credit KY. Not the entry itself.
+Numbers are the example teacher's, computed by calc.js. System fonts only, no network requests.
+-->
+<style>
+:root {
+  --ink: #14171a; --paper: #ffffff; --desk: #e9ece8; --rule: #d3d8d2; --muted: #56605a;
+  --ruler: #f2c649; --ruler-edge: #cf9f26; --ruler-ink: #3b2f12;
+  --green: #1f7a4d; --blue: #2f6db5; --gold: #b98300;
+  --display: "Century Schoolbook", "New Century Schoolbook", "Century Schoolbook L", C059, "Iowan Old Style", Charter, "Palatino Linotype", Palatino, Georgia, serif;
+  --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Roboto, Arial, sans-serif;
+  --thumb: 30px;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--desk); color: var(--ink); font: 16px/1.45 var(--sans); }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.wrap { max-width: 1260px; margin: 0 auto; padding: 0 20px; }
+
+/* Top line: the for-education notice and the file buttons */
+.bar { background: var(--paper); border-bottom: 1px solid var(--rule); }
+.bar .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.bar p { margin: 0; font-size: 13px; color: var(--muted); }
+.bar p strong { color: var(--ink); }
+.bar nav { display: flex; gap: 2px; flex: none; }
+.bar button { border: 0; background: none; padding: 8px 10px; border-radius: 6px; font-size: 14px; font-weight: 600; }
+.bar button:hover { background: var(--desk); }
+.bar .more { display: none; }
+
+/* The book: a composition cover on the left, the first page on the right */
+.book { display: grid; grid-template-columns: minmax(0, 9fr) minmax(0, 11fr); margin-top: 14px; background: var(--paper); border-radius: 10px; overflow: hidden; box-shadow: 0 1px 0 rgba(20,23,26,.1), 0 14px 26px -20px rgba(20,23,26,.55); }
+.cover { position: relative; display: grid; align-items: center; padding: 34px 34px 34px 56px; background: #17191b; min-height: 344px; }
+.cover .marble { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cover::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 22px; background: #0d0e10; z-index: 1; box-shadow: 1px 0 0 rgba(255,255,255,.14); }
+.plate { position: relative; background: #fdfdfb; border: 2px solid var(--ink); border-radius: 14px; padding: 22px 26px 18px; box-shadow: 0 0 0 5px #fdfdfb, 0 0 0 6.5px var(--ink); }
+.plate h1 { margin: 0 0 10px; font: 700 clamp(38px, 4vw, 58px)/1 var(--display); letter-spacing: -.01em; }
+.plate .lede { margin: 0; font-size: 17.5px; line-height: 1.4; }
+.plate .for { margin: 14px 0 0; padding-top: 11px; border-top: 1.5px solid var(--ink); font: italic 16px/1.35 var(--display); }
+
+.page { display: flex; flex-direction: column; padding: 16px 32px 24px; min-width: 0; }
+.example { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 8px; font-size: 13px; color: var(--muted); }
+.example button { border: 1px solid var(--rule); background: var(--paper); border-radius: 6px; padding: 3px 9px; font-size: 13px; font-weight: 600; color: var(--ink); }
+.answer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.answer .num { font: 700 clamp(46px, 5.6vw, 78px)/1 var(--display); font-variant-numeric: lining-nums tabular-nums; letter-spacing: -.01em; }
+.answer .unit { font-size: 18px; color: var(--muted); }
+.say { margin: 8px 0 0; font-size: 17.5px; line-height: 1.4; max-width: 50ch; }
+.next { margin: 6px 0 0; font-size: 15px; }
+.next button { border: 0; background: none; padding: 0; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+
+/* The ruler is the control: slide the marker to the age you stop teaching */
+.pick { margin-top: auto; padding-top: 14px; }
+.pick label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 26px; }
+.ruler { position: relative; height: 56px; border-radius: 3px; border: 1px solid var(--ruler-edge); background: linear-gradient(#f7d368, var(--ruler) 55%, #e8b838); box-shadow: 0 2px 0 rgba(20,23,26,.1); }
+.ticks, .flags { position: absolute; left: calc(var(--thumb) / 2); right: calc(var(--thumb) / 2); }
+.ticks { top: 0; bottom: 0; display: flex; justify-content: space-between; }
+.ticks i { position: relative; width: 0; }
+.ticks i::before { content: ""; position: absolute; left: -.5px; top: 0; width: 1px; height: 9px; background: var(--ruler-ink); opacity: .8; }
+.ticks i.five::before { left: -.75px; width: 1.5px; height: 17px; opacity: 1; }
+.ticks i span { position: absolute; top: 22px; left: 0; transform: translateX(-50%); font: 700 13px/1 var(--sans); color: var(--ruler-ink); font-variant-numeric: lining-nums tabular-nums; }
+.flags { bottom: 100%; height: 22px; }
+.flags b { position: absolute; bottom: 0; transform: translateX(-50%); padding-bottom: 7px; font: 600 12px/1 var(--sans); white-space: nowrap; }
+.flags b::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 1px; height: 5px; background: var(--ink); }
+.ruler input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; background: transparent; -webkit-appearance: none; appearance: none; cursor: ew-resize; }
+.ruler input::-webkit-slider-runnable-track { height: 100%; background: transparent; }
+.ruler input::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: var(--thumb); height: 72px; margin-top: -9px; border: 2px solid var(--ink); border-radius: 6px; background: linear-gradient(90deg, transparent calc(50% - 1px), var(--ink) calc(50% - 1px), var(--ink) calc(50% + 1px), transparent calc(50% + 1px)), rgba(255,255,255,.26); box-shadow: 0 2px 5px rgba(20,23,26,.3); }
+.ruler input::-moz-range-track { height: 100%; background: transparent; }
+.ruler input::-moz-range-thumb { width: calc(var(--thumb) - 4px); height: 68px; border: 2px solid var(--ink); border-radius: 6px; background: linear-gradient(90deg, transparent calc(50% - 1px), var(--ink) calc(50% - 1px), var(--ink) calc(50% + 1px), transparent calc(50% + 1px)), rgba(255,255,255,.26); box-shadow: 0 2px 5px rgba(20,23,26,.3); }
+.ruler input:focus-visible { outline: none; }
+.ruler input:focus-visible::-webkit-slider-thumb { outline: 3px solid var(--blue); outline-offset: 2px; }
+.ruler input:focus-visible::-moz-range-thumb { outline: 3px solid var(--blue); outline-offset: 2px; }
+
+/* Summary row */
+.strip { margin-top: 12px; background: var(--paper); border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; }
+.strip .cap { margin: 0; padding: 6px 16px; font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--rule); }
+.cells { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.cells div { padding: 8px 16px 10px; border-left: 1px solid var(--rule); min-width: 0; }
+.cells div:first-child { border-left: 0; }
+.cells .k { display: flex; align-items: center; gap: 7px; font-size: 13.5px; font-weight: 600; }
+.cells .v { font: 700 26px/1.15 var(--display); font-variant-numeric: lining-nums tabular-nums; margin-top: 2px; }
+.cells .n { font-size: 12.5px; color: var(--muted); }
+.sw { flex: none; width: 11px; height: 11px; border-radius: 2px; }
+.sw.pen { background: var(--green); } .sw.ss { background: var(--blue); } .sw.sav { background: var(--gold); }
+.sw.left { background: repeating-linear-gradient(45deg, #7b847e 0 1.5px, #fff 1.5px 4px); outline: 1px solid #7b847e; }
+
+/* Steps */
+.steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 12px 0 0; }
+.steps button { display: flex; align-items: center; gap: 10px; text-align: left; padding: 9px 14px; border: 1px solid var(--rule); border-radius: 8px; background: var(--paper); font-size: 15px; font-weight: 600; }
+.steps button b { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border: 1.5px solid currentColor; border-radius: 50%; font-size: 13.5px; }
+.steps button[aria-selected="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+.mocknote { margin: 16px 0 24px; font-size: 12.5px; color: var(--muted); text-align: center; }
+
+@media (max-width: 1199px) { .flags .long { display: none; } }
+@media (max-width: 860px) {
+  .wrap { padding: 0 12px; }
+  .bar .wrap { flex-wrap: wrap; padding-top: 5px; padding-bottom: 2px; gap: 0 8px; }
+  .bar p { font-size: 12px; line-height: 1.3; flex: 1 1 100%; }
+  .bar nav { margin-left: -8px; }
+  .bar button { padding: 7px 8px; font-size: 13.5px; }
+  .bar .wide { display: none; } .bar .more { display: inline-block; }
+  .book { grid-template-columns: 1fr; margin-top: 8px; }
+  .cover { padding: 20px 16px 20px 36px; min-height: 0; }
+  .cover::before { width: 16px; }
+  .plate { padding: 12px 15px 11px; border-radius: 11px; box-shadow: 0 0 0 4px #fdfdfb, 0 0 0 5.5px var(--ink); }
+  .plate h1 { font-size: 33px; margin-bottom: 6px; }
+  .plate .lede { font-size: 15px; line-height: 1.35; }
+  .plate .for { font-size: 14px; margin-top: 8px; padding-top: 7px; }
+  .next { font-size: 14.5px; }
+  .page { padding: 10px 14px 14px; }
+  .example { margin-bottom: 6px; font-size: 12.5px; }
+  .example span { flex: 1 1 100%; }
+  .answer .num { font-size: 44px; } .answer .unit { font-size: 16px; }
+  .say { font-size: 16px; margin-top: 4px; }
+  .pick { padding-top: 10px; } .pick label { margin-bottom: 24px; }
+  .strip { margin-top: 8px; }
+  .strip .cap { padding: 5px 12px; font-size: 12.5px; }
+  .cells { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .cells div { grid-column: span 2; padding: 6px 12px 7px; }
+  .cells div:nth-child(n+4) { grid-column: span 3; border-top: 1px solid var(--rule); }
+  .cells div:nth-child(4) { border-left: 0; }
+  .cells .k { font-size: 12.5px; gap: 5px; align-items: flex-start; min-height: 33px; line-height: 1.3; } .cells .k .sw { margin-top: 3px; }
+  .cells div:nth-child(n+4) .k { min-height: 0; }
+  .cells .v { font-size: 21px; } .cells .n { font-size: 12px; line-height: 1.3; }
+  .steps { grid-template-columns: 1fr; gap: 6px; margin-top: 8px; }
+}
+@media print { .cover .marble { display: none; } }
+</style>
+</head>
+<body>
+
+<div class="bar"><div class="wrap">
+  <p><strong>For education only.</strong> Not advice, and not connected to TRS or the Social Security Administration.</p>
+  <nav aria-label="File And Help">
+    <button type="button">Open</button><button type="button">Save</button><button type="button">New</button>
+    <button type="button" class="wide">Rules And Sources</button><button type="button" class="wide">About</button>
+    <button type="button" class="more">More</button>
+  </nav>
+</div></div>
+
+<main class="wrap">
+  <section class="book">
+    <div class="cover">
+      <svg class="marble" aria-hidden="true" preserveAspectRatio="none">
+        <filter id="marble" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+          <feTurbulence type="fractalNoise" baseFrequency="0.062 0.074" numOctaves="4" seed="23"/>
+          <feColorMatrix type="matrix" values="26 0 0 0 -12.2  26 0 0 0 -12.2  26 0 0 0 -12.2  0 0 0 0 1"/>
+          <feGaussianBlur stdDeviation="0.5"/>
+        </filter>
+        <rect width="100%" height="100%" filter="url(#marble)"/>
+      </svg>
+      <div class="plate">
+        <h1>Full Credit</h1>
+        <p class="lede">Kentucky teachers earn a pension instead of Social Security. See what yours is worth, what changes if you leave, and how to cover the rest.</p>
+        <p class="for">Built for a Kentucky public school teacher in year 7, deciding whether to stay in the classroom.</p>
+      </div>
+    </div>
+
+    <div class="page">
+      <p class="example"><span>Example numbers, not yours.</span><button type="button">Clear Example</button><button type="button">These Are Mine</button></p>
+      <div aria-live="polite">
+        <p class="answer" style="margin:0"><span class="num" id="num"></span><span class="unit" id="unit"></span></p>
+        <p class="say" id="say"></p>
+        <p class="next" id="next" hidden>Leaving for other work? <button type="button">Step 2 adds your new job and its Social Security.</button></p>
+      </div>
+      <div class="pick">
+        <label for="age">Slide the marker to the age you stop teaching.</label>
+        <div class="ruler">
+          <div class="flags" id="flags"></div>
+          <div class="ticks" id="ticks" aria-hidden="true"></div>
+          <input type="range" id="age" min="30" max="67" step="1" value="55">
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="strip" aria-label="Summary">
+    <p class="cap" id="cap"></p>
+    <div class="cells">
+      <div><p class="k" style="margin:0"><span class="sw pen"></span>TRS Pension</p><p class="v" style="margin:0" id="vPen"></p><p class="n" style="margin:0" id="nPen"></p></div>
+      <div><p class="k" style="margin:0"><span class="sw ss"></span>Social Security</p><p class="v" style="margin:0" id="vSs"></p><p class="n" style="margin:0" id="nSs"></p></div>
+      <div><p class="k" style="margin:0"><span class="sw sav"></span>Your Savings</p><p class="v" style="margin:0" id="vSav"></p><p class="n" style="margin:0">at a 4% yearly draw</p></div>
+      <div><p class="k" style="margin:0">Income Wanted</p><p class="v" style="margin:0" id="vWant"></p><p class="n" style="margin:0">80% of final pay</p></div>
+      <div><p class="k" style="margin:0"><span class="sw left"></span>Left To Plan For</p><p class="v" style="margin:0" id="vLeft"></p><p class="n" style="margin:0" id="nLeft"></p></div>
+    </div>
+  </section>
+
+  <div class="steps" role="tablist" aria-label="Steps">
+    <button type="button" role="tab" aria-selected="true"><b>1</b>What You Have Earned</button>
+    <button type="button" role="tab" aria-selected="false"><b>2</b>If Your Plans Change</button>
+    <button type="button" role="tab" aria-selected="false"><b>3</b>Cover The Rest</button>
+  </div>
+
+  <p class="mocknote">Design mock of the first screen only. The numbers are the example teacher's, from the tested engine.</p>
+</main>
+
+<script>
+var ROWS = [{"a":30,"svc":7,"now":false,"cut":0,"draw":60,"m":228,"at":60,"pen":228,"ss":0,"sav":13,"want":3467,"left":3275,"leftAge":85,"credits":24},{"a":31,"svc":8,"now":false,"cut":0,"draw":60,"m":268,"at":60,"pen":268,"ss":0,"sav":18,"want":3467,"left":3239,"leftAge":85,"credits":24},{"a":32,"svc":9,"now":false,"cut":0,"draw":60,"m":309,"at":60,"pen":309,"ss":0,"sav":23,"want":3467,"left":3203,"leftAge":85,"credits":24},{"a":33,"svc":10,"now":false,"cut":0,"draw":60,"m":351,"at":60,"pen":351,"ss":0,"sav":27,"want":3467,"left":3164,"leftAge":85,"credits":24},{"a":34,"svc":11,"now":false,"cut":0,"draw":60,"m":466,"at":60,"pen":466,"ss":0,"sav":32,"want":3467,"left":3070,"leftAge":85,"credits":24},{"a":35,"svc":12,"now":false,"cut":0,"draw":60,"m":521,"at":60,"pen":521,"ss":0,"sav":38,"want":3467,"left":3021,"leftAge":85,"credits":24},{"a":36,"svc":13,"now":false,"cut":0,"draw":60,"m":579,"at":60,"pen":579,"ss":0,"sav":43,"want":3467,"left":2971,"leftAge":85,"credits":24},{"a":37,"svc":14,"now":false,"cut":0,"draw":60,"m":639,"at":60,"pen":639,"ss":0,"sav":48,"want":3467,"left":2918,"leftAge":85,"credits":24},{"a":38,"svc":15,"now":false,"cut":0,"draw":60,"m":702,"at":60,"pen":702,"ss":0,"sav":54,"want":3467,"left":2863,"leftAge":85,"credits":24},{"a":39,"svc":16,"now":false,"cut":0,"draw":60,"m":767,"at":60,"pen":767,"ss":0,"sav":60,"want":3467,"left":2806,"leftAge":85,"credits":24},{"a":40,"svc":17,"now":false,"cut":0,"draw":60,"m":835,"at":60,"pen":835,"ss":0,"sav":66,"want":3467,"left":2747,"leftAge":85,"credits":24},{"a":41,"svc":18,"now":false,"cut":0,"draw":60,"m":907,"at":60,"pen":907,"ss":0,"sav":72,"want":3467,"left":2685,"leftAge":85,"credits":24},{"a":42,"svc":19,"now":false,"cut":0,"draw":60,"m":981,"at":60,"pen":981,"ss":0,"sav":79,"want":3467,"left":2620,"leftAge":85,"credits":24},{"a":43,"svc":20,"now":false,"cut":0,"draw":60,"m":1058,"at":60,"pen":1058,"ss":0,"sav":86,"want":3467,"left":2553,"leftAge":85,"credits":24},{"a":44,"svc":21,"now":false,"cut":0,"draw":60,"m":1310,"at":60,"pen":1310,"ss":0,"sav":93,"want":3467,"left":2349,"leftAge":85,"credits":24},{"a":45,"svc":22,"now":false,"cut":0,"draw":60,"m":1407,"at":60,"pen":1407,"ss":0,"sav":100,"want":3467,"left":2266,"leftAge":85,"credits":24},{"a":46,"svc":23,"now":false,"cut":0,"draw":60,"m":1507,"at":60,"pen":1507,"ss":0,"sav":107,"want":3467,"left":2179,"leftAge":85,"credits":24},{"a":47,"svc":24,"now":false,"cut":0,"draw":60,"m":1612,"at":60,"pen":1612,"ss":0,"sav":115,"want":3467,"left":2090,"leftAge":85,"credits":24},{"a":48,"svc":25,"now":false,"cut":0,"draw":60,"m":1721,"at":60,"pen":1721,"ss":0,"sav":123,"want":3467,"left":1996,"leftAge":85,"credits":24},{"a":49,"svc":26,"now":false,"cut":0,"draw":60,"m":1835,"at":60,"pen":1835,"ss":0,"sav":131,"want":3467,"left":1899,"leftAge":85,"credits":24},{"a":50,"svc":27,"now":true,"cut":0,"draw":50,"m":2718,"at":50,"pen":2718,"ss":0,"sav":140,"want":3467,"left":1398,"leftAge":85,"credits":24},{"a":51,"svc":28,"now":true,"cut":0,"draw":51,"m":2818,"at":51,"pen":2818,"ss":0,"sav":149,"want":3467,"left":1298,"leftAge":85,"credits":24},{"a":52,"svc":29,"now":true,"cut":0,"draw":52,"m":2919,"at":52,"pen":2919,"ss":0,"sav":158,"want":3467,"left":1196,"leftAge":85,"credits":24},{"a":53,"svc":30,"now":true,"cut":0,"draw":53,"m":3020,"at":53,"pen":3020,"ss":0,"sav":167,"want":3467,"left":1093,"leftAge":85,"credits":24},{"a":54,"svc":31,"now":true,"cut":0,"draw":54,"m":3141,"at":54,"pen":3141,"ss":0,"sav":177,"want":3467,"left":972,"leftAge":85,"credits":24},{"a":55,"svc":32,"now":true,"cut":0,"draw":55,"m":3342,"at":55,"pen":3342,"ss":0,"sav":187,"want":3467,"left":789,"leftAge":85,"credits":24},{"a":56,"svc":33,"now":true,"cut":0,"draw":56,"m":3465,"at":56,"pen":3465,"ss":0,"sav":198,"want":3467,"left":661,"leftAge":85,"credits":24},{"a":57,"svc":34,"now":true,"cut":0,"draw":57,"m":3589,"at":57,"pen":3589,"ss":0,"sav":209,"want":3467,"left":531,"leftAge":85,"credits":24},{"a":58,"svc":35,"now":true,"cut":0,"draw":58,"m":3713,"at":58,"pen":3713,"ss":0,"sav":220,"want":3467,"left":398,"leftAge":85,"credits":24},{"a":59,"svc":36,"now":true,"cut":0,"draw":59,"m":3837,"at":59,"pen":3837,"ss":0,"sav":231,"want":3467,"left":262,"leftAge":85,"credits":24},{"a":60,"svc":37,"now":true,"cut":0,"draw":60,"m":3960,"at":60,"pen":3960,"ss":0,"sav":243,"want":3467,"left":124,"leftAge":85,"credits":24},{"a":61,"svc":38,"now":true,"cut":0,"draw":61,"m":4084,"at":61,"pen":4084,"ss":0,"sav":256,"want":3467,"left":0,"leftAge":61,"credits":24},{"a":62,"svc":39,"now":true,"cut":0,"draw":62,"m":4208,"at":62,"pen":4208,"ss":0,"sav":268,"want":3467,"left":0,"leftAge":62,"credits":24},{"a":63,"svc":40,"now":true,"cut":0,"draw":63,"m":4332,"at":63,"pen":4332,"ss":0,"sav":282,"want":3467,"left":0,"leftAge":63,"credits":24},{"a":64,"svc":41,"now":true,"cut":0,"draw":64,"m":4455,"at":64,"pen":4455,"ss":0,"sav":295,"want":3467,"left":0,"leftAge":64,"credits":24},{"a":65,"svc":42,"now":true,"cut":0,"draw":65,"m":4579,"at":65,"pen":4579,"ss":0,"sav":310,"want":3467,"left":0,"leftAge":65,"credits":24},{"a":66,"svc":43,"now":true,"cut":0,"draw":66,"m":4703,"at":66,"pen":4703,"ss":0,"sav":324,"want":3467,"left":0,"leftAge":66,"credits":24},{"a":67,"svc":44,"now":true,"cut":0,"draw":67,"m":4827,"at":67,"pen":4827,"ss":0,"sav":339,"want":3467,"left":0,"leftAge":67,"credits":24}];
+var MIN = 30, MAX = 67, byAge = {};
+ROWS.forEach(function (r) { byAge[r.a] = r; });
+function $(id) { return document.getElementById(id); }
+function usd(x) { return '$' + Math.round(x).toLocaleString('en-US'); }
+
+// Ruler ticks, one per year of age, numbered every five
+var t = '';
+for (var a = MIN; a <= MAX; a++) t += '<i' + (a % 5 === 0 ? ' class="five"><span>' + a + '</span>' : '>') + '</i>';
+$('ticks').innerHTML = t;
+
+// Service milestones, placed at the age this teacher reaches them
+[[33, '10 years', ''], [43, '20 years', ''], [50, '27 years', ', full pension']].forEach(function (m) {
+  var el = document.createElement('b');
+  el.style.left = ((m[0] - MIN) / (MAX - MIN) * 100) + '%';
+  el.innerHTML = m[1] + '<span class="long">' + m[2] + '</span>';
+  $('flags').appendChild(el);
+});
+
+function show() {
+  var r = byAge[$('age').value];
+  $('num').textContent = usd(r.m);
+  $('unit').textContent = r.now ? 'a month' : 'a month, from age ' + r.draw;
+  $('say').textContent = r.now
+    ? 'Teach until ' + r.a + ' and this is your TRS pension for life' + (r.cut ? ', after a ' + r.cut + '% early retirement reduction' : ', with no reduction') + '. It counts ' + r.svc + ' years of service.'
+    : 'Stop at ' + r.a + ' and this pension waits for you until ' + r.draw + '. It counts ' + r.svc + ' years of service.';
+  $('next').hidden = r.now;
+  $('age').setAttribute('aria-valuetext', 'Stop teaching at ' + r.a + ', ' + usd(r.m) + ' a month');
+  $('cap').textContent = 'Monthly income at ' + r.at + ', in today\'s dollars';
+  $('vPen').textContent = usd(r.pen);
+  $('nPen').textContent = 'starts at ' + r.draw;
+  $('vSs').textContent = usd(r.ss);
+  $('nSs').textContent = r.credits + ' of 40 credits so far';
+  $('vSav').textContent = usd(r.sav);
+  $('vWant').textContent = usd(r.want);
+  $('vLeft').textContent = r.left > 0 ? usd(r.left) : 'Covered';
+  $('nLeft').textContent = r.left > 0 ? (r.leftAge === 85 ? 'by age 85, after inflation' : 'at ' + r.leftAge) : 'through age 85';
+}
+$('age').addEventListener('input', show);
+show();
+</script>
+</body>
+</html>
