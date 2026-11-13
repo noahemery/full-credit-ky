@@ -25,3 +25,5 @@ Kentucky PFM Challenge 2026 entry. One self-contained HTML file for Kentucky pub
 - Small steps. After each step: run `node test.js`, open the page, screenshot desktop (1280) and phone (390), look at them, then commit.
 - One commit per working change, with a message that says what changed and why. Never commit a broken build.
 - Keep `BUILD-NOTES.md` current: what was asked, what you produced, what a human changed. Finalists must show this.
+## Design
+- For any visual or layout change, use the design-taste-frontend skill. The Hard Rules above win where they conflict. Skip it for testing and copy-only changes.
