@@ -1,6 +1,6 @@
 # Full Credit KY: Build Notes
 
-Written November 12, 2026. The build was stopped early at the team's request, so this file records an unfinished job. Read "Where I Stopped" first. Updated later the same day, after the team's fix to the final average salary went into the page.
+Written November 12, 2026. The build was stopped early at the team's request, so this file records an unfinished job. Read "Where I Stopped" first. Updated later the same day, after the team's fix to the final average salary went into the page, and again after the save and open checks were written and run.
 
 ## Where I Stopped
 
@@ -11,21 +11,29 @@ Written November 12, 2026. The build was stopped early at the team's request, so
 - All three steps render with the example: What You Have Earned, If Your Plans Change, Cover The Rest, plus the summary strip, the Rules And Sources dialog, the About dialog with the full MIT text, and the disclaimers at top and bottom.
 - Checked in headless Chrome on the final build, opened from its file path, at 1440 and 390 wide: no console errors, no network requests (only the file itself and its inline icon), no NaN or undefined text in any step, and no sideways scroll at 390. I ran this again after the engine fix went in.
 - The example matches the wiring check, both from the engine and on the page: pension $3,342, income wanted $3,467, savings $187, $0 left at 55, $789 left at 85, $505 more a month covers it.
-- Screenshots I looked at and fixed: all three steps on desktop with the example, step 1 and the top of step 2 on phone, and the blank page on desktop for steps 1 and 2. They were taken before the engine fix, so the layout is current but the numbers in them are the old ones.
+- **Save, Open and the unsaved-changes warning now pass in a browser.** `node checks/verify.mjs` runs 31 checks in headless Chrome and all pass:
+  - Save downloads a `.json` file holding the numbers on the page, and opening that file brings them back, in the same page and in a newly opened one.
+  - A junk file, a file from another app and a file with an out-of-range number are each rejected with a message, and the numbers, the unsaved mark and the summary stay as they were.
+  - The browser warns before closing when there are unsaved changes. It does not warn on a page with no changes, or after Save.
+  - Save still downloads with the Content-Security-Policy tag in force. The same run shows the browser refusing a request made from the page.
+- No change to the page was needed. The first run had two failures, both in the script: it read the summary before the page redraws, which happens on the next animation frame. The script now waits for that.
+- Screenshots I looked at and fixed during the first build: all three steps on desktop with the example, step 1 and the top of step 2 on phone, and the blank page on desktop for steps 1 and 2. Those predate the engine fix.
+- After the checks I took the first screen of each step at 1280 and 390 wide and looked at four of the six (all three at 1280, step 1 at 390). They show the new numbers and nothing broken. They show only the top of the page: see the first-screen note under Half-done.
 
 **Half-done**
 
-- **Save, Open, New and the unsaved-changes warning are written but have never been run in a browser.** That covers saving and reopening, rejecting a junk file, a file from another app and an out-of-range number, and the warning before closing.
-- **The last round of style changes has not been looked at.** I changed heading sizes, page gutters, card corners and button timing to match the taste skill's numbers, then rebuilt. The rebuilt page loads cleanly, but I took no screenshots of it.
-- **The test driver `checks/cdp.mjs` works but is unproven.** A sub-agent wrote it, and I used it for every screenshot and check above. I stopped that agent before it finished the driver's own self-test.
+- **New, Clear Example, These Are Mine and the "not saved yet" prompt have not been run.** The checks hand files straight to the page's Open input, so the prompt that appears when you press New or Open with unsaved numbers is still untested.
+- **The last round of style changes has only been seen at the top of the page.** I changed heading sizes, page gutters, card corners and button timing to match the taste skill's numbers. The first screens look right, but nothing below them has been looked at since.
+- **The first screen shows no step content.** At 1280 by 800 the notice, header, headline, example banner, step buttons and summary fill the screen, so the first result sentence starts below it. The same is true at 390. I saw this in the new screenshots and did not change it.
+- **The test driver `checks/cdp.mjs` has no self-test of its own.** A sub-agent wrote it and was stopped before finishing one. The 31 checks do exercise its clicking, typing, downloads, file input, dialogs and page closing.
 - **Input ranges are my own first choices.** A sub-agent was sweeping `calc.js` for inputs that produce odd results. I stopped it before it reported, so the ranges in the `FIELD` table have not been checked against a sweep.
 - **Only TRS 3 has been seen on the page.** TRS 1, 2 and 4 start dates, Plan B shown in the summary, a cash refund, a spousal benefit and leaving before 5 years are all written but not loaded.
 - **This file is not the full record yet.** The exact prompts and replies still need to be added for the finalist requirement.
 
 **Next 3 steps**
 
-1. Write `checks/verify.mjs` on top of `checks/cdp.mjs` and run the rest of the "When You Are Done" list: save and reopen, the three rejected files with the work unchanged, the unsaved-changes warning, TRS 1 to 4 and a blank page with no NaN, and no sideways scroll at 390 and 320.
-2. Take and read the missing screenshots, then fix what looks off: phone steps 2 and 3, a tablet width, the printed plan and printed to-do list, both dialogs, Plan B in the summary, and a TRS 4 early-retirement case.
+1. Extend `checks/verify.mjs` with the rest of the "When You Are Done" list: TRS 1 to 4 start dates and a blank page with no NaN, no sideways scroll at 390 and 320, and New, Clear Example and the "not saved yet" prompt.
+2. Take and read full-page screenshots, then fix what looks off, starting with the first screen: all three steps at 1280 and 390, a tablet width, the printed plan and printed to-do list, both dialogs, Plan B in the summary, and a TRS 4 early-retirement case.
 3. Review the words and rules, then finish this file: headings and labels for the banned words, the Rules And Sources dialog against the brief line by line, keyboard reach and contrast, and the full ask-and-answer record.
 
 ## What Was Asked
@@ -33,7 +41,15 @@ Written November 12, 2026. The build was stopped early at the team's request, so
 1. Rebuild the Kentucky PFM Challenge entry as one HTML file, `full-credit-ky.html`. Keep `calc.js` and its 102 checks untouched. Change the tone: lead with what the teacher has earned, state what is left to plan for beside what is covered, and keep warning styling for things that cannot be undone. Three steps, a summary strip, a labeled example, save and open, and the competition's pass/fail rules. Show a preview first and wait.
 2. "continue building" (taken as the OK for the preview, including the points listed under it).
 3. "Wrap up now": finish the step in progress, run `node test.js`, add "Where I Stopped", then stop.
-4. After the team replaced `calc.js` and `test.js` with a fix for the final average salary: copy the new `calc.js` into the engine block, update the wiring numbers in CLAUDE.md and in this file, and run `node test.js`. There is no CLAUDE.md in the project, so only this file was updated.
+4. After the team replaced `calc.js` and `test.js` with a fix for the final average salary: copy the new `calc.js` into the engine block, update the wiring numbers in CLAUDE.md and in this file, and run `node test.js`. There was no CLAUDE.md in the project at that point, so only this file was updated.
+5. Read CLAUDE.md and "Where I Stopped". Confirm the inlined engine matches `calc.js` and the example shows pension $3,342, $789 left at 85 and $505 more a month. Write `checks/verify.mjs` on top of `checks/cdp.mjs` and test only: save and reopen, a junk file, a file from another app, an out-of-range number (work unchanged each time), the unsaved-changes warning, and that Save still downloads with the Content-Security-Policy tag. Fix only what fails, commit, and update "Where I Stopped". No sub-agents. Result: both confirmations held, the 31 checks pass, and the page was not changed.
+
+## What The Team Changed
+
+- Replaced `calc.js` and `test.js` with the final average salary fix. The tests went from 102 to 104 checks.
+- Put the project under git with a GitHub remote. The first commit holds the first build and the engine fix.
+- Added `CLAUDE.md` with the hard rules, the engine rules, the new wiring numbers, the tone rules and the working steps.
+- Added a Stop hook that runs `node test.js`, two reviewer agents and a `.gitignore` (`.claude/` and `.gitignore`).
 
 ## What I Built
 
@@ -76,4 +92,7 @@ Written November 12, 2026. The build was stopped early at the team's request, so
 - `full-credit-ky.html`: the entry. It is now the source of truth; edit it directly. If `calc.js` changes, replace the block between the `ENGINE START` and `ENGINE END` comments.
 - `calc.js`, `test.js`: the team's replacements from November 12, 2026, with the final average salary fix. I did not edit them.
 - `checks/cdp.mjs`: drives the installed Chrome with nothing to install. Not needed by the entry.
+- `checks/verify.mjs`: the save and open checks. Run `node checks/verify.mjs` from the project folder.
+- `CLAUDE.md`, `.claude/`: the team's instructions, test hook and reviewer agents.
+- `screenshots/`: where screenshots go. Git ignores it.
 - `BUILD-NOTES.md`: this file.
