@@ -185,14 +185,14 @@ p, li, dd { text-wrap: pretty; }
 .next { margin-top: 6px; font-size: 15px; }
 
 /* The ruler is the control: slide the marker to the age you stop teaching. */
-.pick { --thumb: 30px; margin-top: auto; padding-top: 14px; }
+.pick { --thumb: 30px; margin-top: auto; padding: 14px 0 20px; }
 @media (pointer: coarse) { .pick { --thumb: 44px; } }
 .pick label { display: block; font-size: 13px; line-height: 1.45; color: var(--muted); margin-bottom: 29px; }
 .ruler {
   position: relative; height: 56px; border-radius: 3px; border: 1px solid var(--ruler-edge);
   background: linear-gradient(#f7d368, var(--ruler) 55%, #e8b838); box-shadow: 0 2px 0 rgba(20, 23, 26, .1);
 }
-.ruler__ticks, .ruler__flags { position: absolute; left: calc(var(--thumb) / 2); right: calc(var(--thumb) / 2); }
+.ruler__ticks, .ruler__flags, .ruler__tabs { position: absolute; left: calc(var(--thumb) / 2); right: calc(var(--thumb) / 2); }
 .ruler__ticks { top: 0; bottom: 0; display: flex; justify-content: space-between; }
 .ruler__ticks i { position: relative; width: 0; }
 .ruler__ticks i::before { content: ""; position: absolute; left: -.5px; top: 0; width: 1px; height: 9px; background: var(--ruler-ink); opacity: .8; }
@@ -204,6 +204,12 @@ p, li, dd { text-wrap: pretty; }
 .flag::after { content: ""; position: absolute; left: -.5px; bottom: 0; width: 1px; height: 8px; background: var(--ink); }
 .flag b { position: absolute; left: 0; bottom: 11px; transform: translateX(calc(-50% + var(--shift, 0px))); font: 600 12px/1 var(--font); white-space: nowrap; }
 .flag.is-short .flag__long { display: none; }
+/* The marker's foot: an ink tab with the chosen age, hanging under the ruler where no tick number or flag can be covered. */
+.ruler__tabs { top: 100%; height: 0; pointer-events: none; }
+.ruler__tab {
+  position: absolute; top: 7px; left: 50%; transform: translateX(-50%); display: grid; place-items: center; width: var(--thumb); height: 19px;
+  border-radius: 0 0 6px 6px; background: var(--ink); color: #fff; font: 700 13px/1 var(--font); font-variant-numeric: lining-nums tabular-nums;
+}
 .ruler input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; background: transparent; -webkit-appearance: none; appearance: none; cursor: ew-resize; touch-action: pan-y; }
 .ruler input::-webkit-slider-runnable-track { height: 100%; background: transparent; }
 .ruler input::-webkit-slider-thumb {
@@ -768,6 +774,7 @@ dialog[open] { display: flex; flex-direction: column; }
           <div class="ruler">
             <div class="ruler__flags" id="ruler-flags" aria-hidden="true"></div>
             <div class="ruler__ticks" id="ruler-ticks" aria-hidden="true"></div>
+            <div class="ruler__tabs" aria-hidden="true"><b class="ruler__tab" id="ruler-tab"></b></div>
             <input type="range" id="ruler-age" min="18" max="80" step="1" value="55" aria-describedby="ruler-miles">
           </div>
           <p class="sr" id="ruler-miles"></p>
@@ -2077,7 +2084,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     $('age-up').addEventListener('click', function () { if (ageNow() !== null) setAge(ageNow() + 1); });
     /* The ruler at the top sets the same age. Arrow keys move it one year, as the browser does for any slider. */
     var ruler = $('ruler-age');
-    ruler.addEventListener('input', function () { if (ruler.value !== '') setAge(Number(ruler.value)); });
+    ruler.addEventListener('input', function () { if (ruler.value !== '') { placeTab(); setAge(Number(ruler.value)); } });
   }
   /* "Your Numbers" folds away on small screens while the example is showing. */
   var wideQuery = window.matchMedia ? window.matchMedia('(min-width: 1080px)') : { matches: true };
@@ -3019,8 +3026,16 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       fitFlags();
     }
     if (Number(input.value) !== sel) input.value = String(sel);
+    placeTab();
     input.setAttribute('aria-valuetext', 'Stop teaching at ' + sel + ', ' +
       (r.num ? r.num + ' a month' + (r.waits ? ' from age ' + r.v.draw : '') : 'no pension yet'));
+  }
+  /* The ink tab under the marker says the age the marker stands on. It is placed from the slider itself, so it
+     moves with the marker while it is dragged and does not wait for the page to redraw. */
+  function placeTab() {
+    var input = $('ruler-age'), tab = $('ruler-tab'), min = Number(input.min), span = Math.max(1, Number(input.max) - min);
+    tab.textContent = input.value;
+    tab.style.left = round1((Number(input.value) - min) / span * 100) + '%';
   }
   /* Keep the words above the ruler apart and on the ruler: drop ", full pension" first, then slide a flag in from
      the edge, then leave out the flag chosen last. Its milestone is still in Step 1's list. */

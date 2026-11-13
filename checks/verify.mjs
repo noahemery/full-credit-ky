@@ -1008,7 +1008,7 @@ try {
           };
           const parts = [['the name', q('.plate h1')], ['the Built For line', q('#built-for')], ['the for-education line', q('#notice-top .bar__note')]];
           if (blank) parts.push(['the blank-state prompt', q('#hero-prompt')], ['the line saying what the page still needs', q('#hero-say')]);
-          else parts.push(['the big number', q('#hero-num')], ['its unit', q('#hero-unit')], ['the sentence', q('#hero-say')], ['the ruler\'s label', q('.pick label')], ['the ruler', q('.ruler'), 8]);
+          else parts.push(['the big number', q('#hero-num')], ['its unit', q('#hero-unit')], ['the sentence', q('#hero-say')], ['the ruler\'s label', q('.pick label')], ['the ruler', q('.ruler'), 8], ['the age tab under the marker', q('#ruler-tab')]);
           if (wide) parts.push(['the summary strip', q('#strip')], ['the step buttons', q('nav.steps')]);
           const text = (s) => (q(s) ? q(s).textContent.replace(/\s+/g, ' ').trim() : null), shown = (s) => !!q(s) && q(s).getClientRects().length > 0;
           const cover = q('.cover').getBoundingClientRect(), leaf = q('.page').getBoundingClientRect(), bar = q('.bar__note').getBoundingClientRect(), nav = q('.bar__nav').getBoundingClientRect();
@@ -1016,7 +1016,7 @@ try {
           return {
             vh, scrollY: window.scrollY, sideways: document.documentElement.scrollWidth - vw,
             problems: parts.map(([name, el, below]) => [name, onScreen(el, below)]).filter(([, why]) => why).map(([name, why]) => `${name} ${why}`),
-            room: Math.round(vh - (blank ? q('#hero-say').getBoundingClientRect().bottom : wide ? q('nav.steps').getBoundingClientRect().bottom : ruler.bottom + 8)),
+            room: Math.round(vh - (blank ? q('#hero-say').getBoundingClientRect().bottom : wide ? q('nav.steps').getBoundingClientRect().bottom : Math.max(ruler.bottom + 8, q('#ruler-tab').getBoundingClientRect().bottom))),
             name: text('.plate h1'), lede: text('.plate__lede'), builtFor: text('#built-for'), notice: text('#notice-top .bar__note strong'),
             num: text('#hero-num'), unit: text('#hero-unit'), say: text('#hero-say'), prompt: text('#hero-prompt'),
             numShown: shown('#hero-num'), promptShown: shown('#hero-prompt'), rulerShown: shown('.ruler'), nextShown: shown('#hero-next'),
@@ -1157,6 +1157,16 @@ try {
         held: window.fullCreditKY.snapshot().data.retireAge, focus: document.activeElement && document.activeElement.id,
         ticks: document.querySelectorAll('#ruler-ticks i').length, numbers: [...document.querySelectorAll('#ruler-ticks i span')].map((n) => Number(n.textContent)),
         flags: [...document.querySelectorAll('#ruler-flags .flag')].filter((f) => !f.hidden).map((f) => [Math.round(Number(r.min) + parseFloat(f.style.left) / 100 * span), flat(f)]),
+        tab: (() => {
+          // The ink tab under the marker: what it says, and where it is against the ruler, the marker's centre, the tick numbers and the flags.
+          const tab = document.getElementById('ruler-tab'), t = tab.getBoundingClientRect(), box = r.closest('.ruler').getBoundingClientRect(), b = r.getBoundingClientRect();
+          const thumb = parseFloat(getComputedStyle(r.closest('.pick')).getPropertyValue('--thumb')), centre = b.left + thumb / 2 + (Number(r.value) - Number(r.min)) / span * (b.width - thumb);
+          const words = [...document.querySelectorAll('#ruler-ticks i span, #ruler-flags .flag:not([hidden]) b')].map((n) => n.getBoundingClientRect());
+          const cs = getComputedStyle(tab);
+          return { text: flat(tab), shown: shown(tab), offCentre: Math.round(Math.abs((t.left + t.right) / 2 - centre) * 10) / 10, inside: t.left >= box.left - 0.5 && t.right <= box.right + 0.5,
+            under: t.top >= box.bottom - 2.5 && t.top <= box.bottom + 12, clear: words.every((w) => w.bottom <= t.top || w.top >= t.bottom || w.right <= t.left || w.left >= t.right),
+            paint: cs.backgroundColor + ' / ' + cs.color, size: parseFloat(cs.fontSize), onPage: t.bottom <= document.querySelector('.page').getBoundingClientRect().bottom };
+        })(),
       };
     });
     const pensionAt = (data, age) => { const w = workOut({ ...data, retireAge: age }); return TG.pensionAt(w.s, age); };
@@ -1173,6 +1183,10 @@ try {
       start.type === 'range' && start.step === '1' && start.min === 30 && start.max === 67 && start.max === start.tableAges[start.tableAges.length - 1]
       && start.label === 'Slide the marker to the age you stop teaching.', JSON.stringify(start));
     check('ruler: it starts on the age the page shows and speaks it with the pension', agrees(start, 55) && start.says === 'Stop teaching at 55, $3,342 a month', JSON.stringify(start));
+    // The tab hangs under the ruler, centred on the marker, so it cannot cover a tick number or a flag.
+    const tabOk = (got, age) => got.tab.text === String(age) && got.tab.shown && got.tab.offCentre <= 1 && got.tab.inside && got.tab.under && got.tab.clear && got.tab.onPage;
+    check('ruler: an ink tab under the marker says the chosen age, in white on ink, clear of the tick numbers and the flags',
+      tabOk(start, 55) && start.tab.paint === 'rgb(20, 23, 26) / rgb(255, 255, 255)' && start.tab.size >= 13, JSON.stringify(start.tab));
     check('ruler: a tick for every year and a number every five', start.ticks === 38 && same(start.numbers, [30, 35, 40, 45, 50, 55, 60, 65]), JSON.stringify(start.numbers));
     check('ruler: three service milestones stand at the ages this teacher reaches them',
       same(start.flags, [[33, '10 years'], [43, '20 years'], [50, '27 years, full pension']])
@@ -1214,6 +1228,16 @@ try {
     await settle(page);
     check('ruler: the line that points to Step 2 goes there', (await snapshot(page)).step === 2);
     await page.click('.stepbtn[data-step="1"]');
+    // While the marker is dragged the tab must not wait for the page to redraw: read it in the same turn as the move.
+    const dragged = await page.evaluate(() => {
+      const r = document.getElementById('ruler-age');
+      r.value = '60';
+      r.dispatchEvent(new Event('input', { bubbles: true }));
+      return document.getElementById('ruler-tab').textContent;
+    });
+    await settle(page);
+    const sixty = await look();
+    check('ruler: the tab changes with the marker at once, before the page redraws', dragged === '60' && agrees(sixty, 60) && tabOk(sixty, 60), `${dragged}\n${JSON.stringify(sixty.tab)}`);
     await page.evaluate(() => document.getElementById('ruler-age').focus());
     await page.press('End');
     await settle(page);
@@ -1256,6 +1280,9 @@ try {
     await settle(page);
     const pressed = await look();
     check('ruler: a press on the ruler moves the marker to the age under it, and the chart follows', agrees(pressed, 45), `${JSON.stringify(spot)}\n${JSON.stringify(pressed)}`);
+    check('ruler: the tab stays under the marker at every position tried, both ends included',
+      [[right, 56], [home, 30], [waits, 33], [end, 67], [past, 68], [typed, 58], [charted, 52], [pressed, 45]].every(([got, age]) => tabOk(got, age)),
+      [right, home, waits, end, past, typed, charted, pressed].map((got) => JSON.stringify(got.tab)).join('\n'));
 
     // No pension to show: the sentence stays and the big number is dropped.
     const early = { ...EXAMPLE, birthYear: 1999, entryYear: 2024, entryMonth: 8, service: 2, salary: 47000, retireAge: 28, leaveIn: null };
