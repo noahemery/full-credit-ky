@@ -1,59 +1,52 @@
 # Full Credit KY: Build Notes
 
-Written November 12, 2026. The build was stopped early at the team's request, so this file records an unfinished job. Read "Where I Stopped" first. Updated later the same day, after the team's fix to the final average salary went into the page, and again after the save and open checks were written and run. Updated November 13 after the New and Open checks and the other-teacher loads.
+Written November 12, 2026. The build was stopped early at the team's request, so this file records an unfinished job. Read "Where I Stopped" first. Updated later the same day, after the team's fix to the final average salary went into the page, and again after the save and open checks were written and run. Updated November 13 after the New and Open checks and the other-teacher loads, and again that day after the nine fixes from that report.
 
 ## Where I Stopped
 
-Updated November 13, 2026, after the New and Open checks and the other-teacher loads.
+Updated November 13, 2026, after the nine fixes the team asked for from the last report. Each fix is one commit.
 
 **Done**
 
-- `full-credit-ky.html` is one self-contained file (about 202 KB). Line 1 is the copyright comment. `calc.js` is inlined unchanged between the `ENGINE START` and `ENGINE END` comments, and a script comparison on November 13 confirmed the block still equals the file.
-- `node test.js` passes: 104 passed, 0 failed. I did not edit `calc.js` or `test.js`.
-- `node checks/verify.mjs` runs 182 checks in headless Chrome and all pass. It covers:
-  - Save, reopen, three kinds of rejected file, the browser's unsaved-changes warning and the Content-Security-Policy tag (the first 31 checks, from November 12).
-  - **New, Clear Example and These Are Mine.** New and Clear Example leave a blank plan with the starting assumptions, return to Step 1 and close without a warning. These Are Mine keeps the numbers, removes the example marks and counts them as not saved.
-  - **The "not saved yet" question on New and on Open.** Cancel and Escape keep the work. Continue Without Saving goes ahead. Save First downloads the numbers, then goes ahead. On Open the file chooser comes up only after the question is answered, and closing the chooser without a file changes nothing. The page needed no change for any of this.
-  - **Other teachers, loaded as saved files:** TRS 1, 2, 3 and 4 start dates and the four boundary months (June 2002, July 2002, December 2021, January 2022), leaving with 4 years in TRS 3 and TRS 4, a cash refund before and after vesting, a spousal benefit at 67, at 62 and one smaller than the teacher's own, a TRS 4 early retirement, and a plan with only the five needed numbers. For each one the summary strip matches `calc.js` run separately in Node for Plan A and Plan B, and no step shows NaN, undefined, Infinity or a negative dollar amount.
-  - **A blank page,** opened from a file and then typed in one box at a time. It shows no amounts until the fifth number is in.
-- **No NaN turned up anywhere.** Reading every step for those teachers did turn up numbers that looked wrong. All were in the page's wording or wiring, none in the engine. Fixed:
-  - Save More showed amounts no one could save: "$18,029 more a month, about 277% of your pay", and "if you wait 5 years to start, it becomes $47,853 a month". When the amount is more than a month's pay the card now says so and drops the wait line and the table. A wait amount above pay is described as more than pay.
-  - Save More said "fewer than 5 working years are left" when exactly 5 were left. It now says "no more than 5".
-  - With no yearly return entered, the Save More table said "0% (your choice)" under "two points lower and higher". It now says "0% (none entered)" and "other yearly returns".
-  - Teach Longer could say a later last day "covers it" when the income wanted had changed with it ($4,133 became $3,200 in one Plan B, because new work no longer set the pay). The card now adds the new income wanted.
-  - "Each one covers the $X by itself" sat above cards that said "does not cover all of it". It now reads "Each one is set against the $X".
-  - A spousal benefit claimed at 62 showed $910 beside "half of your spouse's full benefit" ($1,400). The sentence now adds "then reduced for claiming before 67".
-  - **A teacher aged 77 to 80 could save a file the page then rejected.** The pension chart offered stopping ages up to 84. The page worked with 80 but saved the age picked. The chart now stops at 80. I found this while loading older TRS 1 teachers. It was outside the list I was given, and I fixed it because it broke Save and Open.
-- The example still matches the wiring check, and the checks now test it on every run: pension $3,342, income wanted $3,467, savings $187, $0 left at 55, $789 left at 85, $505 more a month covers it.
-- Screenshots I looked at on November 13, at 1280 and 390 wide: the changed Step 3 cards for three teachers and Step 1 for the 79-year-old teacher. At 1280 only: full-page Step 1 for the TRS 4 early retirement and the blank page. Nothing broken and no sideways scroll at 390.
+- `full-credit-ky.html` is one self-contained file (about 208 KB). Line 1 is the copyright comment. `calc.js` is inlined unchanged between the `ENGINE START` and `ENGINE END` comments, and a script comparison after the last commit confirmed the block equals the file.
+- `node test.js` passes: 105 passed, 0 failed.
+- `node checks/verify.mjs` runs 230 checks in headless Chrome and all pass. Both were run after every one of the nine items.
+- The example still matches the wiring check, tested on every run: pension $3,342, income wanted $3,467, savings $187, $0 left at 55, $789 left at 85, $505 more a month covers it.
+- **The nine fixes, in order:**
+  1. **Engine, stop now.** The team's exact edit to `lastYear` in `calc.js`, their two new lines in `test.js`, and the engine block copied again. Stopping now uses last year's salary. See "Things To Know About The Rules And Engine".
+  2. **Yearly return.** A new or cleared plan starts at 6%. One new plan went from $3,270 more a month to $2,046. Emptying the box still means no growth, with the same note.
+  3. **Plan B with no pay entered.** An empty New Work Pays is an unfinished plan, not 0. The card shows the pension or the account and the credits so far, then one line asking for the pay. Plan B cannot be picked until pay is in. 0 keeps the old math and says the plan treats the leaving age as the end of paid work.
+  4. **Work After Teaching.** The half-pay example is gone. With no pay entered the card shows its two boxes and one line.
+  5. **Save More past the limits.** One added sentence when the yearly total is more than a 403(b) and a 457(b) allow at the teacher's age now.
+  6. **Service years.** A soft note, not an error, when service is more than the time since the TRS start date plus one.
+  7. **Wording.** Milestones no longer name an age that has passed by the time the service is reached. The two long Plan B lead sentences are three short ones each.
+  8. **What The Page Simplifies.** Three more lines, as the team wrote them.
+  9. **Leftover checks.** Show The Example works from a blank page and asks first when numbers are not saved. Nothing scrolls sideways at 320 or 390 wide, after one fix: Step 2's table view with six columns was 4px too wide at 320 and now scrolls inside its own box.
+- Screenshots I looked at for these, at 1280 and 390 wide unless noted: the pension chart for a TRS 1 teacher stopping now, the Step 3 number boxes, Step 2 with Plan B unfinished, the plan cards with 0 entered (1280 only), the three Step 3 cards with no pay entered and with the limits sentence, the service note, the reworded Plan B lead, the milestone list (1280 only), the Rules And Sources dialog, and the Step 2 table view at 320.
 
 **Seen, Not Changed**
 
-These looked odd but are choices for the team, or come from `calc.js`, so I left them.
-
-- **Plan B with no new work counts work as stopping on the leaving day.** A 27-year-old leaving with 4 years and nothing in New Work Pays sees "At 27, when work stops" and a rollover that "could pay about $68 a month from age 27". The math follows the inputs. A line asking for the new pay would read better.
-- **Stopping now and stopping in one year use the same final salary in `calc.js`.** So the first step on the pension chart is small. A TRS 1 teacher with 28 years goes $4,333, then $4,379, then $4,530. This is how the team's fix defines "stop now". I did not touch it.
-- **Service years are not checked against age or start year.** The page takes 40 years of service for a 30-year-old, or a 2024 start with 20 years. Not run in a browser: this is from reading the range table.
-- **Save More under a month's pay can still be past the yearly limits.** One teacher sees "$5,575 more a month, about 86% of your pay". The limits are listed in the next column but the card does not compare.
-- **A milestone from `calc.js` can name an age already passed.** A TRS 4 teacher who reaches 30 years at 68 reads "you can retire at 57 with no reduction".
-- **Work After Teaching examples can run to 70 or 75 with Social Security claimed at 67.** `calc.js` counts the later pay toward the benefit anyway.
-- **Two Step 2 sentences chain three "and"s** (the rollover and cash versions of the Plan B lead). Wording only.
+- **The service note and one older line pull in different directions.** The new note says more service "is fine if you bought service credit". What The Page Simplifies still says "No sick leave credit and no purchased service". Both are true (the page counts whatever service is typed in and does not work out a purchase), but a teacher could read them as a contradiction.
+- **Typing 0 for the yearly return shows "No yearly return is entered".** The page treats 0 and empty the same in that note. This is from reading the code, not from a browser run.
+- **Work After Teaching can still run to 75 with Social Security claimed at 67** when the teacher enters such a plan. The new line under What The Page Simplifies now says how that is figured.
+- **At 320 wide the six-column table view is cut at the right edge** until it is swiped. It needs 300px and has 272. Smaller type would make it fit, and I did not shrink it.
+- **A plan saved with Plan B picked and no pay entered opens on Plan A** (checked) but keeps "B" in the file, so entering pay should show Plan B again without picking it (from reading the code).
 
 **Half-done**
 
-- **The last round of style changes has only been seen in parts.** Step 1 has now been seen full length for three teachers and Step 3's cards for three. Step 2 has been read as text only, not looked at below the first screen.
+- **Step 2 and Step 3 have only been looked at in parts.** Step 2: the lead, the plan cards and the top of the TRS account card at 1280, and the lead and number boxes at 390. Its Social Security card and the rest of the account card have been read as text only. Step 3: the lead, the chart and the three cards. The to-do list has not been looked at since the style changes.
 - **The first screen shows no step content.** At 1280 by 800 the notice, header, headline, example banner, step buttons and summary fill the screen. The same is true at 390. Not changed.
-- **Show The Example, on a blank page, has not been run.** It uses the same question as New and Open.
-- **Sideways scroll is checked at 390 only, for four teachers.** There is no check at 320, and none inside `verify.mjs`.
-- **The test driver `checks/cdp.mjs` has no self-test of its own.** The 182 checks exercise its clicking, typing, downloads, file input, file chooser, dialogs and page closing.
+- **The printed plan and printed to-do list have not been looked at,** and nothing checks them. Plan B unfinished and the service note are new things a printout could show.
+- **The test driver `checks/cdp.mjs` has no self-test of its own.** The 230 checks exercise its clicking, typing, downloads, file input, file chooser, dialogs, phone widths and page closing.
 - **Input ranges are my own first choices,** and have not been checked against a sweep of `calc.js`.
+- **Keyboard reach and contrast have not been checked** for the new pieces: the service note, the unfinished Plan B line and the table view that scrolls.
 - **This file is not the full record yet.** The exact prompts and replies still need to be added for the finalist requirement.
 
 **Next 3 steps**
 
-1. Decide on the "Seen, Not Changed" list, starting with Plan B with no new work and the service-year check.
-2. Take and read full-page screenshots, then fix what looks off, starting with the first screen: all three steps at 1280 and 390, a tablet width, 320, the printed plan and printed to-do list, both dialogs, and Plan B in the summary.
-3. Review the words and rules, then finish this file: headings and labels for the banned words, the Rules And Sources dialog against the brief line by line, keyboard reach and contrast, and the full ask-and-answer record.
+1. Print the whole plan and the to-do list to PDF for the example, an unfinished Plan B and a teacher with the service note, read them, and fix what looks off.
+2. Take and read full-page screenshots of all three steps at 1280, a tablet width, 390 and 320, plus both dialogs, starting with the first screen. Then keyboard reach and contrast.
+3. Review the words and rules, then finish this file: headings and labels for the banned words, the Rules And Sources dialog against the brief line by line, and the full ask-and-answer record.
 
 ## What Was Asked
 
@@ -63,6 +56,7 @@ These looked odd but are choices for the team, or come from `calc.js`, so I left
 4. After the team replaced `calc.js` and `test.js` with a fix for the final average salary: copy the new `calc.js` into the engine block, update the wiring numbers in CLAUDE.md and in this file, and run `node test.js`. There was no CLAUDE.md in the project at that point, so only this file was updated.
 5. Read CLAUDE.md and "Where I Stopped". Confirm the inlined engine matches `calc.js` and the example shows pension $3,342, $789 left at 85 and $505 more a month. Write `checks/verify.mjs` on top of `checks/cdp.mjs` and test only: save and reopen, a junk file, a file from another app, an out-of-range number (work unchanged each time), the unsaved-changes warning, and that Save still downloads with the Content-Security-Policy tag. Fix only what fails, commit, and update "Where I Stopped". No sub-agents. Result: both confirmations held, the 31 checks pass, and the page was not changed.
 6. Read "Where I Stopped". Using `checks/verify.mjs`, test New, Clear Example, These Are Mine and the "not saved yet" question on New and Open. Then load TRS 1, 2, 3 and 4 start dates, leaving with 4 years, a cash refund, a spousal benefit and a blank page. Report NaN or wrong-looking numbers, fix them, commit to main, update "Where I Stopped". No sub-agents. Result: the New and Open checks passed with no page change. No NaN. Seven wrong-looking things were fixed in the page (listed under "Where I Stopped"), seven more were left for the team, and the checks grew from 31 to 182.
+7. "Step 2: fixes from your last report", nine items in order, one commit each, no sub-agents, `calc.js` frozen except for item 1 as written: (1) engine, stop now uses last year's salary, with the exact code and test lines; (2) a new plan starts at a 6% yearly return; (3) Plan B with no pay entered is an unfinished plan; (4) no half-pay example in Work After Teaching; (5) a sentence when Save More is past the yearly limits; (6) a soft note when service is more than the time since joining TRS; (7) fix the milestone sentence that names an age already passed and the two long Step 2 sentences; (8) three lines under What The Page Simplifies; (9) run Show The Example on a blank page and check sideways scroll at 320. Run both test commands after each item, update `verify.mjs` where a rule changes what is expected, update this file, push. Result: all nine done, `test.js` at 105 and `verify.mjs` at 230, both passing after every item. Item 9 found one overflow at 320 and fixed it.
 
 ## What The Team Changed
 
@@ -70,6 +64,7 @@ These looked odd but are choices for the team, or come from `calc.js`, so I left
 - Put the project under git with a GitHub remote. The first commit holds the first build and the engine fix.
 - Added `CLAUDE.md` with the hard rules, the engine rules, the new wiring numbers, the tone rules and the working steps.
 - Added a Stop hook that runs `node test.js`, two reviewer agents and a `.gitignore` (`.claude/` and `.gitignore`).
+- Decided the nine fixes of November 13 and wrote four of them word for word: the engine edit and its test lines, the Plan B line, the service note and the three lines under What The Page Simplifies.
 
 ## What I Built
 
@@ -89,12 +84,20 @@ These looked odd but are choices for the team, or come from `calc.js`, so I left
 - **Chart colors:** pension `#2a78d6`, Social Security `#eb6834`, savings `#1baf7a`. A colorblind-safety script passed all three against each other. The teal is under 3:1 against white, so every value is also printed in words and in a table view. Print and high-contrast mode swap in stripe patterns.
 - **Left To Plan For:** a hatched gray outline. The amber caution style appears only on milestone heads-ups and refund notes. Input errors are in black, not red.
 - **Fonts:** system fonts only, so nothing is downloaded and no font license applies.
-- **Taste skill:** the installed version is 2.5.1, a kit for marketing sites. I used its spacing, type sizes, corner sizes, button timing and copy rules. I did not use its hero screen, photographs, web fonts, sentence-case rule, "nothing sticky" rule or its finish gate, because the brief's rules win.
+- **Taste skill:** the installed version is 2.5.1, a kit for marketing sites. I used its spacing, type sizes, corner sizes, button timing and copy rules. I did not use its hero screen, photographs, web fonts, sentence-case rule, "nothing sticky" rule or its finish gate, because the brief's rules win. For the November 13 fixes I loaded it again and kept to its "one system" rule: every new piece reuses a style the page already had, and the only new style is the service note. I did not run its dealer or its gate.
 - **Network block:** a Content-Security-Policy tag in the file stops the page from loading or sending anything. The ten source links still open when clicked.
-- **Blank page:** New and Clear Example leave personal numbers empty and keep starting assumptions: 2.5% raises, 2.5% inflation, 80% income wanted, 4% withdrawal, claim at 67. Yearly return starts empty and counts as no growth until the teacher chooses one.
+- **Blank page:** New and Clear Example leave personal numbers empty and keep starting assumptions: 2.5% raises, 2.5% inflation, 6% yearly return, 80% income wanted, 4% withdrawal, claim at 67.
+- **Yearly return at 6%:** the team's rule. I put the box with the yearly withdrawal under a second "Assumptions You Can Change" heading in Step 3, to match raises and inflation in Step 1, and shortened its hint to "Starts at 6%, an assumption you can change." The Save More table marks the row "(used here)" in place of "(your choice)", because a starting value is not a choice. An emptied box still reads "0% (none entered)".
+- **Plan B unfinished:** the team's rule and line. My choices inside it: the line sits in the same quiet box style as the sentence under the pension chart, not in the amber caution style, because nothing here is irreversible. When there is no pension the card adds a "TRS account" row with the amount. The Social Security row counts credits from other work only. The Step 2 lead ends with a short note that Plan B is not finished. The rollover choice drops "it could pay about $X a month", because that depends on when work stops. The table view shows Plan A only. Emptying the pay while Plan B is picked sets the picked plan back to A in the saved numbers too.
+- **Plan B with 0 entered:** a "New work: None" row with "This plan treats leaving at 33 as the end of paid work." It also shows when pay is entered but Until Age is not past the leaving age, because the engine counts no new work then either.
+- **New Work Pays hint:** "Enter 0 if you would stop working."
 - **Saved file:** JSON with an app name, version, date and the numbers. Open rejects a file unless every field is present, the right type and in range.
 - **TRS 4 early retirement:** the page shows the engine's number and labels it an estimate, with "up to 18%" as TRS states it.
-- **Work After Teaching:** when no pay is entered, the card shows one example at half the teaching pay.
+- **Work After Teaching:** the team removed the half-pay example. With no pay entered the card says "Add what you expect to earn after teaching, and the age you would work until, to see what it covers." ("what it changes" when nothing is left to plan for). If pay is in but Until Age is not past the stopping age, the line says that instead.
+- **Save More past the limits:** the team's rule. The sentence reads "With what you save now, that comes to $68,100 a year, more than the $65,000 the yearly limits allow at 52, so teaching longer or working after teaching can cover part of it." It goes right under the amount. When the amount is also more than a month's pay, it takes the place of the line about the other two ways, which says the same thing.
+- **Service note:** the team's sentence. The time since joining is counted in months from the start month and year to this month. With no start month it counts from January. The note sits under the row that holds the service box, full width, in plain black type, and is read out politely by a screen reader. The box is not marked as an error and the plan is still worked out.
+- **Milestones past their age:** the sentences come from `calc.js`, which stays frozen, so the page swaps in a version without the age when the age has passed by the time the service is reached. This covers the 5 year line (60, or 65 for TRS 4), the 10 year lines (55 for TRS 3; 57, 60 and 65 for TRS 4) and the TRS 4 30 year line (57). The team asked about the 30 year line. The others are the same fault, so I fixed them with it.
+- **Table views on a small phone:** a table wider than its box scrolls inside the box. I did not shrink the type to make six columns fit 320.
 - **Save More above a month's pay:** the card still shows the full amount, says it is more than the teacher's pay, and points to the other two ways. It leaves out the wait-5 line and the return table, which would only repeat a number no one can save.
 - **Stopping ages on the chart:** none past 80, the last age the page plans for.
 - **Rules And Sources additions:** three lines I added under "What The Page Simplifies" (today's dollars, saving rises with inflation, level withdrawals) and one sentence on the TRS 4 estimate.
@@ -107,15 +110,15 @@ These looked odd but are choices for the team, or come from `calc.js`, so I left
 - **Sources I read myself:** the three TRS fact sheets, the TRS cost-of-living page, the TRS Social Security page, the Kentucky statutes chapter page, the Federal Register notice and the IRS page. Nothing I read contradicts `calc.js`.
 - **Two Social Security pages refused my fetcher** (`ssa.gov`, error 403). The Federal Register notice confirms the $1,286 and $7,749 bend points, the 90/32/15 formula, $1,890 per credit and the $184,500 wage base. The TRS page confirms the January 5, 2025 signing and the end of WEP and GPO.
 - **The IRS link is the catch-up page.** It confirms $24,500, $8,000, $11,250 and the $1,100 IRA catch-up. It does not show the $7,500 IRA limit or that the 457(b) limit is separate.
-- **First-year increase:** TRS prorates the first 1.5% increase for a partial year. The engine applies the full 1.5% from the start, and the page does not list that as a simplification.
+- **First-year increase:** TRS prorates the first 1.5% increase for a partial year. The engine applies the full 1.5% from the start. Since November 13 the page lists that under What The Page Simplifies.
 - **Rules I did not find in the sources I opened:** TRS 1 to 3 multipliers, the per-year reduction tests, the 3-salary rule, refund interest rates, the 15-year health rule, the 3-year membership rule, the Medicare date, the contribution splits and the tax lines. They are on the page as the brief gave them.
 
 ## Files
 
 - `full-credit-ky.html`: the entry. It is now the source of truth; edit it directly. If `calc.js` changes, replace the block between the `ENGINE START` and `ENGINE END` comments.
-- `calc.js`, `test.js`: the team's replacements from November 12, 2026, with the final average salary fix. I did not edit them.
+- `calc.js`, `test.js`: the team's replacements from November 12, 2026, with the final average salary fix, plus the one "stop now" edit of November 13 that the team wrote and I applied.
 - `checks/cdp.mjs`: drives the installed Chrome with nothing to install. Not needed by the entry.
-- `checks/verify.mjs`: the browser checks: save and open, New, Clear Example, These Are Mine, the "not saved yet" question, other teachers against `calc.js`, and a blank page. Run `node checks/verify.mjs` from the project folder. It takes a few minutes.
+- `checks/verify.mjs`: the browser checks: save and open, New, Clear Example, These Are Mine, Show The Example, the "not saved yet" question, other teachers against `calc.js`, an unfinished Plan B, the service note, a blank page, and sideways scroll at 320 and 390. Run `node checks/verify.mjs` from the project folder. It takes a few minutes.
 - `CLAUDE.md`, `.claude/`: the team's instructions, test hook and reviewer agents.
 - `screenshots/`: where screenshots go. Git ignores it.
 - `BUILD-NOTES.md`: this file.
