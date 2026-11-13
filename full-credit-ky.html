@@ -50,8 +50,9 @@
   --r-md: 12px;
   --r-lg: 20px;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", Arial, sans-serif;
-  --t-h1: clamp(32px, 2vw + 24px, 52px);
-  --t-h2: clamp(28px, 1.2vw + 23px, 40px);
+  /* Headings step down by about 1.3 on a laptop and 1.2 on a phone: h1, h2, then the 20px card titles. */
+  --t-h1: clamp(28px, 1.3vw + 22px, 40px);
+  --t-h2: clamp(24px, 0.6vw + 21.5px, 30px);
   --ease: cubic-bezier(.2, .8, .2, 1);
   --t-result: clamp(21px, 0.7vw + 18px, 27px);
 }
@@ -126,8 +127,11 @@ p, li, dd { text-wrap: pretty; }
 
 /* ===== Notice (education only), header, intro ===== */
 .notice { background: var(--surface); font-size: 14px; line-height: 1.45; }
-.notice .wrap { padding-block: 10px; }
-.top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 12px; }
+.notice .wrap { padding-block: 6px; }
+/* One line at the top on every screen. The full text is always in the footer and in About. */
+.notice__short { display: none; }
+@media (max-width: 1279px) { .notice__long { display: none; } .notice__short { display: inline; } }
+.top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 6px; }
 .brand { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font-size: 19px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; min-height: 44px; }
 .brand svg { width: 28px; height: 28px; flex: none; }
 .top__actions { display: flex; align-items: center; gap: 4px; }
@@ -136,11 +140,11 @@ p, li, dd { text-wrap: pretty; }
 @media (min-width: 860px) { .top__more { display: inline-flex; } }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
 
-.intro { padding-block: 24px 24px; }
-.intro h1 { font-size: var(--t-h1); line-height: 1.08; font-weight: 500; letter-spacing: -.025em; max-width: 18em; }
-.lede { margin-top: 16px; font-size: 18px; line-height: 1.55; max-width: 44em; }
+.intro { padding-block: 12px 16px; }
+.intro h1 { font-size: var(--t-h1); line-height: 1.1; font-weight: 500; letter-spacing: -.025em; }
+.lede { margin-top: 8px; font-size: 18px; line-height: 1.55; max-width: 44em; }
 .example {
-  margin-top: 24px; padding: 16px 20px; border-radius: var(--r-md); background: var(--mint);
+  padding: 16px; border-radius: var(--r-md); background: var(--mint);
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px;
 }
 .example p { max-width: 46em; }
@@ -149,9 +153,11 @@ p, li, dd { text-wrap: pretty; }
   display: inline-block; padding: 2px 10px; border: 1px solid var(--ink); border-radius: 999px;
   font-size: 13px; font-weight: 600; line-height: 1.5; white-space: nowrap; background: var(--card);
 }
-.filestatus { margin-top: 12px; font-size: 14px; color: var(--muted); min-height: 1.45em; }
+.filestatus { margin-top: 8px; font-size: 14px; color: var(--muted); }
+.filestatus:empty { margin-top: 0; }
 
 /* ===== Steps ===== */
+.steps { grid-area: tabs; min-width: 0; }
 .steps ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .stepbtn {
   width: 100%; min-height: 68px; padding: 10px 16px; text-align: left;
@@ -170,11 +176,11 @@ p, li, dd { text-wrap: pretty; }
 }
 
 /* ===== Summary strip (stays visible) ===== */
-.strip { position: sticky; top: 0; z-index: 5; margin-top: 16px; background: var(--card); border-block: 1px solid var(--line); }
-.strip__row { display: grid; grid-template-columns: minmax(170px, 220px) minmax(0, 1fr); gap: 4px 24px; align-items: center; padding-block: 10px; }
+.strip { position: sticky; top: 0; z-index: 5; background: var(--card); border-block: 1px solid var(--line); }
+.strip__row { display: grid; grid-template-columns: minmax(170px, max-content) minmax(0, 1fr); gap: 4px 24px; align-items: center; padding-block: 10px; }
 .strip__tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px 24px; align-items: start; }
 .strip__cap { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.strip__capl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.strip__capl { display: flex; align-items: center; gap: 8px; }
 .strip__unit { font-size: 13px; color: var(--muted); line-height: 1.35; }
 .tile { display: flex; flex-direction: column; min-width: 0; }
 .tile__label { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--muted); line-height: 1.4; white-space: nowrap; }
@@ -200,27 +206,32 @@ p, li, dd { text-wrap: pretty; }
 }
 @media (max-width: 639px) {
   .strip__row { gap: 4px; padding-block: 6px; }
-  .strip__capl .tag, .tile__note { display: none; }
+  .strip__capl .tag, .tile__note, .strip__in { display: none; }
   .strip__unit { text-align: right; }
-  .strip__tiles { gap: 4px 12px; }
+  .strip__tiles { grid-template-columns: repeat(3, minmax(0, max-content)); justify-content: space-between; gap: 4px 12px; }
+  .tile, .tile--wide { grid-column: auto; }
+  .tile--left { grid-column: span 2; }
   .seg label { min-height: 30px; }
 }
 
 /* ===== Step panels ===== */
-.step { padding-block: 32px 16px; }
-.step__head { margin-bottom: 20px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px; }
+.step { padding-block: 16px; }
+.step__head { margin-bottom: 8px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
 .step__head h2 { font-size: var(--t-h2); line-height: 1.12; font-weight: 500; letter-spacing: -.02em; }
 .eyebrow { font-size: 14px; font-weight: 600; color: var(--muted); width: 100%; }
 .step__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
 .lead { grid-area: lead; min-width: 0; }
-.numbers { grid-area: form; min-width: 0; }
+.side { grid-area: form; min-width: 0; display: grid; gap: 16px; align-content: start; align-self: start; }
+.numbers { min-width: 0; }
 .body { grid-area: body; min-width: 0; display: grid; gap: 24px; align-content: start; }
 .aside { grid-area: aside; min-width: 0; display: grid; gap: 24px; align-content: start; }
 .stack { min-width: 0; display: grid; gap: 24px; align-content: start; }
 .stack > * { min-width: 0; }
-.step__grid { grid-template-areas: "lead" "form" "body" "aside"; }
+/* On a phone the result comes first and the step buttons follow it. From 640px the buttons lead. */
+.step__grid { grid-template-areas: "lead" "tabs" "form" "body" "aside"; }
+@media (min-width: 640px) { .step__grid { grid-template-areas: "tabs" "lead" "form" "body" "aside"; } }
 @media (min-width: 1080px) {
-  .step__grid { grid-template-columns: minmax(0, 1fr) 372px; grid-template-areas: "lead form" "body form" "body aside"; grid-template-rows: auto auto 1fr; gap: 24px 40px; }
+  .step__grid { grid-template-columns: minmax(0, 1fr) 372px; grid-template-areas: "tabs tabs" "lead form" "body form" "body aside"; grid-template-rows: auto auto auto 1fr; gap: 24px 40px; }
 }
 .result { font-size: var(--t-result); line-height: 1.36; font-weight: 500; letter-spacing: -.012em; max-width: 33em; }
 .result strong { font-weight: 700; }
@@ -477,18 +488,17 @@ dialog[open] { display: flex; flex-direction: column; }
 
 /* ===== Phone ===== */
 @media (max-width: 639px) {
-  .top .wrap { padding-block: 8px; }
+  .top .wrap { padding-block: 4px; }
   .brand { font-size: 17px; gap: 8px; }
   .brand svg { width: 24px; height: 24px; }
   .top__actions { gap: 0; }
   .top__actions .btn { padding: 0 10px; }
   .top__actions .btn--primary { padding: 0 14px; }
-  .intro { padding-block: 16px 20px; }
-  .lede { font-size: 17px; }
-  .example { padding: 16px; }
+  .intro { padding-block: 8px 12px; }
+  .lede { font-size: 17px; margin-top: 4px; }
   .example__actions { width: 100%; }
   .example__actions .btn { flex: 1 1 auto; }
-  .step { padding-top: 24px; }
+  .step { padding-top: 8px; }
   .numbers { padding: 16px; }
   .pager .btn { flex: 1 1 0; padding: 0 12px; white-space: normal; text-align: center; min-height: 52px; }
 }
@@ -516,7 +526,8 @@ dialog[open] { display: flex; flex-direction: column; }
   @page { margin: 14mm; }
   :root { --bg: #fff; --surface: #fff; --mint: #fff; --caution-soft: #fff; }
   body { font-size: 11pt; line-height: 1.45; background: #fff; }
-  .skip, .top__actions, .steps, .pager, .example__actions, .numbers, .tip, .todo__actions, dialog, .filestatus, .seg, .agepick, .no-print, .notice .linkbtn, .foot__links { display: none !important; }
+  .skip, .top__actions, .steps, .pager, .side, .tip, .todo__actions, dialog, .filestatus, .seg, .agepick, .no-print, .notice .linkbtn, .notice__short, .foot__links { display: none !important; }
+  .notice__long { display: inline !important; }
   .print-only { display: block; }
   .wrap { width: 100%; }
   .notice { border: 1px solid #000; }
@@ -525,7 +536,7 @@ dialog[open] { display: flex; flex-direction: column; }
   .intro { padding-block: 8px 8px; }
   .intro h1 { font-size: 22pt; }
   .lede { font-size: 11pt; margin-top: 6px; }
-  .example { border: 1px solid #000; padding: 8px 12px; margin-top: 10px; }
+  #print-example { border: 1px solid #000; padding: 8px 12px; margin-top: 10px; }
   .strip { position: static; border: 1px solid #000; margin-top: 10px; }
   .strip__row { grid-template-columns: minmax(0, 1fr); padding: 8px 10px; gap: 4px; }
   .strip__cap { flex-direction: row; gap: 12px; }
@@ -555,7 +566,7 @@ dialog[open] { display: flex; flex-direction: column; }
   a { color: #000; }
   /* Print only the to-do list when asked */
   html.print-todo .step:not(#step-3), html.print-todo #step-3 .lead, html.print-todo #step-3 .aside, html.print-todo #s3-main > *:not(#s3-todo-host),
-  html.print-todo .intro .lede, html.print-todo .example, html.print-todo #print-numbers, html.print-todo #step-3 .step__head { display: none !important; }
+  html.print-todo .intro .lede, html.print-todo #print-example, html.print-todo #print-numbers, html.print-todo #step-3 .step__head { display: none !important; }
 }
 </style>
 </head>
@@ -585,7 +596,7 @@ dialog[open] { display: flex; flex-direction: column; }
 </svg>
 
 <div class="notice" id="notice-top">
-  <div class="wrap"><strong>For education only.</strong> This page is not financial, tax or legal advice, and it is not connected to TRS or the Social Security Administration. <button type="button" class="linkbtn" data-open="dlg-rules">Rules And Sources</button></div>
+  <div class="wrap"><strong>For education only.</strong> <span class="notice__long">This page is not financial, tax or legal advice, and it is not connected to TRS or the Social Security Administration.</span><span class="notice__short">Not advice.</span> <button type="button" class="linkbtn" data-open="dlg-rules">Rules And Sources</button></div>
 </div>
 
 <header class="top">
@@ -607,27 +618,11 @@ dialog[open] { display: flex; flex-direction: column; }
   <section class="intro">
     <div class="wrap">
       <h1>What Your Kentucky Teaching Pension Is Worth</h1>
-      <p class="lede">For Kentucky public school teachers (K-12) in the Teachers' Retirement System (TRS). Teaching earns you a pension and, by design, no Social Security for those years. Three steps show what you have earned, what changes if your plans change, and how to cover the rest.</p>
-      <div class="example" id="example-banner" hidden>
-        <p><span class="tag">Example</span> <span id="example-text">These numbers belong to a made-up teacher. They are not yours yet.</span></p>
-        <div class="example__actions">
-          <button type="button" class="btn btn--secondary" id="btn-clear-example">Clear Example</button>
-          <button type="button" class="btn btn--secondary" id="btn-mine">These Are Mine</button>
-        </div>
-      </div>
+      <p class="lede" id="who">For Kentucky public school teachers (K-12) in the Teachers' Retirement System (TRS).</p>
+      <p class="print-only" id="print-example" hidden></p>
       <p class="filestatus" id="file-status" role="status"></p>
     </div>
   </section>
-
-  <nav class="steps" aria-label="Steps">
-    <div class="wrap">
-      <ol>
-        <li><button type="button" class="stepbtn" data-step="1" aria-current="step"><span class="stepbtn__n">Step 1</span><span class="stepbtn__t">What You Have Earned</span></button></li>
-        <li><button type="button" class="stepbtn" data-step="2"><span class="stepbtn__n">Step 2</span><span class="stepbtn__t">If Your Plans Change</span></button></li>
-        <li><button type="button" class="stepbtn" data-step="3"><span class="stepbtn__n">Step 3</span><span class="stepbtn__t">Cover The Rest</span></button></li>
-      </ol>
-    </div>
-  </nav>
 
   <section class="strip" id="strip" aria-label="Summary">
     <div class="wrap strip__row">
@@ -675,12 +670,31 @@ dialog[open] { display: flex; flex-direction: column; }
 
     <!-- ===== Step 1 ===== -->
     <section class="step" id="step-1" aria-labelledby="step-1-title">
-      <div class="step__head">
-        <p class="eyebrow">Step 1 Of 3 <span class="tag" data-example-tag hidden>Example</span></p>
-        <h2 id="step-1-title" tabindex="-1">What You Have Earned</h2>
-      </div>
       <div class="step__grid">
-        <div class="lead" id="s1-lead"></div>
+        <!-- The step buttons and the example banner are single pieces. They sit in the step being shown (goStep moves them),
+             so each layout can place them: buttons above the result on wide screens and below it on a phone. -->
+        <nav class="steps" aria-label="Steps">
+          <ol>
+            <li><button type="button" class="stepbtn" data-step="1" aria-current="step"><span class="stepbtn__n">Step 1</span><span class="stepbtn__t">What You Have Earned</span></button></li>
+            <li><button type="button" class="stepbtn" data-step="2"><span class="stepbtn__n">Step 2</span><span class="stepbtn__t">If Your Plans Change</span></button></li>
+            <li><button type="button" class="stepbtn" data-step="3"><span class="stepbtn__n">Step 3</span><span class="stepbtn__t">Cover The Rest</span></button></li>
+          </ol>
+        </nav>
+        <div class="lead">
+          <div class="step__head">
+            <p class="eyebrow">Step 1 Of 3 <span class="tag" data-example-tag hidden>Example</span></p>
+            <h2 id="step-1-title" tabindex="-1">What You Have Earned</h2>
+          </div>
+          <div id="s1-lead"></div>
+        </div>
+        <div class="side">
+        <div class="example" id="example-banner" hidden>
+          <p><span class="tag">Example</span> <span id="example-text">These numbers belong to a made-up teacher. They are not yours yet.</span></p>
+          <div class="example__actions">
+            <button type="button" class="btn btn--secondary" id="btn-clear-example">Clear Example</button>
+            <button type="button" class="btn btn--secondary" id="btn-mine">These Are Mine</button>
+          </div>
+        </div>
         <details class="numbers" id="s1-numbers" open>
           <summary><span>Your Numbers</span><svg class="chev" aria-hidden="true"><use href="#i-chev"/></svg></summary>
           <form class="numbers__in" id="s1-form" novalidate autocomplete="off">
@@ -694,6 +708,7 @@ dialog[open] { display: flex; flex-direction: column; }
             </fieldset>
           </form>
         </details>
+        </div>
         <div class="body" id="s1-body">
           <div class="empty" id="s1-empty" hidden></div>
           <figure class="chart" id="c1" aria-labelledby="c1-title" hidden>
@@ -737,12 +752,15 @@ dialog[open] { display: flex; flex-direction: column; }
 
     <!-- ===== Step 2 ===== -->
     <section class="step" id="step-2" aria-labelledby="step-2-title" hidden>
-      <div class="step__head">
-        <p class="eyebrow">Step 2 Of 3 <span class="tag" data-example-tag hidden>Example</span></p>
-        <h2 id="step-2-title" tabindex="-1">If Your Plans Change</h2>
-      </div>
       <div class="step__grid">
-        <div class="lead" id="s2-lead"></div>
+        <div class="lead">
+          <div class="step__head">
+            <p class="eyebrow">Step 2 Of 3 <span class="tag" data-example-tag hidden>Example</span></p>
+            <h2 id="step-2-title" tabindex="-1">If Your Plans Change</h2>
+          </div>
+          <div id="s2-lead"></div>
+        </div>
+        <div class="side">
         <details class="numbers" id="s2-numbers" open>
           <summary><span>Your Numbers</span><svg class="chev" aria-hidden="true"><use href="#i-chev"/></svg></summary>
           <form class="numbers__in" id="s2-form" novalidate autocomplete="off">
@@ -765,6 +783,7 @@ dialog[open] { display: flex; flex-direction: column; }
             </details>
           </form>
         </details>
+        </div>
         <div class="body" id="s2-body">
           <div class="empty" id="s2-empty" hidden></div>
           <div class="stack" id="s2-main" hidden>
@@ -803,12 +822,15 @@ dialog[open] { display: flex; flex-direction: column; }
 
     <!-- ===== Step 3 ===== -->
     <section class="step" id="step-3" aria-labelledby="step-3-title" hidden>
-      <div class="step__head">
-        <p class="eyebrow">Step 3 Of 3 <span class="tag" data-example-tag hidden>Example</span></p>
-        <h2 id="step-3-title" tabindex="-1">Cover The Rest</h2>
-      </div>
       <div class="step__grid">
-        <div class="lead" id="s3-lead"></div>
+        <div class="lead">
+          <div class="step__head">
+            <p class="eyebrow">Step 3 Of 3 <span class="tag" data-example-tag hidden>Example</span></p>
+            <h2 id="step-3-title" tabindex="-1">Cover The Rest</h2>
+          </div>
+          <div id="s3-lead"></div>
+        </div>
+        <div class="side">
         <details class="numbers" id="s3-numbers" open>
           <summary><span>Your Numbers</span><svg class="chev" aria-hidden="true"><use href="#i-chev"/></svg></summary>
           <form class="numbers__in" id="s3-form" novalidate autocomplete="off">
@@ -834,6 +856,7 @@ dialog[open] { display: flex; flex-direction: column; }
             </fieldset>
           </form>
         </details>
+        </div>
         <div class="body" id="s3-body">
           <div class="empty" id="s3-empty" hidden></div>
           <div class="stack" id="s3-main" hidden>
@@ -2112,9 +2135,18 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
   }
 
   var STEP_TITLES = ['What You Have Earned', 'If Your Plans Change', 'Cover The Rest'];
+  /* The step buttons and the example banner are single pieces that sit inside the step being shown.
+     Each step's own layout then places them: the buttons above the result on wide screens and below it on a phone. */
+  function placeChrome(n) {
+    var step = $('step-' + n), grid = step.querySelector('.step__grid'), side = step.querySelector('.side');
+    var nav = document.querySelector('nav.steps'), banner = $('example-banner');
+    if (nav.parentNode !== grid) grid.insertBefore(nav, grid.firstChild);
+    if (banner.parentNode !== side) side.insertBefore(banner, side.firstChild);
+  }
   function goStep(n, moveFocus) {
     n = clamp(n, 1, 3);
     state.step = n;
+    placeChrome(n);
     for (var i = 1; i <= 3; i++) show($('step-' + i), i === n);
     Array.prototype.forEach.call(document.querySelectorAll('.stepbtn'), function (b) {
       if (Number(b.getAttribute('data-step')) === n) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
@@ -2126,9 +2158,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     if (n < 3) next.querySelector('span').textContent = 'Next: ' + STEP_TITLES[n];
     drawCharts();
     if (moveFocus) {
-      /* Bring the step buttons back to the top if the reader had scrolled past them. */
-      var nav = document.querySelector('.steps');
-      var top = Math.max(0, nav.getBoundingClientRect().top + window.pageYOffset - 8);
+      /* Bring the summary and the top of the step back if the reader had scrolled past them.
+         The summary sits right under the intro, so the intro's lower edge is where it rests. */
+      var top = Math.max(0, document.querySelector('.intro').getBoundingClientRect().bottom + window.pageYOffset);
       if (window.pageYOffset > top) window.scrollTo(0, top);
       var h = $('step-' + n + '-title');
       if (h) h.focus({ preventScroll: true });
@@ -2689,10 +2721,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       setTile('strip-left', usd(w.gap) + ' at ' + w.age,
         e.snaps.filter(function (x) { return x !== w; }).map(function (x) { return usd(x.gap) + ' at ' + x.age; }).join(', '));
     }
-    unit.textContent = 'A month at ' + e.allAge + ', in today’s dollars';
+    /* "in" drops out on a phone, so the caption stays on one line beside the plan buttons. */
+    fill(unit, ['A month at ' + e.allAge + ', ', el('span', { class: 'strip__in', text: 'in ' }), 'today’s dollars']);
   }
   function renderChrome() {
     show($('example-banner'), state.isExample);
+    show($('print-example'), state.isExample);
     Array.prototype.forEach.call(document.querySelectorAll('[data-example-tag]'), function (t) { show(t, state.isExample); });
     $('file-status').textContent = state.status;
     fill($('btn-save'), state.dirty
@@ -3297,6 +3331,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
   }
   function init() {
     $('example-text').textContent = exampleLine();
+    fill($('print-example'), [el('strong', { text: 'Example. ' }), exampleLine()]);
     liveRegion = el('p', { class: 'sr', role: 'status', 'aria-live': 'polite' });
     document.body.appendChild(liveRegion);
     buildForms();

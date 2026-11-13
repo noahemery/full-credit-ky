@@ -17,6 +17,8 @@
 //  11. A blank page shows no amounts, and fills in cleanly one box at a time.
 //  12. Show The Example brings the example back from a blank page, and asks first when numbers are not saved.
 //  13. Nothing scrolls sideways at 320 or 390 wide, in any step, for the example, a blank page and four other teachers.
+//  14. The first screen: at 1366 by 650 and at 390 by 664 the name, who the page is for, the for-education-only line,
+//      the summary strip and the whole Step 1 result are on screen without scrolling, for the example and for a blank page.
 
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -115,7 +117,12 @@ async function showPlan(page, which) {
 async function stepText(page, n) {
   await page.click(`.stepbtn[data-step="${n}"]`);
   await settle(page);
-  return page.evaluate((i) => document.getElementById('step-' + i).textContent.replace(/\s+/g, ' '), n);
+  return page.evaluate((i) => {
+    // Table views count even when folded shut. Pieces the page is hiding (the example banner on a teacher's own plan) do not.
+    const copy = document.getElementById('step-' + i).cloneNode(true);
+    copy.querySelectorAll('[hidden]').forEach((el) => el.remove());
+    return copy.textContent.replace(/\s+/g, ' ');
+  }, n);
 }
 // Go to a step and list anything in it, or in the summary, that reads NaN, undefined, Infinity, null or a negative dollar amount.
 async function oddText(page, n) {
@@ -933,6 +940,114 @@ try {
       check(`narrow screen: nothing scrolls sideways at ${width} wide`, wide.length === 0, wide.join('\n'));
     }
   } catch (err) { check('narrow screen: ran to the end', false, err.stack || err); }
+
+  // ------------------------------------------------------------------ 14. The first screen
+  // A first-time visitor should see the answer without scrolling. The two sizes are a 768-tall laptop and a phone,
+  // each with the browser's own bars taken off. "On screen" means wholly inside the window and not covered by anything.
+  try {
+    const sizes = [['a 1366 by 650 laptop screen', 1366, 650, false], ['a 390 by 664 phone screen', 390, 664, true]];
+    for (const [label, width, height, mobile] of sizes) {
+      for (const state of ['the example', 'a blank page']) {
+        const page = await browser.newPage({ width, height, mobile });
+        await page.goto(PAGE_URL);
+        await page.waitFor(() => !!(window.fullCreditKY && document.getElementById('f-salary')));
+        if (state === 'a blank page') {
+          // New puts the cursor in the first box, which scrolls a phone down to it. The first screen is the top of the page.
+          await page.click('#btn-new');
+          await settle(page);
+          await page.evaluate(() => { document.activeElement.blur(); window.scrollTo(0, 0); });
+        }
+        await settle(page);
+        const seen = await page.evaluate(() => {
+          const vh = window.innerHeight, vw = document.documentElement.clientWidth;
+          const onScreen = (el) => {
+            if (!el) return 'is not on the page';
+            const r = el.getBoundingClientRect();
+            if (!r.width || !r.height) return 'is hidden';
+            if (r.top < -0.5 || r.left < -0.5 || r.right > vw + 0.5) return `is partly off the screen (left ${Math.round(r.left)}, top ${Math.round(r.top)}, right ${Math.round(r.right)})`;
+            if (r.bottom > vh + 0.5) return `ends at ${Math.round(r.bottom)}, below the bottom edge at ${vh}`;
+            const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+            return hit && (el === hit || el.contains(hit) || hit.contains(el)) ? '' : 'is covered by something else';
+          };
+          const parts = {
+            'the name': document.querySelector('.brand span'),
+            'the line saying who it is for': document.getElementById('who'),
+            'the for-education-only line': document.querySelector('#notice-top strong'),
+            'the summary strip': document.getElementById('strip'),
+          };
+          const problems = Object.entries(parts).map(([name, el]) => [name, onScreen(el)]).filter(([, why]) => why).map(([name, why]) => `${name} ${why}`);
+          const results = [...document.querySelectorAll('#s1-lead .result')].filter((el) => el.getClientRects().length);
+          const bottom = results.length ? Math.max(...results.map((el) => el.getBoundingClientRect().bottom)) : null;
+          const tabs = document.querySelector('nav.steps').getBoundingClientRect();
+          return {
+            vh, scrollY: window.scrollY, problems, bottom, text: results.map((el) => el.textContent).join(' '),
+            resultProblems: results.map(onScreen).filter(Boolean),
+            name: (parts['the name'] || {}).textContent, who: (parts['the line saying who it is for'] || {}).textContent, notice: (parts['the for-education-only line'] || {}).textContent,
+            tabsFirst: results.length ? tabs.bottom <= results[0].getBoundingClientRect().top : null,
+            sideways: document.documentElement.scrollWidth - vw,
+          };
+        });
+        const wantStart = state === 'the example' ? 'Teaching until 55 earns you 32 years of service credit and a pension of about $3,342 a month for life.' : 'Add your numbers to see what your teaching years have earned.';
+        check(`first screen, ${state} on ${label}: the name, who it is for, the education line and the summary are on screen`,
+          seen.scrollY === 0 && seen.problems.length === 0 && seen.sideways <= 0 && seen.name === 'Full Credit KY' && seen.notice === 'For education only.'
+          && seen.who === 'For Kentucky public school teachers (K-12) in the Teachers\' Retirement System (TRS).', seen.problems.join('\n') || JSON.stringify(seen));
+        check(`first screen, ${state} on ${label}: the whole Step 1 result is above the bottom edge`,
+          seen.scrollY === 0 && seen.bottom !== null && seen.bottom <= seen.vh && seen.resultProblems.length === 0 && seen.text.startsWith(wantStart),
+          `the result ends at ${seen.bottom === null ? 'nowhere' : Math.round(seen.bottom * 10) / 10}; the screen is ${seen.vh} tall\n${seen.resultProblems.join('\n')}\n"${seen.text.slice(0, 120)}"`);
+        if (seen.bottom !== null) { const room = Math.round((seen.vh - seen.bottom) * 10) / 10; console.log(`      the result ends ${Math.abs(room)}px ${room >= 0 ? 'above' : 'below'} the bottom edge`); }
+        if (state === 'the example') {
+          check(`first screen on ${label}: the step buttons sit ${mobile ? 'below' : 'above'} the result`, seen.tabsFirst === !mobile, `step buttons above the result: ${seen.tabsFirst}`);
+          // Scroll to the foot of the page, then go on to Step 2 with the Next button there. The summary and the top of Step 2 must come back.
+          await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+          await page.click('#pager-next');
+          await settle(page);
+          const moved = await page.evaluate(() => {
+            const strip = document.getElementById('strip').getBoundingClientRect(), lead = document.querySelector('#s2-lead .result').getBoundingClientRect();
+            const two = document.getElementById('step-2');
+            return { stripTop: Math.round(strip.top), stripBottom: Math.round(strip.bottom), leadTop: Math.round(lead.top), leadBottom: Math.round(lead.bottom), vh: window.innerHeight,
+              tabsInStep: two.contains(document.querySelector('nav.steps')), bannerInStep: two.contains(document.getElementById('example-banner')),
+              bannerSeen: document.getElementById('example-banner').getClientRects().length > 0, current: document.querySelector('.stepbtn[aria-current="step"]').dataset.step,
+              focus: document.activeElement && document.activeElement.id };
+          });
+          check(`first screen on ${label}: going on to Step 2 from the foot of the page brings the summary and the Step 2 result back on screen`,
+            moved.stripTop === 0 && moved.leadTop >= moved.stripBottom && moved.leadBottom <= moved.vh && moved.current === '2' && moved.focus === 'step-2-title', JSON.stringify(moved));
+          check(`first screen on ${label}: the step buttons and the example banner move with the step`, moved.tabsInStep && moved.bannerInStep && moved.bannerSeen, JSON.stringify(moved));
+        }
+        check(`first screen, ${state} on ${label}: no page errors`, page.errors.length === 0, page.errors.join('\n'));
+        await page.close();
+      }
+    }
+    // The top line may be short only because the full text is still at the bottom and in About, and comes back in print.
+    const page = await openPage(browser);
+    const full = 'This page is not financial, tax or legal advice, and it is not connected to TRS or the Social Security Administration.';
+    const kept = await page.evaluate(() => ({ bottom: document.getElementById('notice-bottom').textContent, about: document.getElementById('dlg-about').textContent,
+      bottomSeen: document.getElementById('notice-bottom').getClientRects().length > 0 }));
+    check('first screen: the full for-education-only text is still at the bottom and in About',
+      kept.bottom.startsWith('For education only. ' + full) && kept.bottomSeen && kept.about.includes(full), JSON.stringify(kept).slice(0, 300));
+    const noticeAt = async (width) => {
+      const p = await browser.newPage({ width, height: 700 });
+      await p.goto(PAGE_URL);
+      await p.waitFor(() => !!window.fullCreditKY);
+      const got = await p.evaluate(() => {
+        const n = document.getElementById('notice-top'), box = n.querySelector('.wrap'), style = getComputedStyle(box);
+        const inner = box.getBoundingClientRect().height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+        return { text: n.innerText.replace(/\s+/g, ' ').trim(), lines: Math.round(inner / parseFloat(getComputedStyle(n).lineHeight)) };
+      });
+      await p.close();
+      return got;
+    };
+    const wideNotice = await noticeAt(1366), narrowNotice = await noticeAt(390);
+    check('first screen: the top notice is one line, with the full sentence where it fits and the short one where it does not',
+      wideNotice.text === `For education only. ${full} Rules And Sources` && narrowNotice.text === 'For education only. Not advice. Rules And Sources' && wideNotice.lines === 1 && narrowNotice.lines === 1,
+      `${JSON.stringify(wideNotice)}\n${JSON.stringify(narrowNotice)}`);
+    await page.emulateMedia({ media: 'print' });
+    const printed = await page.evaluate(() => ({ notice: document.getElementById('notice-top').innerText.replace(/\s+/g, ' ').trim(), example: document.getElementById('print-example').innerText.replace(/\s+/g, ' ').trim(),
+      banner: document.getElementById('example-banner').getClientRects().length, tabs: document.querySelector('nav.steps').getClientRects().length }));
+    check('first screen: a printed page carries the full notice and the example line at the top, and leaves out the buttons',
+      printed.notice === `For education only. ${full}` && printed.example.startsWith('Example. These numbers belong to a made-up teacher') && printed.banner === 0 && printed.tabs === 0, JSON.stringify(printed));
+    await page.emulateMedia({});
+    await page.close();
+  } catch (err) { check('first screen: ran to the end', false, err.stack || err); }
 } finally {
   await browser.close();
   fs.rmSync(tmp, { recursive: true, force: true });
