@@ -2856,7 +2856,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       kids.push(P(null, '{n} to qualify for a benefit of your own. That is about {y} of work that pays Social Security tax.', { n: more(left, 'credit'), y: yrs(Math.ceil(left / 4)) }));
     }
     if (num(D.s.spousePIA) > 0) {
-      if (e.ss.spousal >= 0.5) kids.push(P(null, 'A spousal benefit adds about {*sp} a month at {claim}: half of your spouse’s full benefit, less your own.', { sp: usd(e.ss.spousal), claim: e.claimAge }));
+      if (e.ss.spousal >= 0.5) kids.push(P(null, 'A spousal benefit adds about {*sp} a month at {claim}: half of your spouse’s full benefit, less your own' +
+        (e.claimAge < RULES.ss.fra ? ', then reduced for claiming before ' + RULES.ss.fra : '') + '.', { sp: usd(e.ss.spousal), claim: e.claimAge }));
       else kids.push(P(null, 'Your own benefit is larger than half of your spouse’s, so a spousal benefit adds nothing here.'));
     }
     return el('div', { style: 'margin-top:20px' }, kids);
@@ -3021,7 +3022,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
   function renderWays(e, w) {
     var s = D.s, which = D.which, gap = w.gap, need = gap >= 0.5;
     $('s3-ways-sub').textContent = need
-      ? 'Each one covers the ' + usd(gap) + ' a month at ' + w.age + ' by itself. You can also mix them.'
+      ? 'Each one is set against the ' + usd(gap) + ' a month at ' + w.age + ' by itself. You can also mix them.'
       : 'Your plan already covers the income you want at every age checked. These show what each choice would add.';
     /* Way 1: save more */
     var save = [];
@@ -3034,17 +3035,24 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       if (!mid || mid.extra === null) {
         save.push(el('p', { class: 'way__big', text: 'No working years to save in' }));
         save.push(P(null, 'In this plan work stops now, so there are no months left to add savings. The other two ways still apply.'));
+      } else if (mid.extra > s.salary / 12) {
+        /* More than a month's pay: say so plainly, and leave out the lines that would only repeat it. */
+        save.push(el('p', { class: 'way__big' }, [usd(mid.extra) + ' more a month', el('small', { text: 'That is more than your pay of ' + usd(s.salary / 12) + ' a month, so saving does not cover it by itself before work stops at ' + e.stopAge + '.' })]));
+        save.push(P(null, 'The other two ways bring this number down, and a mix can cover it.'));
+        save.push(P('small muted', 'In today’s dollars. The page does not recommend any investment.'));
       } else {
+        var payMonth = s.salary / 12, noReturn = D.d.returnPct === null;
+        var spread = rows.length === 3 && rows[0].returnPct === mid.returnPct - 2 && rows[2].returnPct === mid.returnPct + 2;
         save.push(el('p', { class: 'way__big' }, [usd(mid.extra) + ' more a month', el('small', { text: 'About ' + pctText(mid.extra * 12 / s.salary * 100, 0) + '% of your pay, from now until work stops at ' + e.stopAge + '.' })]));
-        save.push(mid.extraWait5 !== null
-          ? P(null, 'If you wait 5 years to start, it becomes {*amt} a month.', { amt: usd(mid.extraWait5) })
-          : P(null, 'Fewer than 5 working years are left in this plan, so there is no room to wait.'));
+        if (mid.extraWait5 === null) save.push(P(null, 'No more than 5 working years are left in this plan, so there is no room to wait.'));
+        else if (mid.extraWait5 > payMonth) save.push(P(null, 'If you wait 5 years to start, it becomes {*amt} a month, which is more than your pay of {pay} a month.', { amt: usd(mid.extraWait5), pay: usd(payMonth) }));
+        else save.push(P(null, 'If you wait 5 years to start, it becomes {*amt} a month.', { amt: usd(mid.extraWait5) }));
         save.push(el('table', { class: 'table' }, [
-          el('caption', { text: 'The same goal at two points lower and higher.' }),
+          el('caption', { text: spread ? 'The same goal at two points lower and higher.' : 'The same goal at other yearly returns.' }),
           el('thead', null, el('tr', null, [el('th', { scope: 'col', text: 'Yearly Return' }), el('th', { scope: 'col', text: 'Extra A Month' })])),
           el('tbody', null, rows.map(function (r) {
             return el('tr', { class: r.chosen ? 'is-on' : null }, [
-              el('th', { scope: 'row', text: pctText(r.returnPct, 2) + '%' + (r.chosen ? ' (your choice)' : '') }),
+              el('th', { scope: 'row', text: pctText(r.returnPct, 2) + '%' + (r.chosen ? (noReturn ? ' (none entered)' : ' (your choice)') : '') }),
               el('td', { text: r.extra === null ? 'None' : usd(r.extra) })
             ]);
           }))
@@ -3072,6 +3080,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     } else {
       teach.push(el('p', { class: 'way__big' }, [(which === 'A' ? 'Teaching until ' : 'Leaving at ') + t.age + ' narrows it', el('small', { text: 'To ' + usd(t.gap) + ' a month at ' + t.wsnap.age + '. It does not cover all of it.' })]));
       teach.push(P(null, 'The page looks no further than age ' + TEACH_CAP + '. Pairing this with one of the other ways covers the rest.'));
+    }
+    /* A later last day can change the pay that income wanted is figured from. Say so when it does. */
+    if (t && Math.abs(t.e.target - e.target) >= 1) {
+      teach.push(P('small', 'Income wanted would then be {want} a month: {pct}% of {pay} a year.', { want: usd(t.e.target), pct: pctText(s.targetPct, 2), pay: usdRound(t.e.basePay) }));
     }
     fill($('way-teach-body'), teach);
     /* Way 3: work after teaching */
