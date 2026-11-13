@@ -589,6 +589,21 @@ try {
           check(`${t.name}: the cash lead reads as three short sentences`, lead.endsWith(`Leave at 33 and your TRS account, about ${usdRound(w.B.refundToday)}, comes to you as cash. About ${usdRound(w.B.cashLost)} of it goes to the 10% federal penalty and income tax. Your new work adds about ${usd(w.B.ss.monthly)} a month of Social Security at 67.`), lead);
           check(`${t.name}: the plan has no pension and the page says a refund cannot be undone`,
             w.B.mode === 'cash' && strip.pension === '$0' && strip.pensionNote === 'none in this plan' && notes.includes('A Refund Cannot Be Undone'), JSON.stringify(strip));
+          // Yellow belongs to the ruler and gold to savings, so a heads-up is ink and gray. It must still read as more than an ordinary note.
+          const box = await page.evaluate(() => {
+            const el = document.querySelector('#s2-account-notes .caution'), cs = getComputedStyle(el), title = el.querySelector('.caution__title');
+            const rgb = (c) => c.match(/\d+(\.\d+)?/g).slice(0, 3).map(Number);
+            const lum = (c) => { const [r, g, b] = rgb(c).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+            const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return Math.round((hi + 0.05) / (lo + 0.05) * 10) / 10; };
+            const gray = (c) => { const [r, g, b] = rgb(c); return Math.max(r, g, b) - Math.min(r, g, b) <= 12; };
+            return { title: title.textContent, weight: Number(getComputedStyle(title).fontWeight), edge: cs.borderLeftWidth, edgeColor: cs.borderLeftColor, fill: cs.backgroundColor,
+              icon: !!el.querySelector('svg use[href="#i-caution"]'), iconSize: Math.round(el.querySelector('svg').getBoundingClientRect().width),
+              grayFill: gray(cs.backgroundColor) && cs.backgroundColor !== 'rgba(0, 0, 0, 0)', text: ratio(cs.color, cs.backgroundColor), edgeOnFill: ratio(cs.borderLeftColor, cs.backgroundColor),
+              amber: (document.querySelector('style').textContent + document.querySelector('svg defs').innerHTML).match(/fab219|a87400|fdf4dc/gi) || [] };
+          });
+          check(`${t.name}: the refund note is a heads-up in ink and gray: a 3px ink edge, a pale gray fill, a small warning sign and a bold "Heads-Up" lead-in, with no amber left in the page`,
+            box.title === 'Heads-Up: A Refund Cannot Be Undone' && box.weight >= 700 && box.edge === '3px' && box.edgeColor === 'rgb(20, 23, 26)' && box.grayFill && box.icon && box.iconSize === 20
+            && box.text >= 7 && box.edgeOnFill >= 3 && box.amber.length === 0, JSON.stringify(box));
         } },
       { name: 'spousal benefit at 67', tier: 3, data: { ...EXAMPLE, spousePIA: 2800 },
         extra: async (t, w) => {

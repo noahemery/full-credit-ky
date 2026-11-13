@@ -43,10 +43,8 @@
   --savings: #b98300;
   --grid: #e4e8e3;
   --axis: #b9c0b9;
-  /* Reserved for things that cannot be undone. */
-  --caution: #fab219;
-  --caution-soft: #fdf4dc;
-  --caution-edge: #a87400;
+  /* The fill of a heads-up, reserved for things that cannot be undone. Gray and ink: yellow belongs to the ruler, gold to savings. */
+  --caution-soft: #f4f6f3;
   --gut: 12px;
   --r-sm: 6px;
   --r-md: 8px;
@@ -337,12 +335,12 @@ p, li, dd { text-wrap: pretty; }
 .small { font-size: 14px; line-height: 1.5; }
 @media (max-width: 639px) { .card { padding: 16px; } }
 
-/* Heads-up: only for things that cannot be undone */
+/* Heads-up: only for things that cannot be undone. A thick ink edge, a pale gray fill, a small warning sign and a bold first line. */
 .caution {
-  display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 4px 12px; padding: 16px 20px;
-  background: var(--caution-soft); border: 1px solid var(--caution-edge); border-radius: var(--r-md);
+  display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 4px 10px; padding: 14px 18px 15px 15px;
+  background: var(--caution-soft); border: 1px solid var(--line); border-left: 3px solid var(--ink); border-radius: 0 var(--r-sm) var(--r-sm) 0;
 }
-.caution svg { width: 28px; height: 28px; grid-row: span 2; }
+.caution svg { width: 20px; height: 20px; margin-top: 1px; grid-row: span 2; }
 .caution__title { font-weight: 700; line-height: 1.4; }
 .caution p { grid-column: 2; }
 .caution p + p { margin-top: 8px; }
@@ -604,6 +602,7 @@ dialog[open] { display: flex; flex-direction: column; }
   .meter .f-ss-soft { fill: Canvas; stroke: CanvasText; }
   .stepbtn[aria-current="step"], .choice:has(input:checked), .plan.is-on { outline: 2px solid CanvasText; }
   .card, .chart, .numbers, .strip, .caution, .book { border: 1px solid CanvasText; }
+  .caution { border-left-width: 3px; }
   .cover .marble { display: none; }
   /* The ruler keeps its own yellow and ink, which already contrast strongly. Its focus ring becomes an outline. */
   .ruler { forced-color-adjust: none; }
@@ -700,7 +699,7 @@ dialog[open] { display: flex; flex-direction: column; }
     <pattern id="pat-savings" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(135)">
       <rect width="5" height="5" fill="#f3e2b3"/><line x1="0" y1="0" x2="0" y2="5" stroke="#6e4e00" stroke-width="2.2"/>
     </pattern>
-    <symbol id="i-caution" viewBox="0 0 28 28"><path d="M14 3.5 26 24.5H2z" fill="#fab219" stroke="#14171a" stroke-width="1.6" stroke-linejoin="round"/><path d="M14 11v6.5" fill="none" stroke="#14171a" stroke-width="2.2" stroke-linecap="round"/><circle cx="14" cy="20.7" r="1.3" fill="#14171a"/></symbol>
+    <symbol id="i-caution" viewBox="0 0 20 20"><path d="M10 2.6 18.4 17.2H1.6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M10 8v4.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="10" cy="14.7" r="1.1" fill="currentColor"/></symbol>
     <symbol id="i-done" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#14171a"/><path d="M7.5 12.3l3 3 6-6.3" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-ahead" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#fff" stroke="#14171a" stroke-width="2"/></symbol>
     <symbol id="i-next" viewBox="0 0 20 20"><path d="M4 10h12M11 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
@@ -3289,12 +3288,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     if (vested && effective !== 'leave') {
       var paras = [P(null, 'A refund ends your TRS membership. The pension that would wait for you, about {*amt} a month for life from age {draw}, ends with it.', { amt: usd(p.monthly), draw: p.drawAge })];
       if (effective === 'cash') paras.push(P(null, 'Taken as cash before age 59 and a half, a refund owes a 10% federal penalty plus income tax, unless you leave in or after the year you turn 55. A direct rollover avoids both for now.'));
-      notes.push(cautionBox('A Refund Cannot Be Undone', paras));
+      notes.push(cautionBox('Heads-Up: A Refund Cannot Be Undone', paras));
     } else if (!vested) {
       var np = [P(null, 'A refund ends your TRS membership. If you may return to a Kentucky public school within 3 years, you can leave the money in TRS and keep your service credit. Under 5 years, membership ends after more than 3 straight years away.')];
       if (B.forfeitToday >= 0.5) np.push(P(null, 'Under 5 years you give up the 2% your employer added to your supplemental account, about {*amt}. At 5 years it is yours to keep.', { amt: usdRound(B.forfeitToday) }));
       if (effective === 'cash') np.push(P(null, 'Taken as cash before age 59 and a half, a refund owes a 10% federal penalty plus income tax, unless you leave in or after the year you turn 55. A direct rollover avoids both for now.'));
-      notes.push(cautionBox(effective === 'cash' ? 'Cash Cannot Be Undone' : 'Before You Take A Refund', np));
+      notes.push(cautionBox(effective === 'cash' ? 'Heads-Up: Cash Cannot Be Undone' : 'Heads-Up: Before You Take A Refund', np));
     }
     notes.push(el('p', { class: 'small muted' }, ['TRS pays a refund no sooner than 60 days after your last day. Ask TRS for the exact amount: ', phone(), '.']));
     fill($('s2-account-notes'), notes.map(function (n, i) { return i ? el('div', { style: 'margin-top:12px' }, n) : n; }));
