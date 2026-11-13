@@ -439,6 +439,8 @@ p, li, dd { text-wrap: pretty; }
 
 /* Meter */
 .meter { display: grid; gap: 6px; }
+.ssblock { margin-top: 20px; display: grid; gap: 8px; }
+.ssblock > * { margin-top: 0 !important; }
 .meter__label { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; }
 .meter__label b { font-variant-numeric: tabular-nums; }
 
@@ -2952,7 +2954,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     var need = RULES.ss.need, c = e.ss.credits, have = Math.min(c, need), kids = [];
     kids.push(el('h4', { text: name }));
     if (soFar) kids.push(P('small', 'Counted from other work so far. New work would add to this.'));
-    kids.push(el('div', { class: 'meter', style: 'margin-top:8px' }, [
+    kids.push(el('div', { class: 'meter' }, [
       el('div', { class: 'meter__label' }, [el('span', { text: c >= need ? 'All ' + need + ' credits earned' : 'Credits toward ' + need }), el('b', { text: have + ' of ' + need })]),
       sv('svg', { viewBox: '0 0 100 8', preserveAspectRatio: 'none', width: '100%', height: 10, role: 'img', style: 'border-radius:5px;overflow:hidden',
         'aria-label': have + ' of ' + need + ' Social Security credits' }, [
@@ -2962,7 +2964,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     ]));
     if (e.ss.insured) {
       kids.push(P(null, 'Your own benefit is about {*own} a month at {claim}.', { own: usd(e.ss.own), claim: e.claimAge }));
-      kids.push(el('dl', { class: 'facts', style: 'margin-top:8px' }, [62, 67, 70].map(function (a) {
+      kids.push(el('dl', { class: 'facts' }, [62, 67, 70].map(function (a) {
         return fact('If you claim at ' + a, usd(e.ss.ownPIA * TG.ownFactor(a)) + ' a month');
       })));
     } else {
@@ -2974,7 +2976,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
         (e.claimAge < RULES.ss.fra ? ', then reduced for claiming before ' + RULES.ss.fra : '') + '.', { sp: usd(e.ss.spousal), claim: e.claimAge }));
       else kids.push(P(null, 'Your own benefit is larger than half of your spouse’s, so a spousal benefit adds nothing here.'));
     }
-    return el('div', { style: 'margin-top:20px' }, kids);
+    return el('div', { class: 'ssblock' }, kids);
   }
   function renderAccount() {
     var host = $('s2-account'), B = D.B, on = D.hasB && B.mode !== 'retire';
@@ -3055,7 +3057,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       ssBlock(D.hasB ? 'Plan A: Stay' : 'Your Plan', A)
     ];
     if (D.hasB) ssKids.push(ssBlock('Plan B: Leave Early', B, D.bOpen));
-    ssKids.push(P('small', 'Your teacher pension does not reduce these benefits. The Social Security Fairness Act ended those reductions for benefits after December 2023.'));
+    ssKids.push(el('p', { class: 'small', style: 'margin-top:16px',
+      text: 'Your teacher pension does not reduce these benefits. The Social Security Fairness Act ended those reductions for benefits after December 2023.' }));
     $('s2-plana-note').textContent = 'Plan A is teaching until ' + A.sepAge + '. Change that age in Step 1. If you would then work somewhere else, add it here. Count only work that pays Social Security tax.';
     var hint = $('h-leaveIn');
     if (hint) hint.textContent = D.hasB ? 'That is age ' + B.sepAge + ', with ' + yrs(B.pension.service) + ' of service credit.' : 'Leave it blank if you plan to stay. Add a number of years to see Plan B.';
