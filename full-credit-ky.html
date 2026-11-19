@@ -3349,7 +3349,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     var svc0 = num(D.s.service), picked = [];
     var list = D.miles.map(function (m) {
       var full = /no reduction|full pension/.test(m.text), mult = /multiplier|career factor|counts at/.test(m.text);
-      return { at: m.at, age: D.age0 + (m.at - svc0), full: full, ok: (full || mult) && m.at > svc0 };
+      /* A step "past" a number of years (the multiplier past 10 or 20) takes effect a year after that number is reached,
+         so its flag stands at the age the rise actually starts. */
+      var past = !!m.past, at = m.at + (past ? 1 : 0);
+      return { at: m.at, past: past, age: D.age0 + (at - svc0), full: full, ok: (full || mult) && at > svc0 };
     }).filter(function (f) { return f.ok && f.age > min && f.age <= max; });
     list.filter(function (f) { return f.full; }).concat(list.filter(function (f) { return !f.full; })).forEach(function (f) {
       if (picked.length < 3 && !picked.some(function (q) { return Math.abs(q.age - f.age) < 3; })) picked.push(f);
@@ -3377,7 +3380,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       /* Drawn in age order; fitFlags walks them in the order they were chosen. */
       fill($('ruler-flags'), flagNodes.slice().sort(function (x, y) { return parseFloat(x.style.left) - parseFloat(y.style.left); }));
       $('ruler-miles').textContent = flags.length ? 'Marked on the ruler: ' + joinAnd(flags.slice().sort(function (x, y) { return x.age - y.age; }).map(function (f) {
-        return yrs(f.at) + ' of service' + (f.opens ? ' and a full pension' : '') + ' at age ' + f.age;
+        return (f.past ? 'more than ' : '') + yrs(f.at) + ' of service' + (f.opens ? ' and a full pension' : '') + ' at age ' + f.age;
       })) + '.' : '';
       input.min = String(min);
       input.max = String(max);

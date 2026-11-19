@@ -1535,9 +1535,10 @@ try {
     check('ruler: an ink tab under the marker says the chosen age, in white on ink, clear of the tick numbers and the flags',
       tabOk(start, 55) && start.tab.paint === 'rgb(20, 23, 26) / rgb(255, 255, 255)' && start.tab.size >= 13, JSON.stringify(start.tab));
     check('ruler: a tick for every year and a number every five', start.ticks === 38 && same(start.numbers, [30, 35, 40, 45, 50, 55, 60, 65]), JSON.stringify(start.numbers));
-    check('ruler: three service milestones stand at the ages this teacher reaches them',
-      same(start.flags, [[33, '10 years'], [43, '20 years'], [50, '27 years, full pension']])
-      && start.described === 'Marked on the ruler: 10 years of service at age 33, 20 years of service at age 43 and 27 years of service and a full pension at age 50.', JSON.stringify(start.flags) + '\n' + start.described);
+    // A step past 10 or 20 years raises the multiplier a year after that many years, at 11 and 21: ages 34 and 44 here.
+    check('ruler: three service milestones stand at the ages this teacher reaches them, a step past 10 or 20 years where the multiplier rises',
+      same(start.flags, [[34, '10 years'], [44, '20 years'], [50, '27 years, full pension']])
+      && start.described === 'Marked on the ruler: more than 10 years of service at age 34, more than 20 years of service at age 44 and 27 years of service and a full pension at age 50.', JSON.stringify(start.flags) + '\n' + start.described);
 
     // Ruler to chart: arrow keys move the marker one year, and the chart, the buttons, the table and the big number follow.
     await page.evaluate(() => document.getElementById('ruler-age').focus());
@@ -1649,7 +1650,7 @@ try {
       && none.say === `At 28 you would have 3 years of service credit. A pension starts at 5 years. Your own contributions plus interest, about ${usdRound(wEarly.A.refundToday)}, stay yours either way.`, JSON.stringify(none));
     check('ruler: a TRS 4 teacher gets the TRS 4 milestones, each at the age it is reached',
       same(none.flags.map((f) => f[1].replace(', full pension', '')), ['10 years', '20 years', '30 years']) && same(none.flags.map((f) => f[0]), [none.min + 8, none.min + 18, none.min + 28]), JSON.stringify(none.flags));
-    // A teacher with 28 years has only one milestone ahead that changes the multiplier.
+    // A teacher with 28 years has only one milestone ahead that changes the multiplier: 3.0% for years past 30, from 31 years.
     const late = { ...EXAMPLE, birthYear: 1974, entryYear: 1998, entryMonth: 8, service: 28, salary: 78000, retireAge: 57, leaveIn: null };
     const lateFile = path.join(tmp, 'late.json');
     fs.writeFileSync(lateFile, JSON.stringify({ app: 'full-credit-ky', version: 1, savedAt: '2026-11-01T12:00:00.000Z', isExample: false, data: late }, null, 2));
@@ -1657,7 +1658,7 @@ try {
     await page.waitFor(() => window.fullCreditKY.snapshot().data.service === 28, { timeout: 4000 }).catch(() => {});
     await settle(page);
     const one = await look();
-    check('ruler: milestones already reached are not marked', agrees(one, 57, late) && same(one.flags, [[one.min + 2, '30 years']]), JSON.stringify(one.flags));
+    check('ruler: milestones already reached are not marked', agrees(one, 57, late) && same(one.flags, [[one.min + 3, '30 years']]), JSON.stringify(one.flags));
     check('ruler: no page errors', page.errors.length === 0, page.errors.join('\n'));
     await page.close();
 
