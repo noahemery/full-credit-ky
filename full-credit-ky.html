@@ -1293,7 +1293,7 @@ dialog[open] { display: flex; flex-direction: column; }
       <button type="button" class="linkbtn" data-open="dlg-rules">Rules And Sources</button>
       <button type="button" class="linkbtn" data-open="dlg-about">About And License</button>
     </div>
-    <p>Rules checked November 12, 2026. Your numbers stay on this device: the page has no accounts and sends nothing anywhere.</p>
+    <p>Rules last reviewed November 12, 2026, and KRS 161.470 rules on November 18, 2026. Some come from Kentucky statute rather than a TRS fact sheet. Your numbers stay on this device: the page has no accounts and sends nothing anywhere.</p>
     <p>Copyright &copy; 2026 Noah Emery, Noah Crider, and Jackson Hall. Released under the MIT License.</p>
   </div>
 </footer>
@@ -1305,7 +1305,7 @@ dialog[open] { display: flex; flex-direction: column; }
     <button type="button" class="btn btn--quiet" data-close aria-label="Close Rules And Sources"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
   </div>
   <div class="dlg__body">
-    <p class="checked">Checked November 12, 2026</p>
+    <p class="checked">Last reviewed November 12, 2026. KRS 161.470 rules reviewed November 18, 2026.</p>
     <p>These are the rules this page uses. They match its calculation engine. TRS and the Social Security Administration have the final word on your own account. TRS phone: <span class="nowrap">800-618-1687</span>.</p>
 
     <h3>Account Types By First Day In TRS</h3>
@@ -1503,9 +1503,11 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <!-- ENGINE START: calc.js, included unchanged. `node test.js` checks this same code. -->
 <script id="engine">
 /* ===== Full Credit KY: calculation engine (no page access) =====
-   Every rule below was checked against TRS, Kentucky statutes, the Social
-   Security Administration and the IRS on November 12, 2026. Sources are
-   listed in the Rules And Sources dialog on the page. */
+   Every rule below was last reviewed against TRS, Kentucky statutes, the
+   Social Security Administration and the IRS on November 12, 2026, and the
+   KRS 161.470 rules on November 18, 2026. Some come from Kentucky statute
+   rather than a TRS fact sheet. Sources are listed in the Rules And Sources
+   dialog on the page. */
 var TG = (function () {
   'use strict';
 

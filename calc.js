@@ -1,7 +1,9 @@
 /* ===== Full Credit KY: calculation engine (no page access) =====
-   Every rule below was checked against TRS, Kentucky statutes, the Social
-   Security Administration and the IRS on November 12, 2026. Sources are
-   listed in the Rules And Sources dialog on the page. */
+   Every rule below was last reviewed against TRS, Kentucky statutes, the
+   Social Security Administration and the IRS on November 12, 2026, and the
+   KRS 161.470 rules on November 18, 2026. Some come from Kentucky statute
+   rather than a TRS fact sheet. Sources are listed in the Rules And Sources
+   dialog on the page. */
 var TG = (function () {
   'use strict';
 
