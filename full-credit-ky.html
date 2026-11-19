@@ -503,6 +503,7 @@ p, li, dd { text-wrap: pretty; }
 .table tbody th { font-weight: 400; }
 .table tr.is-on > * { font-weight: 700; }
 .table tr.is-total > * { font-weight: 600; border-top-color: var(--ink); }
+.table--words th, .table--words td { text-align: left; }
 .table .agebtn { min-width: 44px; min-height: 32px; padding: 0 8px; border: 1px solid var(--edge); border-radius: 6px; background: #fff; font-weight: 600; }
 .table .agebtn[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
 @media (max-width: 480px) { .table { font-size: 14px; } .table th, .table td { padding-inline: 4px; } }
@@ -550,6 +551,43 @@ p, li, dd { text-wrap: pretty; }
 .plan__name { font-size: 13px; font-weight: 600; color: var(--muted); width: 100%; }
 .plan.is-on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
 .plan > .btn { margin-top: auto; }
+
+/* Staying beside leaving, with work stopping at the same age: a what-if at the top of Step 2. Three columns on a
+   laptop. On a phone each row's label takes a line of its own and the two amounts sit side by side under it. */
+.evenneed { padding: 14px 24px; font-size: 15px; line-height: 1.5; }
+.evenpick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-top: 14px; }
+.evenpick .field__error { flex: 1 1 100%; }
+.even__say { margin-top: 14px; font-size: 17px; line-height: 1.45; max-width: 44em; }
+.even__grid { margin-top: 16px; }
+.even__row { display: grid; grid-template-columns: minmax(0, 1.1fr) repeat(2, minmax(0, 1fr)); gap: 4px 20px; padding-block: 12px; border-top: 1px solid var(--line); }
+.even__row--head { padding-top: 0; border-top: 0; }
+.even__col b { display: block; font: 700 17px/1.3 var(--display); font-variant-numeric: lining-nums; }
+.even__col span { display: block; margin-top: 2px; font-size: 13.5px; line-height: 1.4; color: var(--muted); }
+.even__label { font-size: 15px; line-height: 1.4; }
+.even__cell { min-width: 0; }
+.even__text { font-weight: 600; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.even__amt { font-size: 14px; line-height: 1.3; color: var(--muted); }
+.even__amt b { font: 700 19px/1.2 var(--display); font-variant-numeric: lining-nums tabular-nums; color: var(--ink); }
+.even__parts { display: grid; gap: 1px; margin-top: 5px; font-size: 13.5px; line-height: 1.4; }
+.even__parts li { display: flex; align-items: flex-start; gap: 6px; }
+.even__parts svg { width: 11px; height: 11px; flex: none; margin-top: 4px; }
+.even__note { margin-top: 4px; font-size: 13.5px; line-height: 1.4; color: var(--muted); }
+/* The row the sentence above is about: income once every check is running. */
+.even__row.is-key { border-top-color: var(--ink); }
+.even__row.is-key .even__label { font-weight: 600; }
+.even__row.is-key .even__amt b { font-size: 26px; line-height: 1.1; }
+.even__row.is-key + .even__row { border-top-color: var(--ink); }
+.even__cap { margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.45; color: var(--muted); }
+@media (max-width: 639px) {
+  .evenneed { padding: 12px 16px; }
+  .even__say { font-size: 16px; }
+  .even__row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; }
+  /* The corner cell has words for screen readers only. It leaves the row here and stays in the table they hear. */
+  .even__row { position: relative; }
+  .even__corner { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .even__label { grid-column: 1 / -1; font-size: 14px; font-weight: 600; }
+  .even__col b { font-size: 16px; }
+}
 
 /* Three ways */
 .ways { display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr); }
@@ -684,7 +722,7 @@ dialog[open] { display: flex; flex-direction: column; }
   :root { --bg: #fff; --surface: #fff; --caution-soft: #fff; }
   /* 1px of room on the right: a box that ends exactly at the paper's margin loses its right border in the PDF. */
   body { font-size: 11pt; line-height: 1.45; background: #fff; padding-right: 1px; }
-  .skip, .bar__nav, .bar__short, .steps, .pager, .side, .tip, .todo__actions, .empty__actions, dialog, .filestatus, .seg, .agepick, .no-print, .foot__links, .pick, .next, .paths__go, #example-banner { display: none !important; }
+  .skip, .bar__nav, .bar__short, .steps, .pager, .side, .tip, .todo__actions, .empty__actions, dialog, .filestatus, .seg, .agepick, .evenpick, .no-print, .foot__links, .pick, .next, .paths__go, #example-banner { display: none !important; }
   .bar__full { display: inline; }
   .print-only { display: block; }
   .strip__plan { font-weight: 600; }
@@ -734,7 +772,7 @@ dialog[open] { display: flex; flex-direction: column; }
      next page between its rows, so no page is left mostly blank. */
   .step__head, .chart__head, .chart__title, .chart__sub, .chart__plot, .legend, .card > h3, .card > h3 + p,
   #s3-ways-title, #s3-ways-sub, #print-numbers h2 { break-after: avoid; }
-  .card, .lead, .chart__plot, .readout, .caution, .cov__row, .choice, .way, .ssblock, .miles li, .todo li, .table tr, .facts > div, .foot { break-inside: avoid; }
+  .card, .lead, .chart__plot, .readout, .caution, .cov__row, .even__row, .choice, .way, .ssblock, .miles li, .todo li, .table tr, .facts > div, .foot { break-inside: avoid; }
   .plan, #s2-ss, #s3-todo-host, .card[aria-labelledby="s1-miles-title"] { break-inside: auto; }
   /* An unfinished Plan B is short. It keeps its own height and stays whole, so its one line is not left alone at
      the top of the next page in a box as tall as Plan A. The two plans then start a page together. */
@@ -1027,6 +1065,33 @@ dialog[open] { display: flex; flex-direction: column; }
         </details>
         </div>
         <div class="body" id="s2-body">
+          <!-- Staying beside leaving, with work stopping at the same age. A what-if: the age in the box is not one of
+               Your Numbers, so it changes nothing else on the page and it is not saved. -->
+          <p class="card evenneed" id="s2-even-need" hidden></p>
+          <figure class="chart" id="s2-even" aria-labelledby="even-title" hidden>
+            <h3 class="chart__title" id="even-title">Stay Or Leave, Stopping Work At The Same Age</h3>
+            <p class="chart__sub">What each path brings in when work stops at the same age. This is a what-if. It does not change your plans or the file you save.</p>
+            <div class="evenpick">
+              <div class="agepick">
+                <label for="f-stopAt">Stop Working At</label>
+                <div class="stepper">
+                  <button type="button" id="stop-down" aria-label="One Year Earlier">&minus;</button>
+                  <input type="number" id="f-stopAt" inputmode="numeric" step="1" aria-describedby="h-stopAt e-stopAt">
+                  <button type="button" id="stop-up" aria-label="One Year Later">+</button>
+                </div>
+              </div>
+              <p class="hint"><span id="h-stopAt"></span> <button type="button" class="linkbtn" id="even-back" hidden></button></p>
+              <p class="field__error" id="e-stopAt" aria-live="polite"></p>
+            </div>
+            <p class="even__say" id="even-say"></p>
+            <div class="even__grid" id="even-grid" role="table" aria-labelledby="even-title" aria-describedby="even-cap"></div>
+            <p class="even__cap" id="even-cap"></p>
+            <p class="sr" id="even-live" aria-live="polite"></p>
+            <details class="tview no-print">
+              <summary>Table View</summary>
+              <div id="even-table"></div>
+            </details>
+          </figure>
           <div class="empty" id="s2-empty" hidden></div>
           <div class="stack" id="s2-main" hidden>
             <figure id="c3" aria-labelledby="c3-title">
@@ -2314,6 +2379,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     state.data = r.data;
     state.isExample = r.isExample;
     state.dirty = false;
+    stopAt = null;   // the what-if age belongs to the plan that was on the page, not to the file
     setStatus('Opened ' + (name || 'your file') + '.');
     setNumbersOpen(true);
     render();
@@ -2334,6 +2400,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     state.data = clone(BLANK);
     state.isExample = false;
     state.dirty = false;
+    stopAt = null;
     setStatus(message);
     setNumbersOpen(true);
     goStep(1, false);
@@ -3548,8 +3615,213 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     notes.push(el('p', { class: 'small muted' }, ['TRS pays a refund no sooner than 60 days after your last day. Ask TRS for the exact amount: ', phone(), '.']));
     fill($('s2-account-notes'), notes.map(function (n, i) { return i ? el('div', { style: 'margin-top:12px' }, n) : n; }));
   }
+  /* ---------- Step 2: staying beside leaving, with work stopping at the same age ----------
+     A what-if at the top of the step. For every stop age, from the year after Plan B leaves teaching up to 70, the
+     engine runs twice: staying (teach until that age, then stop) and leaving (teach until Plan B's leaving age,
+     then the new job until that age). The measure is monthly income once every check is running, in today's
+     dollars, in whole dollars as the table shows them. The box starts at the age where the two come closest.
+     The age in the box is not one of Your Numbers: it moves nothing else on the page and it is not saved. */
+  var EVEN_TOP = 70;        // the last stop age compared
+  var EVEN_NEAR = 50;       // dollars a month: no further apart than this reads as "about the same"
+  var EVEN_WORD = { stay: 'staying', leave: 'leaving' };
+  var stopAt = null;        // the age typed in Stop Working At. null means the box follows the page's own starting age.
+  var evenShown = null;     // the age the table is showing now
+  var evenMemo = { key: '', list: null };
+
+  /* '' when the comparison can be shown, otherwise one line saying what it needs. */
+  function evenNeeds() {
+    var what = 'Staying beside leaving, with work stopping at the same age, ';
+    if (!D || !D.ready) return what + 'appears here once Step 1 is filled in.';
+    if (!D.hasB) return what + 'appears here once you add when you might leave teaching, in Your Numbers.';
+    if (D.bOpen) return what + 'appears here once you add what you expect to earn after teaching, in Your Numbers.';
+    if (!(num(D.s.nextPayB) > 0)) return what + 'needs new work to compare. Plan B has $0 entered for new work.';
+    if (D.B.sepAge + 1 > EVEN_TOP) return what + 'looks at stop ages up to ' + EVEN_TOP + '. Plan B leaves teaching at ' + D.B.sepAge + ', so there is no stop age to compare.';
+    return '';
+  }
+  /* Both paths at one stop age. Staying has no work after teaching here, so the two stop work in the same year. */
+  function evenAt(age) {
+    var stay = TG.evalPlan(withData(D.s, { retireAge: age, nextPayA: 0 }), 'A'), leave = TG.evalPlan(withData(D.s, { workUntilB: age }), 'B');
+    return { age: age, stay: stay, leave: leave, diff: Math.round(stay.primary.total) - Math.round(leave.primary.total) };
+  }
+  /* Every stop age in range, worked out once for each change to Your Numbers. Moving the ruler does not change it. */
+  function evenList() {
+    var key = JSON.stringify(withData(D.s, { retireAge: 0, nextPayA: 0, workUntilA: 0, workUntilB: 0, plan: '' }));
+    if (evenMemo.key !== key) {
+      var list = [];
+      for (var a = D.B.sepAge + 1; a <= EVEN_TOP; a++) list.push(evenAt(a));
+      evenMemo = { key: key, list: list };
+    }
+    return evenMemo.list;
+  }
+  /* Which path brings in more across the stop ages, as runs: [{ side, from, to }]. An age where the two are equal to
+     the dollar joins the run beside it. So do the ages from calmFrom to calmTo, the stretch that reads as "about the
+     same": a few dollars either way there is not a change of order. */
+  function evenRuns(list, calmFrom, calmTo) {
+    var runs = [];
+    list.forEach(function (r) {
+      var calm = calmFrom !== undefined && r.age >= calmFrom && r.age <= calmTo;
+      var side = calm || r.diff === 0 ? '' : (r.diff > 0 ? 'stay' : 'leave'), last = runs[runs.length - 1];
+      if (last && (!side || !last.side || last.side === side)) { last.to = r.age; if (side) last.side = side; }
+      else runs.push({ side: side, from: r.age, to: r.age });
+    });
+    return runs.filter(function (r) { return r.side; });
+  }
+  /* The age the box starts at, and the sentence above the table. Three cases, in this order:
+     near: some age has the two within $50 a month. Start at the closest one.
+     flip: none is that close, but the order changes. Start at the age just before it first does.
+     none: one path brings in more at every age. Start at the age on the ruler.
+     The sentence says only what the numbers say. "Stop earlier" and "stop later" are used only when the order changes
+     once, at the break-even age. When it changes more than once, each change is named with its age, and a change
+     that comes with the first full pension says so. */
+  function evenStudy(list, rulerAge, fullAge) {
+    var min = list[0].age, max = list[list.length - 1].age, best = list[0], W = EVEN_WORD, text, runs;
+    function apart(a) { return Math.abs(list[a - min].diff); }
+    function why(run) { return run.side === 'stay' && run.from === fullAge ? ' with a full pension' : ''; }
+    function moves(run) { return (why(run) ? 'At ' : 'From ') + run.from + ', ' + W[run.side] + ' moves ahead' + why(run) + '.'; }
+    list.forEach(function (r) { if (Math.abs(r.diff) < Math.abs(best.diff)) best = r; });
+    if (Math.abs(best.diff) <= EVEN_NEAR) {
+      /* "Around" this age takes in any ages right beside it that are as close. */
+      var k1 = best.age, k2 = best.age;
+      while (k1 > min && apart(k1 - 1) <= EVEN_NEAR) k1--;
+      while (k2 < max && apart(k2 + 1) <= EVEN_NEAR) k2++;
+      runs = evenRuns(list, k1, k2);
+      text = 'Stopping around ' + best.age + ', the two plans bring in about the same.';
+      if (runs.length === 1) {
+        /* One path brings in more on both sides: the two come close here without changing places. */
+        if (k1 > min) text += ' Stop earlier and ' + W[runs[0].side] + ' brings in more.';
+        if (k2 < max) text += ' Stop later and ' + W[runs[0].side] + (k1 > min ? ' does too.' : ' brings in more.');
+      } else if (runs.length === 2 && k1 > min && runs[1].from === k2 + 1) {
+        text += ' Stop earlier and ' + W[runs[0].side] + ' brings in more. Stop later and ' + W[runs[1].side] + ' does.';
+      } else {
+        /* The order changes more than once, or away from this age, so each change is named. When no stop age comes
+           before this one, the path that moves ahead right after it is named first. */
+        if (k1 === min && k2 < max) text += ' ' + moves({ side: runs[0].side, from: k2 + 1 });
+        runs.slice(1).forEach(function (run) { text += ' ' + moves(run); });
+      }
+      return { kind: 'near', min: min, max: max, age: best.age, text: text };
+    }
+    runs = evenRuns(list);
+    if (runs.length > 1) {
+      text = runs.slice(1).map(function (run) { return 'Between ' + (run.from - 1) + ' and ' + run.from + ', ' + W[run.side] + ' moves ahead' + why(run) + '.'; }).join(' ');
+      return { kind: 'flip', min: min, max: max, age: runs[1].from - 1, text: text };
+    }
+    var ahead = W[best.diff > 0 ? 'stay' : 'leave'];
+    text = ahead.charAt(0).toUpperCase() + ahead.slice(1) + ' brings in more ' + (min === max ? 'when work stops at ' + min + '.' : 'at every stop age from ' + min + ' to ' + max + '.');
+    return { kind: 'none', min: min, max: max, age: clamp(rulerAge, min, max), text: text };
+  }
+  /* Teaching pay from this school year to the last one taught, in today's dollars. One figure when raises keep pace with prices. */
+  function evenTeachPay(e) {
+    var from = usdRound(D.s.salary), to = usdRound(e.pension.payToday);
+    return from === to ? from + ' a year' : from + ' to ' + to + ' a year';
+  }
+  /* The rows of the table for one stop age. A total always comes with its parts at that same age, in whole dollars that add up to it. */
+  function evenRows(r) {
+    var S = r.stay, L = r.leave, pct = pctText(D.s.targetPct, 2);
+    function money(x, when) { return { big: usd(x.total), when: when || '', parts: wholeParts(x), note: x.total < 0.5 ? 'No check has started yet.' : '' }; }
+    function all(e) {
+      var c = money(e.primary, 'from ' + e.allAge);
+      if (!e.hasPension) c.note = noPensionLine(e);
+      return c;
+    }
+    function target(e) { return { big: usd(e.target), note: pct + '% of ' + usdRound(e.basePay) + ' a year' }; }
+    return [
+      { label: 'Your working years', stay: { text: S.pension.service + ' teaching' }, leave: { text: L.pension.service + ' teaching + ' + (r.age - L.sepAge) + ' new job' } },
+      { label: 'Pay until then', stay: { text: evenTeachPay(S) }, leave: { text: (L.t >= 1 ? evenTeachPay(L) + ', then ' : '') + usdRound(L.nextPay) + ' a year' } },
+      { label: 'Each month right after you stop', stay: money(S.snaps[0]), leave: money(L.snaps[0]) },
+      { label: 'Each month once every check starts', key: true, stay: all(S), leave: all(L) },
+      { label: 'Each month at 85', stay: money(S.at(85)), leave: money(L.at(85)) },
+      { label: 'Target (' + pct + '% of pay)', stay: target(S), leave: target(L) }
+    ];
+  }
+  function evenParts(w) {
+    return [['pension', 'f-pension', 'Pension'], ['ss', 'f-ss', 'Social Security'], ['savings', 'f-savings', 'Savings']].filter(function (p) { return w[p[0]] > 0; });
+  }
+  function evenCell(c) {
+    var parts = c.parts ? evenParts(c.parts) : [];
+    return el('div', { class: 'even__cell', role: 'cell' }, [
+      c.text ? el('p', { class: 'even__text', text: c.text }) : null,
+      c.big ? el('p', { class: 'even__amt' }, [el('b', { text: c.big }), c.when ? ' ' + c.when : null]) : null,
+      parts.length ? el('ul', { class: 'even__parts' }, parts.map(function (p) { return el('li', null, [swatch(p[1]), p[2] + ' ' + usd(c.parts[p[0]])]); })) : null,
+      c.note ? el('p', { class: 'even__note', text: c.note }) : null
+    ]);
+  }
+  /* The same cell as one line of words, for the table view. */
+  function evenCellText(c) {
+    var parts = c.parts ? evenParts(c.parts).map(function (p) { return (p[0] === 'ss' ? p[2] : p[2].toLowerCase()) + ' ' + usd(c.parts[p[0]]); }).join(', ') : '';
+    return (c.text || c.big + (c.when ? ' ' + c.when : '')) + (parts ? ': ' + parts : '') + (c.note ? '. ' + c.note : '');
+  }
+  /* spoken is true when the reader has just moved the box: a screen reader then hears the two amounts. */
+  function renderEven(spoken) {
+    var need = evenNeeds(), line = $('s2-even-need');
+    show($('s2-even'), !need);
+    show(line, !!need);
+    if (line.textContent !== need) line.textContent = need;
+    if (need) { evenShown = null; return; }
+    var list = evenList(), study = evenStudy(list, D.s.retireAge, D.fullAge), min = study.min, max = study.max;
+    /* A typed age is kept while it is in range. One equal to the page's own starting age goes back to following it. */
+    if (stopAt !== null && (stopAt < min || stopAt > max || stopAt === study.age)) stopAt = null;
+    var age = stopAt === null ? study.age : stopAt, r = list[age - min], S = r.stay, L = r.leave, rows = evenRows(r);
+    var input = $('f-stopAt'), back = $('even-back');
+    evenShown = age;
+    input.min = String(min);
+    input.max = String(max);
+    if (document.activeElement !== input) input.value = String(age);
+    $('stop-down').disabled = age <= min;
+    $('stop-up').disabled = age >= max;
+    $('h-stopAt').textContent = min === max ? 'Only ' + min + ' can be compared.' : 'Any age from ' + min + ' to ' + max + '.';
+    back.textContent = study.kind === 'none' ? 'Back to ' + study.age : 'Back to break-even';
+    show(back, stopAt !== null);
+    $('even-say').textContent = study.text;
+    var cols = [
+      { name: 'Stay Teaching', how: 'Teach until ' + age },
+      { name: 'Leave For New Work', how: (L.sepAge === D.age0 ? 'Leave now' : 'Teach until ' + L.sepAge) + ', then new work until ' + age }
+    ];
+    fill($('even-grid'), [el('div', { class: 'even__row even__row--head', role: 'row' }, [
+      el('div', { class: 'even__corner', role: 'columnheader' }, el('span', { class: 'sr', text: 'What Is Compared' }))
+    ].concat(cols.map(function (c) { return el('div', { class: 'even__col', role: 'columnheader' }, [el('b', { text: c.name }), el('span', { text: c.how })]); })))].concat(rows.map(function (row) {
+      return el('div', { class: 'even__row' + (row.key ? ' is-key' : ''), role: 'row' }, [el('div', { class: 'even__label', role: 'rowheader', text: row.label }), evenCell(row.stay), evenCell(row.leave)]);
+    })));
+    var cap = 'Today’s dollars.' + (S.ss.monthly >= 0.5 || L.ss.monthly >= 0.5 ? ' Social Security starts at ' + L.claimAge + '.' : '') + ' The plans below use the ages you set in Your Numbers and Step 2.';
+    $('even-cap').textContent = cap;
+    fill($('even-table'), el('table', { class: 'table table--words' }, [
+      el('caption', { text: 'Work stops at ' + age + ' in both columns. ' + cap }),
+      el('thead', null, el('tr', null, [el('th', { scope: 'col', text: 'What Is Compared' })].concat(cols.map(function (c) { return el('th', { scope: 'col', text: c.name }); })))),
+      el('tbody', null, [el('tr', null, [el('th', { scope: 'row', text: 'The path' })].concat(cols.map(function (c) { return el('td', { text: c.how }); })))].concat(rows.map(function (row) {
+        return el('tr', { class: row.key ? 'is-total' : null }, [el('th', { scope: 'row', text: row.label }), el('td', { text: evenCellText(row.stay) }), el('td', { text: evenCellText(row.leave) })]);
+      })))
+    ]));
+    if (spoken) {
+      $('even-live').textContent = 'Work stops at ' + age + '. Staying brings in ' + usd(S.primary.total) + ' a month from ' + S.allAge +
+        '. Leaving brings in ' + usd(L.primary.total) + ' a month from ' + L.allAge + '.';
+    }
+  }
+  /* The Stop Working At box, its one-year buttons and the link back. None of them goes through setData: the age is
+     a what-if, so it does not mark the plan as changed, end the example or reach the saved file. */
+  function wireEven() {
+    var input = $('f-stopAt'), err = $('e-stopAt');
+    function take(n) {
+      if (evenShown === null || Math.round(n) !== n || n < Number(input.min) || n > Number(input.max)) return false;
+      stopAt = n;
+      err.textContent = '';
+      renderEven(true);
+      return true;
+    }
+    /* A whole age in range moves the table as it is typed. Anything else waits: "4" may be on its way to "49". */
+    input.addEventListener('input', function () { err.textContent = ''; if (input.value !== '') take(Number(input.value)); });
+    input.addEventListener('change', function () {
+      if (evenShown === null) return;
+      if (input.value !== '' && !take(Number(input.value))) err.textContent = 'Enter a whole number from ' + input.min + ' to ' + input.max + '.';
+      input.value = String(evenShown);
+    });
+    function nudge(by) { if (evenShown !== null) { take(evenShown + by); input.value = String(evenShown); } }
+    $('stop-down').addEventListener('click', function () { nudge(-1); });
+    $('stop-up').addEventListener('click', function () { nudge(1); });
+    /* The link hides itself once the box is back, so the keyboard's place moves to the box. */
+    $('even-back').addEventListener('click', function () { stopAt = null; err.textContent = ''; renderEven(true); input.value = String(evenShown); input.focus(); });
+  }
   function renderStep2() {
     var ready = D && D.ready;
+    renderEven(false);
     show($('s2-empty'), !ready);
     show($('s2-main'), ready);
     if (!ready) {
@@ -3879,13 +4151,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     wireMore();
     wireDialogs();
     wireSteps();
+    wireEven();
     watchNumbers();
     document.addEventListener('click', function (e) {
       var t = e.target && e.target.closest ? e.target : null;
       if (!t) return;
       if (t.closest('[data-show-example]')) {
         guard('Showing the example', function () {
-          state.data = clone(EXAMPLE); state.isExample = true; state.dirty = false;
+          state.data = clone(EXAMPLE); state.isExample = true; state.dirty = false; stopAt = null;
           setStatus('The example is showing again.');
           render(); syncAllInputs();
         });
