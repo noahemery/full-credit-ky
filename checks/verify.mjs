@@ -834,7 +834,7 @@ try {
         data: { ...EXAMPLE, birthYear: 1997, entryYear: 2021, entryMonth: 12, service: 4, salary: 48000, retireAge: null, leaveIn: 0, acctChoice: 'cash' },
         extra: async (t) => {
           await showPlan(page, 'B');
-          check(`${t.name}: Teach Longer says when the income wanted changes with it`, (await stepText(page, 3)).includes('Income wanted would then be $3,200 a month'));
+          check(`${t.name}: Teach Longer says when the target changes with it`, (await stepText(page, 3)).includes('The target would then be $3,200 a month'));
         } },
       { name: 'TRS 4, January 2022, leaving with 4 years, cash refund', tier: 4, fourYears: true, cash: true,
         data: { ...EXAMPLE, birthYear: 1999, entryYear: 2022, entryMonth: 1, service: 2, salary: 47000, retireAge: null, leaveIn: 2, acctChoice: 'cash' },
@@ -848,7 +848,7 @@ try {
         extra: async (t) => {
           const card = await planBCard(page);
           check(`${t.name}: the plan is worked out, and says it treats the leaving age as the end of paid work`,
-            has(card.text, 'New work None This plan treats leaving at 27 as the end of paid work.') && card.text.includes('Income wanted') && !card.open, card.text);
+            has(card.text, 'New work None This plan treats leaving at 27 as the end of paid work.') && card.text.includes('Target$') && !card.open, card.text);
         } },
       { name: 'Plan B with no pay entered', tier: 3, open: true, data: { ...EXAMPLE, nextPayB: null, plan: 'B' },
         extra: async (t, w) => {
@@ -858,7 +858,7 @@ try {
             has(card.text, `Pension ${usd(w.B.pensionMonthly)} a month For life, from age 60. It waits in TRS until then.`) && has(card.text, 'Social Security credits so far 24 of 40'), card.text);
           check(`${t.name}: one line stands in for income, savings and what is left`,
             card.open === 'Add what you expect to earn after teaching to finish this plan. Enter 0 if you would stop working.'
-            && !/Savings|Income wanted|Left to plan for|is covered|In The Summary|\$2,359/.test(card.text), card.text);
+            && !/Savings|Target\$|Left to plan for|is covered|In The Summary|\$2,359/.test(card.text), card.text);
           check(`${t.name}: the lead, the table and the rollover line leave out what depends on a new job`,
             lead.includes('you keep a pension of about $351 a month from age 60.') && lead.includes('Plan B is not finished yet.') && !lead.includes('Social Security')
             && !card.table.includes('Plan B') && !card.rollover.includes('could pay'), `${lead}\n${card.table}\n${card.rollover}`);

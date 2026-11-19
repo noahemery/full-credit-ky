@@ -973,7 +973,7 @@ dialog[open] { display: flex; flex-direction: column; }
           <dd class="tile__note" id="strip-savings-note"></dd>
         </div>
         <div class="tile tile--wide">
-          <dt class="tile__label">Income Wanted</dt>
+          <dt class="tile__label">Target</dt>
           <dd class="tile__value" id="strip-want">&ndash;</dd>
           <dd class="tile__note" id="strip-want-note"></dd>
         </div>
@@ -1162,7 +1162,7 @@ dialog[open] { display: flex; flex-direction: column; }
                 <li><svg viewBox="0 0 14 14" aria-hidden="true"><rect class="f-ss" width="14" height="14" rx="2"/></svg>Social Security</li>
                 <li><svg viewBox="0 0 14 14" aria-hidden="true"><rect class="f-savings" width="14" height="14" rx="2"/></svg>Savings</li>
                 <li><svg viewBox="0 0 14 14" aria-hidden="true"><rect class="f-left" x=".5" y=".5" width="13" height="13" rx="2"/></svg>Left To Plan For</li>
-                <li><svg class="key-line" viewBox="0 0 18 14" aria-hidden="true"><line class="wantline" x1="9" y1="0" x2="9" y2="14"/></svg>Income Wanted</li>
+                <li><svg class="key-line" viewBox="0 0 18 14" aria-hidden="true"><line class="wantline" x1="9" y1="0" x2="9" y2="14"/></svg>Target</li>
               </ul>
               <div class="plans" id="s2-plans"></div>
               <details class="tview">
@@ -1210,7 +1210,7 @@ dialog[open] { display: flex; flex-direction: column; }
               <p class="hint" id="s3-plan-note" style="margin-top:8px"></p>
             </fieldset>
             <fieldset class="fieldset">
-              <legend>Income Wanted</legend>
+              <legend>Target</legend>
               <div class="fields" data-fields="targetPct"></div>
             </fieldset>
             <fieldset class="fieldset">
@@ -1235,7 +1235,7 @@ dialog[open] { display: flex; flex-direction: column; }
                 <li><svg viewBox="0 0 14 14" aria-hidden="true"><rect class="f-ss" width="14" height="14" rx="2"/></svg>Social Security</li>
                 <li><svg viewBox="0 0 14 14" aria-hidden="true"><rect class="f-savings" width="14" height="14" rx="2"/></svg>Savings</li>
                 <li><svg viewBox="0 0 14 14" aria-hidden="true"><rect class="f-left" x=".5" y=".5" width="13" height="13" rx="2"/></svg>Left To Plan For</li>
-                <li><svg class="key-line" viewBox="0 0 18 14" aria-hidden="true"><line class="wantline" x1="9" y1="0" x2="9" y2="14"/></svg>Income Wanted</li>
+                <li><svg class="key-line" viewBox="0 0 18 14" aria-hidden="true"><line class="wantline" x1="9" y1="0" x2="9" y2="14"/></svg>Target</li>
               </ul>
               <div class="cov" id="c4-rows"></div>
               <details class="tview">
@@ -1933,7 +1933,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       hint: 'The page raises it with inflation each year.' },
     returnPct: { label: 'Yearly Return', kind: 'pct', min: 0, max: 12, blank: true,
       hint: 'Starts at 6%, an assumption you can change.' },
-    targetPct: { label: 'Income Wanted', kind: 'pct', min: 10, max: 150, post: '% of pay', full: true },
+    targetPct: { label: 'Target', kind: 'pct', min: 10, max: 150, post: '% of pay', full: true },
     drawPct: { label: 'Yearly Withdrawal', kind: 'pct', min: 1, max: 10,
       hint: 'The share of your savings you take out each year once work stops.' },
     plan: { label: 'Plan Shown', kind: 'enum', options: ['A', 'B'] }
@@ -2939,7 +2939,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     ]));
   }
 
-  /* ---- Coverage bars: income from each source against the income wanted ---- */
+  /* ---- Coverage bars: income from each source against the target ---- */
   var covJobs = [];
   function covSvg(x, target, scaleMax, W, label) {
     var H = 28, bh = 20, y0 = 4, usable = W - 2;
@@ -2967,7 +2967,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     var tx = clamp(X(target), 2, W - 2);
     if (!hasLeft) svg.appendChild(sv('line', { x1: tx, x2: tx, y1: 0, y2: H, class: 's-paper', 'stroke-width': 6 }));
     var tick = sv('line', { class: 'wantline', x1: tx, x2: tx, y1: 0, y2: H });
-    tick.appendChild(sv('title', { text: 'Income wanted: ' + usd(target) + ' a month' }));
+    tick.appendChild(sv('title', { text: 'Target: ' + usd(target) + ' a month' }));
     svg.appendChild(tick);
     return svg;
   }
@@ -2976,7 +2976,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     if (x.pension >= 0.5) bits.push('pension ' + usd(x.pension));
     if (x.ss >= 0.5) bits.push('Social Security ' + usd(x.ss));
     if (x.savings >= 0.5) bits.push('savings ' + usd(x.savings));
-    return 'At ' + x.age + ': ' + (bits.length ? bits.join(', ') : 'no income yet') + '. Total ' + usd(x.total) + ' of ' + usd(target) + ' wanted. ' +
+    return 'At ' + x.age + ': ' + (bits.length ? bits.join(', ') : 'no income yet') + '. Total ' + usd(x.total) + ' against a target of ' + usd(target) + '. ' +
       (x.gap >= 0.5 ? usd(x.gap) + ' left to plan for.' : 'Nothing left to plan for.');
   }
   /* One row: a title, the bar, each amount in words, and a one-line sum. */
@@ -3037,7 +3037,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
         line('Social Security', function (c) { return usd(c.x.ss); }),
         line('Savings', function (c) { return usd(c.x.savings); }),
         line('All Income', function (c) { return usd(c.x.total); }, 'is-total'),
-        line('Income Wanted', function (c) { return usd(c.e.target); }),
+        line('Target', function (c) { return usd(c.e.target); }),
         line('Left To Plan For', function (c) { return usd(c.x.gap); }, 'is-total')
       ])
     ]);
@@ -3632,7 +3632,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     ];
     if (e.hasNext) rows.push(fact(which === 'A' ? 'Work after teaching' : 'New work', usdRound(e.nextPay) + ' a year', 'Until age ' + e.stopAge + '.'));
     else if (which === 'B') rows.push(fact('New work', 'None', 'This plan treats leaving at ' + e.sepAge + ' as the end of paid work.'));
-    rows.push(fact('Income wanted', usd(e.target) + ' a month', pctText(D.s.targetPct, 2) + '% of ' + usdRound(e.basePay) + ' a year.'));
+    rows.push(fact('Target', usd(e.target) + ' a month', pctText(D.s.targetPct, 2) + '% of ' + usdRound(e.basePay) + ' a year.'));
     return el('section', { class: 'card plan' + (on ? ' is-on' : ''), 'aria-labelledby': 'plan-' + which + '-title' }, [
       head,
       el('dl', { class: 'facts' }, rows),
@@ -4253,9 +4253,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       teach.push(el('p', { class: 'way__big' }, [(which === 'A' ? 'Teaching until ' : 'Leaving at ') + t.age + ' narrows it', el('small', { text: 'To ' + usd(t.gap) + ' a month at ' + t.wsnap.age + '. It does not cover all of it.' })]));
       teach.push(P(null, 'The page looks no further than age ' + TEACH_CAP + '. Pairing this with one of the other ways covers the rest.'));
     }
-    /* A later last day can change the pay that income wanted is figured from. Say so when it does. */
+    /* A later last day can change the pay that the target is figured from. Say so when it does. */
     if (t && Math.abs(t.e.target - e.target) >= 1) {
-      teach.push(P('small', 'Income wanted would then be {want} a month: {pct}% of {pay} a year.', { want: usd(t.e.target), pct: pctText(s.targetPct, 2), pay: usdRound(t.e.basePay) }));
+      teach.push(P('small', 'The target would then be {want} a month: {pct}% of {pay} a year.', { want: usd(t.e.target), pct: pctText(s.targetPct, 2), pay: usdRound(t.e.basePay) }));
     }
     fill($('way-teach-body'), teach);
     /* Way 3: work after teaching */
@@ -4298,7 +4298,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     items.push('Save this plan to a file, and open it again when something changes.');
     fill($('s3-todo'), items.map(function (t) { return el('li', null, [el('span', { class: 'todo__box', 'aria-hidden': 'true' }), el('span', null, t)]); }));
     $('s3-todo-printhead').textContent = 'Plan ' + which + (state.isExample ? ' (example)' : '') + ': pension ' + usd(e.primary.pension) + ', Social Security ' + usd(e.primary.ss) + ', savings ' + usd(e.primary.savings) +
-      ', income wanted ' + usd(e.target) + ', left to plan for ' + (need ? usd(w.gap) + ' at ' + w.age : '$0') + '. A month, in today’s dollars.';
+      ', target ' + usd(e.target) + ', left to plan for ' + (need ? usd(w.gap) + ' at ' + w.age : '$0') + '. A month, in today’s dollars.';
   }
   function renderStep3() {
     var ready = D && D.ready;
