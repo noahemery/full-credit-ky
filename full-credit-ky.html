@@ -1971,6 +1971,16 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     if (x.savings >= 0.5) a.push('savings');
     return a;
   }
+  /* The three sources at one age as whole dollars that add up to the whole-dollar total. Rounding each one by itself
+     can leave the sum a dollar off. The pension and Social Security keep the figures the page shows everywhere else,
+     and the last source named takes the difference: savings, or Social Security when there are no savings. */
+  function wholeParts(x) {
+    var total = Math.round(x.total), out = { pension: x.pension >= 0.5 ? Math.round(x.pension) : 0, ss: x.ss >= 0.5 ? Math.round(x.ss) : 0, savings: 0 };
+    if (x.savings >= 0.5) out.savings = Math.max(0, total - out.pension - out.ss);
+    else if (out.ss) out.ss = Math.max(0, total - out.pension);
+    else if (out.pension) out.pension = total;
+    return out;
+  }
   /* "cover" or "covers", to agree with the sources named. */
   function coverVerb(a) { return (a.length === 1 && a[0] !== 'savings') ? 'covers' : 'cover'; }
   function bringVerb(a) { return (a.length === 1 && a[0] !== 'savings') ? 'brings' : 'bring'; }
@@ -3097,6 +3107,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     if (!e.pension.vested) return 'A pension starts at 5 years of service credit.';
     return e.mode === 'cash' ? 'The account is taken as cash, so no pension is drawn.' : 'The account is rolled over, so no pension is drawn.';
   }
+  /* The pension as a part of the card's total, so at the same age as the total. When it started earlier it is worth
+     less by then in today's dollars, and a second line says what it starts at. */
+  function pathPension(e, also) {
+    var v = { at: usd(wholeParts(e.primary).pension), p: usd(e.pensionMonthly), d: e.drawAge };
+    if (e.drawAge < e.allAge) return [pathLine('Pension {at} a month by then' + also + '.', v), pathLine('The pension starts at {p} a month at {d}.', v)];
+    return [pathLine('Pension {p} a month' + (e.drawAge > e.sepAge ? ' from {d}' : '') + also + '.', v)];
+  }
   function renderPaths() {
     var ready = D && D.ready;
     show($('paths'), ready);
@@ -3104,9 +3121,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     var A = D.A, B = D.B, stay = [], leave = [];
     $('path-stay-title').textContent = 'Stay Until ' + A.sepAge;
     stay.push(pathBig(A.primary.total, A.allAge));
-    stay.push(A.hasPension
-      ? pathLine('Pension {p} a month' + (A.drawAge > A.sepAge ? ' from {d}.' : '.'), { p: usd(A.pensionMonthly), d: A.drawAge })
-      : pathLine(noPensionLine(A)));
+    stay = stay.concat(A.hasPension ? pathPension(A, '') : [pathLine(noPensionLine(A))]);
     fill($('path-stay-body'), stay);
     if (!D.hasB) {
       $('path-leave-title').textContent = 'If You Leave';
@@ -3126,7 +3141,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     } else {
       var ss = B.ss.monthly >= 0.5, work = B.hasNext ? 'your new work' : 'your other work';
       leave.push(pathBig(B.primary.total, B.allAge));
-      if (B.hasPension) leave.push(pathLine('Pension {p} a month from {d}' + (ss ? ', plus Social Security from ' + work + '.' : '.'), { p: usd(B.pensionMonthly), d: B.drawAge }));
+      if (B.hasPension) leave = leave.concat(pathPension(B, ss ? ', plus Social Security from ' + work : ''));
       else leave.push(pathLine((ss ? 'Social Security from ' + work + '. ' : '') + noPensionLine(B)));
     }
     /* The same test as Step 2's heads-up: one more year crosses a milestone. */
@@ -3372,7 +3387,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     var p = B.pension, open = D.bOpen, tb;
     v.ageB = B.sepAge; v.svcB = yrs(p.service); v.penB = usd(p.monthly); v.drawB = p.drawAge; v.refund = usdRound(B.refundToday);
     v.taxes = usdRound(B.cashLost); v.penalty = B.penaltyRate > 0 ? 'the 10% federal penalty and ' : ''; v.stopB = B.stopAge;
-    v.rollM = usd(B.potParts.rollover * TG.basics(D.s).draw / 12); v.ssB = usd(B.ss.monthly);
+    v.rollM = usd(B.potParts.rollover * TG.basics(D.s).draw / 12);
     var leave = B.sepAge === D.age0 ? 'Leave now, at {ageB},' : 'Leave at {ageB}';
     /* What happens to the TRS account when the plan draws no pension from it. */
     var account = '';
@@ -3391,14 +3406,18 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       else tb = leave + ' with {svcB} of service credit and you take your own contributions and interest with you, about {*refund}, to roll into a retirement account. A pension starts at 5 years of service credit, so this plan does not include one.';
       return [P('result', t + ' ' + tb, v), P('result-note', 'Plan B is not finished yet. It still needs what you expect to earn after teaching, in Your Numbers.')];
     }
-    /* The total first, then what it is made of. The pension is named as it starts, at its first check. */
-    var pb = B.primary, srcB = sourcesAt(pb), ssOn = B.ss.monthly >= 0.5, work = B.hasNext ? 'your new work' : 'your other work';
+    /* The total first, then its parts at that same age, so they add up to it. A pension that started earlier is
+       worth less by then in today's dollars, so a last sentence says what it starts at. A part that is $0 is left out. */
+    var pb = B.primary, srcB = sourcesAt(pb), parts = [], earlier = B.hasPension && B.drawAge < B.allAge, whole = wholeParts(pb);
     v.totB = usd(pb.total); v.srcB = joinAnd(srcB); v.bringB = bringVerb(srcB); v.allB = B.allAge;
+    v.penAt = usd(whole.pension); v.ssAt = usd(whole.ss); v.savAt = usd(whole.savings);
+    if (whole.pension > 0) parts.push(earlier ? 'a pension worth about {penAt} by then' : 'a pension of about {penAt}');
+    if (whole.ss > 0) parts.push('{ssAt} of Social Security');
+    if (whole.savings > 0) parts.push('{savAt} from savings');
     if (!srcB.length) tb = leave + ' and no monthly income has started by age {allB}.';
     else tb = leave + ' and your {srcB} {bringB} in about {*totB} a month ' + (B.allAge > B.sepAge ? 'by' : 'from') + ' age {allB}.';
-    if (B.hasPension && ssOn) tb += ' That includes a pension of about {*penB} a month from age {drawB} and about {*ssB} a month of Social Security from ' + work + '.';
-    else if (B.hasPension) tb += ' That includes a pension of about {*penB} a month from age {drawB}.';
-    else if (ssOn) tb += ' That includes about {*ssB} a month of Social Security from ' + work + '.';
+    if (parts.length > 1) tb += ' That is ' + joinAnd(parts) + '.';
+    if (earlier) tb += ' The pension itself starts at about {penB} a month at {drawB}.';
     if (account) tb += ' ' + account;
     return [P('result', t + ' ' + tb, v)];
   }
