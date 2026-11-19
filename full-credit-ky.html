@@ -184,8 +184,9 @@ p, li, dd { text-wrap: pretty; }
 .say strong { font-weight: 600; }
 .next { margin-top: 6px; font-size: 15px; }
 
-/* Stay beside leave: two small cards under the big number. The amount is set like the number above it, smaller. */
-.paths { margin-top: 12px; }
+/* Stay beside leave: two small cards under the ruler. The amount is set like the big number, smaller.
+   The marker's age tab hangs 6px below the ruler's block, so the cards start 16px down to stand 10px clear of it. */
+.paths { margin-top: 16px; }
 .paths__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .path { min-width: 0; padding: 9px 14px 11px; border: 1px solid var(--line); border-radius: var(--r-md); }
 .path__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 8px; }
@@ -841,7 +842,18 @@ dialog[open] { display: flex; flex-direction: column; }
           <p class="say" id="hero-say"></p>
           <p class="next" id="hero-next" hidden>Leaving for other work? <button type="button" class="linkbtn" data-go-step="2">Step 2 adds your new job and its Social Security.</button></p>
         </div>
-        <!-- Staying beside leaving, each as monthly income once every check has started. Step 2 has the whole comparison. -->
+        <div class="pick" id="pick" hidden>
+          <label for="ruler-age">Slide the marker to the age you stop teaching. The flags mark your years of service.</label>
+          <div class="ruler">
+            <div class="ruler__flags" id="ruler-flags" aria-hidden="true"></div>
+            <div class="ruler__ticks" id="ruler-ticks" aria-hidden="true"></div>
+            <div class="ruler__tabs" aria-hidden="true"><b class="ruler__tab" id="ruler-tab"></b></div>
+            <input type="range" id="ruler-age" min="18" max="80" step="1" value="55" aria-describedby="ruler-miles">
+          </div>
+          <p class="sr" id="ruler-miles"></p>
+        </div>
+        <!-- Staying beside leaving, each as monthly income once every check has started. They sit under the ruler that
+             sets the staying age. Step 2 has the whole comparison. -->
         <div class="paths" id="paths" hidden>
           <div class="paths__grid">
             <section class="path" id="path-stay" aria-labelledby="path-stay-title">
@@ -854,16 +866,6 @@ dialog[open] { display: flex; flex-direction: column; }
             </section>
           </div>
           <p class="paths__go"><button type="button" class="linkbtn" data-go-step="2">Compare in Step 2</button></p>
-        </div>
-        <div class="pick" id="pick" hidden>
-          <label for="ruler-age">Slide the marker to the age you stop teaching. The flags mark your years of service.</label>
-          <div class="ruler">
-            <div class="ruler__flags" id="ruler-flags" aria-hidden="true"></div>
-            <div class="ruler__ticks" id="ruler-ticks" aria-hidden="true"></div>
-            <div class="ruler__tabs" aria-hidden="true"><b class="ruler__tab" id="ruler-tab"></b></div>
-            <input type="range" id="ruler-age" min="18" max="80" step="1" value="55" aria-describedby="ruler-miles">
-          </div>
-          <p class="sr" id="ruler-miles"></p>
         </div>
       </div>
     </section>

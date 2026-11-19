@@ -1,6 +1,6 @@
 # Full Credit KY: Build Notes
 
-Written November 12, 2026. The build was stopped early at the team's request, so this file records an unfinished job. Read "Where I Stopped" first. Updated later the same day, after the team's fix to the final average salary went into the page, and again after the save and open checks were written and run. Updated November 13 after the New and Open checks and the other-teacher loads, and again that day after the nine fixes from that report. Updated once more on November 13 from the git log, after Step 3 was cut short by a usage limit. Updated that evening after Step 4, the notebook top, which is on the branch `notebook-top`. Updated again after Step 5, the team's decisions and the rest of the visual check, on the same branch. Updated November 18 after the high pass on a reviewer's notes, on the branch `feedback/high-pass`.
+Written November 12, 2026. The build was stopped early at the team's request, so this file records an unfinished job. Read "Where I Stopped" first. Updated later the same day, after the team's fix to the final average salary went into the page, and again after the save and open checks were written and run. Updated November 13 after the New and Open checks and the other-teacher loads, and again that day after the nine fixes from that report. Updated once more on November 13 from the git log, after Step 3 was cut short by a usage limit. Updated that evening after Step 4, the notebook top, which is on the branch `notebook-top`. Updated again after Step 5, the team's decisions and the rest of the visual check, on the same branch. Updated November 18 after the high pass on a reviewer's notes, on the branch `feedback/high-pass`, and again that day after three follow-ups on the same branch.
 
 ## Where I Stopped
 
@@ -30,14 +30,25 @@ Nine items, one commit each, copy and display only. Both test commands passed be
 
 What I chose inside those items is under "Choices I Made", each marked High Pass.
 
+**Follow-Ups To The High Pass, November 18**
+
+Three more items from the team, one commit each, on the same branch. Both test commands passed before and after every commit.
+
+- **A. The ruler above the cards.** The first page now reads: the big number, its sentence, the ruler, then the two cards and "Compare in Step 2". The cards start 10px under the marker's age tab.
+- **B. Parts that add up at one age.** See "Choices I Made".
+- **C. Roll It Over says what a rollover does to the years.** See "Choices I Made".
+
 **What The High Pass Changed About The First Screen**
 
-The two cards take about 165px on a laptop and 230px on a phone, so the first screen holds less than the team's Step 3 and Step 4 goal.
+The two cards take about 165px on a laptop and 230px on a phone, so the first screen holds less than the team's Step 3 and Step 4 goal. Follow-up A put the ruler above the cards, which gives the phone its ruler back.
 
-- **1366 by 650 laptop, the example.** Before: everything down to the step buttons, with 47px to spare. After: everything through the ruler and its age tab, with 82px to spare. The summary strip starts at the bottom edge: its caption shows and its amounts are below.
-- **390 by 664 phone, the example.** Before: everything through the ruler, with 9px to spare. After: the number, its sentence, and both cards as far as their amounts, with 70px to spare. The rest of the cards and the ruler follow below.
-- **A blank plan** has no cards, so it is as it was.
-- The two first-screen checks were rewritten to hold the page to what is true now. They did not change for any other reason.
+| The example | Before the high pass | Cards above the ruler (item 1) | Ruler above the cards (follow-up A, now) |
+|---|---|---|---|
+| 1366 by 650 laptop | Everything down to the step buttons, 47px to spare | Everything through the ruler, 82px to spare. Summary strip starts at the bottom edge | The number, sentence, ruler, both cards and the link, 83px to spare. Summary strip starts at 603, so its caption shows and its amounts are below |
+| 390 by 664 phone | Everything through the ruler, 9px to spare | The number, sentence and both cards as far as their amounts, 70px to spare. Ruler below | Everything through the ruler, 9px to spare, as before the high pass. The cards start at 666, 2px under the bottom edge |
+
+- **A blank plan** has no cards and no ruler, so it is as it was.
+- The two first-screen checks were rewritten twice, each time to hold the page to what is true. They now also check the order: sentence, ruler, cards.
 
 **Step 5, Part A, Finished: The Team's Decisions**
 
@@ -139,7 +150,7 @@ All taken from the page as it is at the end of Step 5 (`709328c`), in `screensho
 Open after the high pass:
 
 - **Merge `feedback/high-pass` into `main`, or not.** Nothing was merged. `v1.0-pre-feedback` is the way back.
-- **The first screen now holds less** (see above). The other order, with the ruler above the cards, would keep the ruler on a phone's first screen and put the cards under it. The request said "below the big number", so the cards are above the ruler.
+- **The first screen now holds less** (see the table above). Since follow-up A the ruler is above the cards. On a 390 by 664 phone the cards are wholly below the first screen: their top edge is 2px under it, so nothing of them shows until the page is scrolled.
 - **The pension in the Leave card and in Step 2's lead is the amount at its first check** ("$351 a month from 60"), the same number the plan card shows. The total beside it is at 67, where that pension is worth $328 in today's dollars, because it rises 1.5% a year while prices rise 2.5%. So "That includes a pension of about $351" is the pension as it starts, not the exact part of the $3,026. The bar under the plan card shows $328.
 - **Roll It Over says nothing about coming back.** The request put the new-member line on Take It As Cash only. A rollover is also a withdrawal under the statute.
 - **"Leave early" is still in three sentences:** the page's description for search engines, About's first paragraph, and Step 2's line on a blank plan ("compares staying with leaving early"). The request renamed the two labels.
@@ -241,7 +252,7 @@ Each is one commit. Both test commands were run after every item.
 
 ## Choices I Made
 
-- **The two cards (High Pass):** the team wrote the lines. My choices: they sit between the sentence and the ruler, in a hairline box on the paper with the amount in the page's serif at 24px. On a phone the amount takes its own line so "a month from 67" stays whole. Each card carries its own Example tag. They print with the plan and the link does not. Lines the request did not cover: with no leaving date the Leave card is titled "If You Leave" and reads "Not set yet. Add when you might leave teaching in Step 2 to see it beside staying."; with 0 entered for new work Social Security is "from your other work" or left out; a plan that draws no pension says why with the plan card's own sentence ("A pension starts at 5 years of service credit."); a Stay pension that waits adds "from 60". The one-more-year line needs a pension to name, so it is left out when a year later there is still none. Step 2's heads-up and this line now share one test in the code.
+- **The two cards (High Pass):** the team wrote the lines. My choices: they sat between the sentence and the ruler at first and, since follow-up A, under the ruler, 10px clear of the marker's age tab, in a hairline box on the paper with the amount in the page's serif at 24px. On a phone the amount takes its own line so "a month from 67" stays whole. Each card carries its own Example tag. They print with the plan and the link does not. Lines the request did not cover: with no leaving date the Leave card is titled "If You Leave" and reads "Not set yet. Add when you might leave teaching in Step 2 to see it beside staying."; with 0 entered for new work Social Security is "from your other work" or left out; a plan that draws no pension says why with the plan card's own sentence ("A pension starts at 5 years of service credit."); a Stay pension that waits adds "from 60". The one-more-year line needs a pension to name, so it is left out when a year later there is still none. Step 2's heads-up and this line now share one test in the code.
 - **Step 2's lead (High Pass):** the team's sentence for a plan with a pension and a new job. For the other plans I kept its order: the total, then "That includes about $2,399 a month of Social Security from your new work.", then the sentence about the TRS account that the page already had. An unfinished Plan B has no total, so its lead is as it was. It says "by age 67" when the checks start later than the leaving age and "from age" when they start at once.
 - **The plan card sentence (High Pass):** the team's sentence goes on the last age checked, which is 85 unless every check starts later than that. Earlier ages use it without "which is 80% of the pay", so a card says where the target comes from once. A covered age ends ", so all of it is covered." The pay is "new" when the new job pays more than teaching did, since that is the pay the engine takes the target from, and "teaching" otherwise. Step 3's rows use the same sentences. Its chart is now "Income Against Your Target".
 - **Finished school years (High Pass):** school years run July through June. The line counts the months from the start to the end of last June and rounds to whole years, so an August 2019 start reads 7 in November 2026 and a January start counts its half year as one. It says "an" before April, August and October. It sits under the row that holds the box, full width, because the box's own column is too narrow for it. The Leave Teaching In hint keeps its second sentence, reworded so it does not point back at the new first one: "Your number puts you at age 33, with 10 years of service credit."
