@@ -47,7 +47,10 @@
 //      several switches it is the one nearest the ruler's age, and when the lead never switches it is the ruler's age.
 //      The table sets the two paths side by side at one age, the first age both have every check running, with a row
 //      for each step of the years before, a row at 85 and a row for the two totals, which equal the sum of the
-//      yearly figures. A second what-if picks the age Social Security starts (62, 67 or 70) for this table only.
+//      yearly figures. The table is inside a closed See Every Number disclosure, with a line on why the pension reads
+//      lower at later ages, and it prints open. Two boxes above it list what each path gives, each line true against
+//      the table. A second what-if picks the age Social Security starts (62, 67 or 70) for this table only, and it
+//      does not move the stop age.
 //      Everything is checked against calc.js, and parts add up to their total at the same age. The box takes whole
 //      ages from the year after Plan B leaves to 70 and nothing else. It is a what-if: it does not move the ruler, the
 //      plan cards or the summary, it does not mark the plan as changed, and it is not in the saved file. A line says
@@ -273,7 +276,10 @@ const evenRead = (page) => page.evaluate(() => {
     rows: [...fig.querySelectorAll('.even__row:not(.even__row--head)')].map((r) => ({ label: r.querySelector('.even__label').firstChild.textContent.replace(/\s+/g, ' ').trim(), both: flat(r.querySelector('.even__both')),
       key: r.classList.contains('is-key'), gap: r.classList.contains('is-gap'), shared: r.classList.contains('is-shared'), cells: [...r.querySelectorAll('.even__cell')].map(cell) })),
     claimLabel: flat(document.getElementById('l-claimAt')), claims: radios.map((n) => n.value), claim: (radios.find((n) => n.checked) || {}).value || '', claimHint: flat(document.getElementById('h-claimAt')),
-    cap: flat(document.getElementById('even-cap')), focusOnBox: document.activeElement === input,
+    cap: flat(document.getElementById('even-cap')), why: document.getElementById('even-why').hidden ? '' : flat(document.getElementById('even-why')), focusOnBox: document.activeElement === input,
+    all: (() => { const d = document.getElementById('even-all'), grid = document.getElementById('even-grid'), gives = fig.querySelector('.even__gives');
+      return { open: d.open, summary: flat(d.querySelector(':scope > summary')), gridSeen: grid.checkVisibility(), holdsGrid: d.contains(grid), holdsCaption: d.contains(document.getElementById('even-cap')) && d.contains(document.getElementById('even-why')),
+        holdsTableView: !!d.querySelector(':scope > details.tview #even-table'), belowBoxes: shown(d) && shown(gives) && d.getBoundingClientRect().top >= gives.getBoundingClientRect().bottom, tall: Math.round(d.querySelector(':scope > summary').getBoundingClientRect().height) }; })(),
   };
 });
 // The ages after the stop age at which a check starts on either path, in order. The last one is the shared age.
@@ -391,6 +397,12 @@ const evenCaption = (be, age) => {
   const { stay: S, leave: L } = be.at(age), own = be.claimAge === be.mine;
   return 'Today’s dollars. ' + (S.ss.monthly >= 0.5 || L.ss.monthly >= 0.5 ? `Social Security starts at ${be.claimAge}${own ? ', the age in Your Numbers.' : ' here.'}` : 'No Social Security is owed on either path at this stop age.')
     + ` The plans below use the ages you set in Your Numbers and Step 2${own ? '.' : `, with Social Security at ${be.mine}.`}`;
+};
+// The second caption line, inside See Every Number: why a pension reads lower at later ages, from the page's own two figures.
+const evenWhy = (be, age) => {
+  const { stay: S, leave: L } = be.at(age), raise = 1.5, infl = be.w.s.inflPct;
+  if (!S.hasPension && !L.hasPension) return '';
+  return `The pension reads ${infl > raise ? 'lower at later ages' : infl < raise ? 'higher at later ages' : 'the same at every age'} because it rises ${raise}% a year ${infl === raise ? 'and' : 'while'} prices here rise ${infl}%.`;
 };
 const dollars = (text) => Number((text.match(/\$([\d,]+)/) || ['', 'NaN'])[1].replace(/,/g, ''));
 const stripTiles = (page) => page.evaluate(() => {
@@ -2311,6 +2323,16 @@ try {
     check('same-age: the total row for the example equals the sum of the yearly figures from 47 through 85: $500,100 beside $481,400',
       egTotal.label === 'Total from 47 through 85' && same(egTotal.cells.map((c) => c.amt), totalWant(be, 47)) && egTotal.cells[0].amt === '$500,100' && egTotal.cells[1].amt === '$481,400'
       && yearly(be.at(47).stay, 47).length === 39, JSON.stringify(egTotal));
+    // The whole table is inside a closed disclosure, below the boxes.
+    check('same-age: the table is inside a closed disclosure titled See Every Number, below the two boxes, with its captions and the Table View',
+      !eg.all.open && eg.all.summary === 'See Every Number' && !eg.all.gridSeen && eg.all.holdsGrid && eg.all.holdsCaption && eg.all.holdsTableView && eg.all.belowBoxes && eg.all.tall >= 44, JSON.stringify(eg.all));
+    await page.click('#even-all > summary');
+    await settle(page);
+    const opened = await evenRead(page);
+    check('same-age: See Every Number opens the table, and changes nothing else in the comparison',
+      opened.all.open && opened.all.gridSeen && same({ ...opened, all: 0 }, { ...eg, all: 0 }), JSON.stringify(opened.all));
+    check('same-age: one caption line says why the pension reads lower at later ages, with the page\'s own 1.5% and 2.5%',
+      eg.why === 'The pension reads lower at later ages because it rises 1.5% a year while prices here rise 2.5%.' && eg.why === evenWhy(be, 47) && EXAMPLE.inflPct === 2.5 && TG.RULES.cola === 0.015, `"${eg.why}"`);
     const egDiffs47 = evenDiffs(eg, be, 47);
     check('same-age: every cell for the example at 47 matches calc.js run for that stop age', egDiffs47.length === 0, egDiffs47.join('\n'));
     check('same-age: the box takes ages from 34, the year after Plan B leaves, to 70, and says so',
@@ -2713,6 +2735,7 @@ try {
       if (seen.box !== String(b.age)) bad.unshift(`box "${seen.box}", calc.js says ${b.age}`);
       if (seen.say !== evenHeadline(b, b.age)) bad.push(`sentence "${seen.say}", not "${evenHeadline(b, b.age)}"`);
       if (seen.where !== evenWhere(b)) bad.push(`smaller line "${seen.where}", not "${evenWhere(b)}"`);
+      if (seen.why !== evenWhy(b, b.age)) bad.push(`pension line "${seen.why}", not "${evenWhy(b, b.age)}"`);
       if (!same(totalRow(seen).cells.map((c) => c.amt), totalWant(b, b.age))) bad.push(`totals ${JSON.stringify(totalRow(seen).cells.map((c) => c.amt))}, not ${JSON.stringify(totalWant(b, b.age))}`);
       if (seen.hint !== startHint(b)) bad.push(`line beside the box "${seen.hint}", not "${startHint(b)}"`);
       if (seen.min !== String(b.min)) bad.push(`range starts at ${seen.min}, not ${b.min}`);
@@ -2748,6 +2771,23 @@ try {
       stayOnly.rows[0].cells[0].text === `${beA.at(beA.age).stay.pension.service} teaching` && beA.at(beA.age).stay.hasNext === false && beA.at(beA.age).stay.stopAge === beA.age && evenDiffs(stayOnly, beA, beA.age).length === 0,
       JSON.stringify(stayOnly.rows[0].cells) + '\n' + evenDiffs(stayOnly, beA, beA.age).join('\n'));
 
+    // The line about the pension follows Yearly Inflation in Your Numbers, and is left out when neither path has a pension.
+    const whySeen = {};
+    for (const infl of [1, 1.5]) {
+      await loadPlan('even-infl', { ...EXAMPLE, inflPct: infl });
+      whySeen[infl] = (await evenRead(page)).why;
+    }
+    const greenData = { ...EXAMPLE, service: 1, leaveIn: 1 }, beGreen = breakEven(greenData);
+    await loadPlan('even-green', greenData);
+    await typeStop('32');
+    const green32 = await evenRead(page);
+    await typeStop('34');
+    const green34 = await evenRead(page);
+    check('same-age: the pension line reads "higher" with inflation at 1%, "the same at every age" at 1.5%, and is left out when neither path has a pension',
+      whySeen[1] === 'The pension reads higher at later ages because it rises 1.5% a year while prices here rise 1%.' && whySeen[1.5] === 'The pension reads the same at every age because it rises 1.5% a year and prices here rise 1.5%.'
+      && !beGreen.at(32).stay.hasPension && !beGreen.at(32).leave.hasPension && green32.why === '' && beGreen.at(34).stay.hasPension && green34.why === evenWhy(beGreen, 34) && /lower at later ages/.test(green34.why)
+      && evenDiffs(green32, beGreen, 32).length === 0 && boxProblems(green32, 32).length === 0, JSON.stringify([whySeen, green32.why, green34.why]) + '\n' + evenDiffs(green32, beGreen, 32).concat(boxProblems(green32, 32)).join('\n'));
+
     // -- Hidden, with a line saying what it needs.
     const what = 'Staying beside leaving, with work stopping at the same age, ';
     const needs = [
@@ -2781,7 +2821,7 @@ try {
       await phone.goto(PAGE_URL);
       await phone.waitFor(() => !!(window.fullCreditKY && document.getElementById('f-salary')));
       await phone.click('.stepbtn[data-step="2"]');
-      await phone.evaluate(() => { document.querySelector('#s2-even details').open = true; });
+      await phone.evaluate(() => { for (const d of document.querySelectorAll('#s2-even details')) d.open = true; });
       await settle(phone);
       const fit = await phone.evaluate(() => {
         const root = document.documentElement, fig = document.getElementById('s2-even'), box = fig.getBoundingClientRect();
@@ -2793,11 +2833,11 @@ try {
         });
         const table = document.getElementById('even-table'), stepper = document.querySelector('#s2-even .stepper').getBoundingClientRect();
         const [g1, g2] = [...fig.querySelectorAll('.even__give')].map((n) => n.getBoundingClientRect());
-        return { extra: root.scrollWidth - root.clientWidth, out, stacked: rows.every(Boolean), rows: rows.length, givesStacked: g2.top >= g1.bottom && Math.abs(g1.width - g2.width) < 1 && Math.abs(g1.left - g2.left) < 1, tableScrolls: table.scrollWidth - table.clientWidth, tapHeight: Math.round(stepper.height),
+        return { extra: root.scrollWidth - root.clientWidth, out, stacked: rows.every(Boolean), rows: rows.length, tableSeen: document.getElementById('even-grid').checkVisibility() && table.checkVisibility(), givesStacked: g2.top >= g1.bottom && Math.abs(g1.width - g2.width) < 1 && Math.abs(g1.left - g2.left) < 1, tableScrolls: table.scrollWidth - table.clientWidth, tapHeight: Math.round(stepper.height),
           pickHeight: Math.round(document.querySelector('#claim-seg label').getBoundingClientRect().height) };
       });
-      check(`same-age at ${width} wide: nothing scrolls sideways, the two boxes are stacked at one width, each label sits over two amounts side by side, and the buttons and the picker are 44px tall`,
-        fit.extra <= 0 && fit.out.length === 0 && fit.stacked && fit.givesStacked && fit.rows === 8 && fit.tapHeight >= 44 && fit.pickHeight >= 44, JSON.stringify(fit));
+      check(`same-age at ${width} wide, with See Every Number open: nothing scrolls sideways, the two boxes are stacked at one width, each label sits over two amounts side by side, and the buttons and the picker are 44px tall`,
+        fit.extra <= 0 && fit.out.length === 0 && fit.stacked && fit.tableSeen && fit.givesStacked && fit.rows === 8 && fit.tapHeight >= 44 && fit.pickHeight >= 44, JSON.stringify(fit));
       if (phone.errors.length) check(`same-age at ${width} wide: no page errors`, false, phone.errors.join('\n'));
       await phone.close();
     }
@@ -2813,7 +2853,7 @@ try {
       const head = (n) => { const c = getComputedStyle(n.querySelector('h4')); return [c.fontSize, c.fontWeight, c.fontFamily, c.color].join(' '); };
       const item = (n) => { const li = n.querySelector('li'); if (!li) return ''; const c = getComputedStyle(li); return [c.fontSize, c.fontWeight, c.color].join(' '); };
       return { count: boxes.length, sideBySide: Math.abs(a.top - b.top) < 1 && a.right <= b.left, sameSize: Math.abs(a.width - b.width) < 1 && Math.abs(a.height - b.height) < 1, sameStyle: style(boxes[0]) === style(boxes[1]) && head(boxes[0]) === head(boxes[1]) && item(boxes[0]) === item(boxes[1]),
-        underSentences: a.top >= document.getElementById('even-only').getBoundingClientRect().bottom, aboveTable: a.bottom <= document.getElementById('even-grid').getBoundingClientRect().top || !document.getElementById('even-grid').getClientRects().length };
+        underSentences: a.top >= document.getElementById('even-only').getBoundingClientRect().bottom, aboveTable: a.bottom <= document.getElementById('even-all').getBoundingClientRect().top };
     });
     check('same-age: on a laptop the two boxes sit side by side under the sentences, the same size and the same style',
       pairOf.count === 2 && pairOf.sideBySide && pairOf.sameSize && pairOf.sameStyle && pairOf.underSentences && pairOf.aboveTable, JSON.stringify(pairOf));
@@ -2823,7 +2863,7 @@ try {
       const cells = [...grid.querySelectorAll('.even__cell')].map((c) => [...c.querySelectorAll('.even__text, .even__amt, .even__parts li, .even__note')].map(flat));
       const tds = [...table.querySelectorAll('tbody td')].map(flat);
       return { gridRole: grid.getAttribute('role'), named: !!document.getElementById(grid.getAttribute('aria-labelledby')), rows: roles('row'), colHeads: roles('columnheader'), rowHeads: roles('rowheader'), cellCount: roles('cell'),
-        closed: !fig.querySelector('details').open, summary: flat(fig.querySelector('summary')), caption: flat(table.querySelector('caption')), heads: [...table.querySelectorAll('thead th')].map(flat),
+        closed: !fig.querySelector('details.tview').open, summary: flat(fig.querySelector('details.tview > summary')), caption: flat(table.querySelector('caption')), heads: [...table.querySelectorAll('thead th')].map(flat),
         rowNames: [...table.querySelectorAll('tbody th')].map(flat),
         labels: [...grid.querySelectorAll('.even__label')].map((n) => { const both = n.querySelector('.even__both'); return n.firstChild.textContent.trim() + (both ? '. ' + flat(both) : ''); }),
         // Every figure and phrase in a cell of the comparison must be in the matching cell of the table view.
@@ -2833,19 +2873,42 @@ try {
       tv.gridRole === 'table' && tv.named && tv.rows === 9 && tv.colHeads === 3 && tv.rowHeads === 8 && tv.cellCount === 16, JSON.stringify(tv));
     check('same-age: Table View holds the same rows and every amount, with the stop age in its caption',
       tv.closed && tv.summary === 'Table View' && same(tv.heads, ['What Is Compared', 'Stay Teaching', 'Leave For New Work']) && same(tv.rowNames, ['The path', ...tv.labels]) && tv.lost.length === 0
-      && tv.caption === 'Work stops at 47 in both columns. Today’s dollars. Social Security starts at 67, the age in Your Numbers. The plans below use the ages you set in Your Numbers and Step 2.'
+      && tv.caption === 'Work stops at 47 in both columns. Today’s dollars. Social Security starts at 67, the age in Your Numbers. The plans below use the ages you set in Your Numbers and Step 2. The pension reads lower at later ages because it rises 1.5% a year while prices here rise 2.5%.'
       && tv.rowNames[3] === 'Each month from 47 until the pension starts at 60. The same on both paths. Only savings pay until the pension starts at 60.' && tv.rowNames[7] === 'Total from 47 through 85', JSON.stringify(tv));
+    // On paper the table is open, though the disclosure is closed on screen. The browser's own print media first:
+    // the style sheet alone shows the closed box's contents.
     await desk.emulateMedia({ media: 'print' });
     await settle(desk);
     const paper = await desk.evaluate(() => {
-      const on = (sel) => { const n = document.querySelector(sel); return !!n && n.getClientRects().length > 0; };
+      const on = (sel) => { const n = document.querySelector(sel); return !!n && n.getClientRects().length > 0 && n.checkVisibility(); };
       const fig = document.getElementById('s2-even').getBoundingClientRect(), grid = document.getElementById('even-grid');
-      return { box: on('#s2-even .evenpick'), tableView: on('#s2-even details'), gives: on('#give-stay') && on('#give-leave'), grid: on('#even-grid'), say: on('#even-say'), where: on('#even-where'), only: on('#even-only'), cap: on('#even-cap'), title: on('#even-title'),
+      return { closedOnScreen: !document.getElementById('even-all').open, box: on('#s2-even .evenpick'), summary: on('#even-all > summary'), tableView: on('#s2-even details.tview'), gives: on('#give-stay') && on('#give-leave'), grid: on('#even-grid'),
+        rows: [...grid.querySelectorAll('.even__row')].filter((r) => r.checkVisibility() && r.getBoundingClientRect().height > 0).length, total: on('#even-grid .even__row.is-key'),
+        say: on('#even-say'), where: on('#even-where'), only: on('#even-only'), cap: on('#even-cap'), why: on('#even-why'), title: on('#even-title'),
         how: [...grid.querySelectorAll('.even__col span')].map((n) => n.textContent), inside: [...grid.querySelectorAll('.even__cell')].every((c) => c.getBoundingClientRect().right <= fig.right + 0.5) };
     });
     await desk.emulateMedia({});
-    check('same-age in print: the three sentences, the two boxes, the table and the caption print, the stop age is in the column heads, and the box and Table View do not print',
-      !paper.box && !paper.tableView && paper.gives && paper.grid && paper.say && paper.where && paper.only && paper.cap && paper.title && paper.inside && same(paper.how, ['Teach until 47', 'Teach until 33, then new work until 47']), JSON.stringify(paper));
+    check('same-age in print: the table prints open while it is closed on screen: all nine rows, the total row and both captions',
+      paper.closedOnScreen && paper.grid && paper.rows === 9 && paper.total && paper.cap && paper.why && paper.inside && !paper.summary, JSON.stringify(paper));
+    check('same-age in print: the three sentences and the two boxes print, the stop age is in the column heads, and the box, See Every Number and Table View do not print',
+      !paper.box && !paper.tableView && !paper.summary && paper.gives && paper.say && paper.where && paper.only && paper.title && same(paper.how, ['Teach until 47', 'Teach until 33, then new work until 47']), JSON.stringify(paper));
+    // Then the way the page itself gets ready for the printer: it opens the disclosure before printing and closes it
+    // after. One the reader had opened stays open.
+    const printing = await desk.evaluate(() => {
+      const d = document.getElementById('even-all'), out = { before: d.open };
+      window.dispatchEvent(new Event('beforeprint'));
+      out.during = d.open;
+      window.dispatchEvent(new Event('afterprint'));
+      out.after = d.open;
+      d.open = true;
+      window.dispatchEvent(new Event('beforeprint'));
+      window.dispatchEvent(new Event('afterprint'));
+      out.keptOpen = d.open;
+      d.open = false;
+      return out;
+    });
+    check('same-age in print: the page opens See Every Number before printing and closes it after, and one the reader opened stays open',
+      same(printing, { before: false, during: true, after: false, keptOpen: true }), JSON.stringify(printing));
     check('same-age: no page errors on the laptop', desk.errors.length === 0, desk.errors.join('\n'));
     await desk.close();
 

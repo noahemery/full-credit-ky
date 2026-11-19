@@ -570,7 +570,14 @@ p, li, dd { text-wrap: pretty; }
 .even__give li:first-child { border-top: 0; }
 .even__give li strong { font-weight: 600; }
 .even__none { margin-top: 14px; font-size: 15px; line-height: 1.4; color: var(--muted); }
-.even__grid { margin-top: 16px; }
+/* See Every Number: the whole table, closed until the reader asks for it. On paper it is open. */
+.evenall { margin-top: 16px; border-top: 1px solid var(--line); }
+.evenall > summary { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; font-size: 16px; font-weight: 600; cursor: pointer; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; list-style: none; border-radius: 4px; }
+.evenall > summary::-webkit-details-marker { display: none; }
+.evenall > summary::before { content: "+"; display: inline-block; width: 14px; text-align: center; }
+.evenall[open] > summary::before { content: "\2212"; }
+.evenall > summary:hover { text-decoration-thickness: 2px; }
+.even__grid { margin-top: 8px; }
 .even__row { display: grid; grid-template-columns: minmax(0, 1.1fr) repeat(2, minmax(0, 1fr)); gap: 4px 20px; padding-block: 12px; border-top: 1px solid var(--line); }
 .even__row--head { padding-top: 0; border-top: 0; }
 .even__col b { display: block; font: 700 17px/1.3 var(--display); font-variant-numeric: lining-nums; }
@@ -592,6 +599,7 @@ p, li, dd { text-wrap: pretty; }
 .even__row.is-key .even__amt b { font-size: 26px; line-height: 1.1; }
 .even__row.is-key + .even__row { border-top-color: var(--ink); }
 .even__cap { margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.45; color: var(--muted); }
+.even__why { margin-top: 6px; font-size: 14px; line-height: 1.45; color: var(--muted); }
 @media (max-width: 639px) {
   .evenneed { padding: 12px 16px; }
   .evenpick { grid-template-columns: minmax(0, 1fr); }
@@ -803,6 +811,11 @@ dialog[open] { display: flex; flex-direction: column; }
   .ways, .choices--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
   .tview > summary { display: none; }
   .tview > *:not(summary) { display: block; overflow: visible; }
+  /* See Every Number prints open. The page opens it before printing. This rule does the same where the browser lets a
+     style sheet show a closed box's contents, so the table is on paper either way. */
+  .evenall { border-top: 0; }
+  .evenall > summary { display: none; }
+  .evenall::details-content { content-visibility: visible; display: block; }
   /* On paper the ages in the table are plain numbers, not buttons. */
   .table .agebtn, .table .agebtn[aria-pressed="true"] { min-width: 0; min-height: 0; padding: 0; border: 0; background: none; color: #000; font-weight: inherit; }
   .f-ss { fill: url(#pat-ss); }
@@ -1124,13 +1137,18 @@ dialog[open] { display: flex; flex-direction: column; }
                 <div id="give-leave"></div>
               </section>
             </div>
-            <div class="even__grid" id="even-grid" role="table" aria-labelledby="even-title" aria-describedby="even-cap"></div>
-            <p class="even__cap" id="even-cap"></p>
-            <p class="sr" id="even-live" aria-live="polite"></p>
-            <details class="tview no-print">
-              <summary>Table View</summary>
-              <div id="even-table"></div>
+            <!-- The whole table, closed until asked for. It prints open. -->
+            <details class="evenall" id="even-all">
+              <summary>See Every Number</summary>
+              <div class="even__grid" id="even-grid" role="table" aria-labelledby="even-title" aria-describedby="even-cap"></div>
+              <p class="even__cap" id="even-cap"></p>
+              <p class="even__why" id="even-why"></p>
+              <details class="tview no-print">
+                <summary>Table View</summary>
+                <div id="even-table"></div>
+              </details>
             </details>
+            <p class="sr" id="even-live" aria-live="polite"></p>
           </figure>
           <div class="empty" id="s2-empty" hidden></div>
           <div class="stack" id="s2-main" hidden>
@@ -3978,8 +3996,16 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       : 'No Social Security is owed on either path at this stop age.') +
       ' The plans below use the ages you set in Your Numbers and Step 2' + (claim === mine ? '.' : ', with Social Security at ' + mine + '.');
     $('even-cap').textContent = cap;
+    /* Why a pension reads lower in the row at 85 than in the row it starts in: the page's own two figures. */
+    var raise = RULES.cola * 100, infl = num(D.s.inflPct), why = '';
+    if (S.hasPension || L.hasPension) {
+      why = 'The pension reads ' + (infl > raise ? 'lower at later ages' : (infl < raise ? 'higher at later ages' : 'the same at every age')) + ' because it rises ' + pctText(raise) + '% a year ' +
+        (infl === raise ? 'and prices here rise ' : 'while prices here rise ') + pctText(infl, 2) + '%.';
+    }
+    $('even-why').textContent = why;
+    show($('even-why'), !!why);
     fill($('even-table'), el('table', { class: 'table table--words' }, [
-      el('caption', { text: 'Work stops at ' + age + ' in both columns. ' + cap }),
+      el('caption', { text: 'Work stops at ' + age + ' in both columns. ' + cap + (why ? ' ' + why : '') }),
       el('thead', null, el('tr', null, [el('th', { scope: 'col', text: 'What Is Compared' })].concat(cols.map(function (c) { return el('th', { scope: 'col', text: c.name }); })))),
       el('tbody', null, [el('tr', null, [el('th', { scope: 'row', text: 'The path' })].concat(cols.map(function (c) { return el('td', { text: c.how }); })))].concat(rows.map(function (row) {
         return el('tr', { class: row.key ? 'is-total' : null }, [el('th', { scope: 'row', text: row.label + (row.both ? '. ' + row.both : '') }), el('td', { text: evenCellText(row.stay) }), el('td', { text: evenCellText(row.leave) })]);
@@ -4376,7 +4402,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     window.addEventListener('beforeprint', function () {
       printing = true;
       openedForPrint = [];
-      Array.prototype.forEach.call(document.querySelectorAll('details.tview'), function (dt) { if (!dt.open) { dt.open = true; openedForPrint.push(dt); } });
+      Array.prototype.forEach.call(document.querySelectorAll('details.tview, details.evenall'), function (dt) { if (!dt.open) { dt.open = true; openedForPrint.push(dt); } });
       drawCharts();
     });
     window.addEventListener('afterprint', function () {
