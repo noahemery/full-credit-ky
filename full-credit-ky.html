@@ -291,7 +291,7 @@ p, li, dd { text-wrap: pretty; }
   .bar__wide { display: none; }
   .bar__more { display: block; }
   .book { grid-template-columns: minmax(0, 1fr); margin-top: 8px; }
-  .cover { padding: 17px 16px 17px 36px; min-height: 0; }
+  .cover { padding: 12px 16px 12px 36px; min-height: 0; }
   .cover::before { width: 16px; }
   .plate { padding: 12px 15px 11px; border-radius: 11px; box-shadow: 0 0 0 4px #fdfdfb, 0 0 0 5.5px var(--ink); }
   .plate h1 { font-size: 33px; margin-bottom: 6px; }
@@ -1860,7 +1860,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     fedBracket: 12, balance: 4000, monthly: 100, returnPct: 6, targetPct: 80, drawPct: 4, plan: 'A'
   };
   /* The Built For line on the cover's label. It describes the example teacher above, so change the two together. */
-  var BUILT_FOR = 'Built for a Kentucky public school teacher in year 7, deciding whether to stay in the classroom.';
+  var BUILT_FOR = 'Built for a Kentucky public school teacher deciding whether to stay in the classroom. The example teacher has finished ' + EXAMPLE.service + ' school years.';
 
   /* What "New" and "Clear Example" start from: no personal numbers, only
      starting assumptions the teacher can change. The yearly return is one
