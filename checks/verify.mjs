@@ -32,7 +32,8 @@
 //      one-more-year line with and without a milestone, Plan B with no pay yet, no Plan B, and a blank plan.
 //  18. Wording from the reviewer's notes: the plan cards say what comes in, the target and where the target comes from,
 //      and nothing on the page calls the target what "you want". The service box asks for finished school years, and a
-//      line under it works that number out from the TRS start date without changing what was typed.
+//      line under it works that number out from the TRS start date without changing what was typed. Coming back to
+//      teaching (KRS 161.470) is said on the account cards, in What Leaving Changes, in Rules And Sources and the to-do list.
 
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -1745,6 +1746,58 @@ try {
     check('leave teaching in, left blank: the hint still says what 1 means', hintBlank === '1 means you leave after finishing this school year. Leave it blank if you plan to stay. Add a number of years to see Plan B.', hintBlank);
     // The engine agrees with the hint: leaving in 1 year adds exactly one year of service, the school year in progress.
     check('leave teaching in: in calc.js, 1 adds one year of service to the finished years entered', workOut({ ...EXAMPLE, leaveIn: 1 }).B.pension.service === EXAMPLE.service + 1 && workOut({ ...EXAMPLE, leaveIn: 0 }).B.pension.service === EXAMPLE.service);
+    // ---- Returning to teaching, from KRS 161.470.
+    const STAY = 'Your years stay in TRS while you are away. If you come back to a Kentucky classroom, they still count.';
+    const UNDER5 = 'Under 5 years, membership ends after more than 3 straight years away. If you come back without having taken a refund, those years are restored.';
+    const REPAY = 'If you come back, you return as a new member. After a year back you can repay the refund with interest to restore these years.';
+    const KRS = 'https://apps.legislature.ky.gov/law/statutes/statute.aspx?id=56063';
+    const account = async (name, data) => {
+      const f = path.join(tmp, name + '.json');
+      fs.writeFileSync(f, JSON.stringify({ app: 'full-credit-ky', version: 1, savedAt: '2026-11-01T12:00:00.000Z', isExample: false, data }, null, 2));
+      await openFile(page, f);
+      await page.waitFor((want) => JSON.stringify(window.fullCreditKY.snapshot().data) === want, { timeout: 4000 }, JSON.stringify(data)).catch(() => {});
+      await page.click('.stepbtn[data-step="2"]');
+      await settle(page);
+      return page.evaluate(() => {
+        const shown = (n) => !!n && n.getClientRects().length > 0, text = (id) => { const n = document.getElementById(id); return shown(n) ? n.textContent.replace(/\s+/g, ' ').trim() : ''; };
+        const card = (v) => document.querySelector(`input[name="acctChoice"][value="${v}"]`).closest('label');
+        return { leaveBack: text('acct-leave-back'), cashBack: text('acct-cash-back'), leaveCard: card('leave').textContent.replace(/\s+/g, ' '), cashCard: card('cash').textContent.replace(/\s+/g, ' '),
+          rollCard: card('rollover').textContent.replace(/\s+/g, ' '), notes: text('s2-account-notes'), rules: text('s2-rules'), shown: shown(document.getElementById('s2-account')) };
+      });
+    };
+    const vested = await account('return-vested', EXAMPLE);
+    check('returning, 5 years or more at leaving: the Leave It In TRS card says the years stay and still count', wOwn.B.pension.service >= 5 && vested.shown && vested.leaveBack === STAY && vested.leaveCard.includes(STAY), JSON.stringify(vested).slice(0, 400));
+    check('returning: the Take It As Cash card says you return as a new member and can repay after a year back', vested.cashBack === REPAY && vested.cashCard.includes(REPAY) && !vested.rollCard.includes('new member'), vested.cashCard);
+    check('returning: What Leaving Changes carries the under-5 rule with the restored years', vested.rules.includes(UNDER5), vested.rules);
+    const youngData = { ...EXAMPLE, entryYear: new Date().getFullYear() - 1, service: 1 }, wYoung5 = workOut(youngData), young5 = await account('return-young', youngData);
+    check('returning, under 5 years at leaving: the Leave It In TRS card does not promise the years, and the heads-up carries the under-5 rule',
+      wYoung5.B.pension.service === 4 && young5.leaveBack === '' && !young5.leaveCard.includes('still count') && young5.notes.includes(UNDER5) && young5.cashBack === REPAY, JSON.stringify(young5).slice(0, 500));
+    const alone = (source.match(/.{0,40}3 straight years away\.(?! If you come back without having taken a refund, those years are restored\.).{0,20}/g) || []);
+    check('returning: the under-5 sentence never stands without its second half, anywhere in the file', alone.length === 0 && source.split(UNDER5).length - 1 === 3, alone.join('\n') + ' | whole sentence found ' + (source.split(UNDER5).length - 1) + ' times');
+    // Rules And Sources: the three rules, the statute link, and the day they were reviewed.
+    await page.click('.foot [data-open="dlg-rules"]');
+    const ret = await page.evaluate(() => {
+      const h = [...document.querySelectorAll('#dlg-rules h3')].find((n) => n.textContent === 'Returning To Teaching'), list = h && h.nextElementSibling, src = document.getElementById('rules-return-source');
+      return { open: document.getElementById('dlg-rules').open, items: list ? [...list.querySelectorAll('li')].map((li) => li.textContent.trim()) : [], source: src ? src.textContent.replace(/\s+/g, ' ').trim() : '',
+        href: src && src.querySelector('a') ? src.querySelector('a').getAttribute('href') : '', target: src && src.querySelector('a') ? src.querySelector('a').getAttribute('rel') : '',
+        after: h && h.previousElementSibling && h.previousElementSibling.previousElementSibling ? h.previousElementSibling.previousElementSibling.textContent : '',
+        inSources: [...document.querySelectorAll('#dlg-rules .srclist a')].map((a) => a.getAttribute('href')) };
+    });
+    check('rules and sources: Returning To Teaching lists the three rules, after Leaving', ret.open && ret.after === 'Leaving' && same(ret.items, [
+      'With 5 years or more, your years stay in TRS while you are away. If you come back to a Kentucky classroom, they still count.', UNDER5,
+      'If you take a refund and come back, you return as a new member. After a year back you can repay the refund with interest to restore those years.']), JSON.stringify(ret.items));
+    check('rules and sources: the three rules link to KRS 161.470 and say they were reviewed November 18, 2026',
+      ret.href === KRS && ret.target === 'noopener noreferrer' && ret.source === 'Source for these three rules: Kentucky Revised Statutes 161.470 (apps.legislature.ky.gov, PDF). Reviewed November 18, 2026.' && ret.inSources.includes(KRS), JSON.stringify(ret));
+    await page.click('#dlg-rules [data-close]');
+    // The to-do list: only when the plan shown is leaving teaching.
+    const TODO = 'Ask TRS which account type applies if you return to teaching later.';
+    await account('return-vested', EXAMPLE);
+    const todo = async () => { await page.click('.stepbtn[data-step="3"]'); await settle(page); return page.evaluate(() => [...document.querySelectorAll('#s3-todo li')].map((li) => li.textContent.trim())); };
+    const todoA = await todo();
+    await showPlan(page, 'B');
+    const todoB = await todo();
+    check('to-do list: with Plan B shown it asks TRS which account type applies on a return, and with Plan A it does not', todoB.includes(TODO) && !todoA.includes(TODO), todoB.join('\n'));
+    await showPlan(page, 'A');
     check('wording: no page errors', page.errors.length === 0, page.errors.join('\n'));
     await page.close();
   } catch (err) { check('wording: ran to the end', false, err.stack || err); }
