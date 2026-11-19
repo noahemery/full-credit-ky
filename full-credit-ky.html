@@ -184,6 +184,24 @@ p, li, dd { text-wrap: pretty; }
 .say strong { font-weight: 600; }
 .next { margin-top: 6px; font-size: 15px; }
 
+/* Stay beside leave: two small cards under the big number. The amount is set like the number above it, smaller. */
+.paths { margin-top: 12px; }
+.paths__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.path { min-width: 0; padding: 9px 14px 11px; border: 1px solid var(--line); border-radius: var(--r-md); }
+.path__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 8px; }
+.path__head h2 { font: 600 14px/1.4 var(--font); }
+.path__big { margin-top: 1px; font-size: 14px; line-height: 1.3; color: var(--muted); }
+.path__big b { font: 700 24px/1.15 var(--display); font-variant-numeric: lining-nums tabular-nums; color: var(--ink); }
+.path__line { margin-top: 3px; font-size: 13.5px; line-height: 1.4; }
+.path__big + .path__line { margin-top: 2px; }
+.paths__go { margin-top: 6px; font-size: 14.5px; }
+/* Side by side on a phone the cards are narrow, so the amount takes a line of its own and "a month from 67" stays whole under it. */
+@media (max-width: 639px) {
+  .path { padding: 8px 12px 10px; }
+  .path__big b { display: block; }
+}
+@media (max-width: 359px) { .paths__grid { grid-template-columns: minmax(0, 1fr); } }
+
 /* The ruler is the control: slide the marker to the age you stop teaching. */
 .pick { --thumb: 30px; margin-top: auto; padding: 14px 0 20px; }
 @media (pointer: coarse) { .pick { --thumb: 44px; } }
@@ -620,7 +638,7 @@ dialog[open] { display: flex; flex-direction: column; }
   .meter .f-ss { fill: CanvasText; }
   .meter .f-ss-soft { fill: Canvas; stroke: CanvasText; }
   .stepbtn[aria-current="step"], .choice:has(input:checked), .plan.is-on { outline: 2px solid CanvasText; }
-  .card, .chart, .numbers, .strip, .caution, .book { border: 1px solid CanvasText; }
+  .card, .chart, .numbers, .strip, .caution, .book, .path { border: 1px solid CanvasText; }
   .caution { border-left-width: 3px; }
   .cover .marble { display: none; }
   /* The ruler keeps its own yellow and ink, which already contrast strongly. The marker gets a thin edge in the
@@ -658,7 +676,7 @@ dialog[open] { display: flex; flex-direction: column; }
   :root { --bg: #fff; --surface: #fff; --caution-soft: #fff; }
   /* 1px of room on the right: a box that ends exactly at the paper's margin loses its right border in the PDF. */
   body { font-size: 11pt; line-height: 1.45; background: #fff; padding-right: 1px; }
-  .skip, .bar__nav, .bar__short, .steps, .pager, .side, .tip, .todo__actions, .empty__actions, dialog, .filestatus, .seg, .agepick, .no-print, .foot__links, .pick, .next, #example-banner { display: none !important; }
+  .skip, .bar__nav, .bar__short, .steps, .pager, .side, .tip, .todo__actions, .empty__actions, dialog, .filestatus, .seg, .agepick, .no-print, .foot__links, .pick, .next, .paths__go, #example-banner { display: none !important; }
   .bar__full { display: inline; }
   .print-only { display: block; }
   .strip__plan { font-weight: 600; }
@@ -681,6 +699,11 @@ dialog[open] { display: flex; flex-direction: column; }
   .answer__num { font-size: 26pt; }
   .answer__unit, .say { font-size: 11pt; }
   .say { max-width: none; margin-top: 4px; }
+  .paths { margin-top: 8px; }
+  .path { padding: 6px 10px 8px; border-color: #999; break-inside: avoid; }
+  .path__head h2, .path__big, .path__line { font-size: 10pt; }
+  .path__big { color: #000; }
+  .path__big b { font-size: 14pt; }
   .stripbar { position: static; padding: 0; background: none; margin-top: 10px; }
   .strip { border: 1px solid #000; border-radius: 0; }
   .strip__cap { min-height: 0; padding: 4px 10px; }
@@ -810,6 +833,20 @@ dialog[open] { display: flex; flex-direction: column; }
           <p class="answer__prompt" id="hero-prompt" hidden></p>
           <p class="say" id="hero-say"></p>
           <p class="next" id="hero-next" hidden>Leaving for other work? <button type="button" class="linkbtn" data-go-step="2">Step 2 adds your new job and its Social Security.</button></p>
+        </div>
+        <!-- Staying beside leaving, each as monthly income once every check has started. Step 2 has the whole comparison. -->
+        <div class="paths" id="paths" hidden>
+          <div class="paths__grid">
+            <section class="path" id="path-stay" aria-labelledby="path-stay-title">
+              <div class="path__head"><h2 id="path-stay-title"></h2><span class="tag" data-example-tag hidden>Example</span></div>
+              <div id="path-stay-body"></div>
+            </section>
+            <section class="path" id="path-leave" aria-labelledby="path-leave-title">
+              <div class="path__head"><h2 id="path-leave-title"></h2><span class="tag" data-example-tag hidden>Example</span></div>
+              <div id="path-leave-body"></div>
+            </section>
+          </div>
+          <p class="paths__go"><button type="button" class="linkbtn" data-go-step="2">Compare in Step 2</button></p>
         </div>
         <div class="pick" id="pick" hidden>
           <label for="ruler-age">Slide the marker to the age you stop teaching. The flags mark your years of service.</label>
@@ -2884,8 +2921,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     return m.text;
   }
 
-  /* One more year: does it cross a service milestone, end a reduction, or change the salary average? */
-  function headsUp(which) {
+  /* One more year: does it cross a service milestone, end a reduction, or change the salary average?
+     Returns what changes, with the pension before and after, or null when nothing does. */
+  function oneMoreYear(which) {
     var e = which === 'B' ? D.B : D.A;
     if (!e) return null;
     var s = D.s, age = e.sepAge, p0 = e.pension, svc = p0.service;
@@ -2896,8 +2934,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     var p1 = TG.pensionAt(s, age + 1);
     if (p0.immediate && p0.cut > 0 && p1.immediate && p1.cut === 0) texts.push('Your early-retirement reduction ends.');
     if (D.tier <= 3 && p0.immediate && p1.immediate && p0.fasYears === 5 && p1.fasYears === 3) texts.push('Your final average salary uses your 3 highest salaries instead of 5.');
-    if (!texts.length) return null;
-    var paras = [P(null, (which === 'A' ? 'Teaching' : 'Staying') + ' one more year, to age {age} with {svc} of service credit: ' + texts.join(' '), { age: age + 1, svc: yrs(svc + 1) })];
+    return texts.length ? { e: e, age: age, p0: p0, p1: p1, svc: svc, texts: texts } : null;
+  }
+  function headsUp(which) {
+    var y = oneMoreYear(which);
+    if (!y) return null;
+    var e = y.e, age = y.age, p0 = y.p0, p1 = y.p1, svc = y.svc, texts = y.texts;
+    var paras =[P(null, (which === 'A' ? 'Teaching' : 'Staying') + ' one more year, to age {age} with {svc} of service credit: ' + texts.join(' '), { age: age + 1, svc: yrs(svc + 1) })];
     if (!p0.vested && p1.vested && p1.drawAge !== null) {
       paras.push(P(null, 'At 5 years you can leave your money in TRS and collect about {*amt} a month for life from age {draw}, or still take the refund. A refund ends your TRS membership.',
         { amt: usd(p1.monthly), draw: p1.drawAge }));
@@ -2995,9 +3038,57 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     return r;
   }
   /* The first page of the book: the big number, its sentence, and the ruler that sets the age. */
+  /* The two cards under the big number: staying until the age on the ruler, beside leaving at the age set in Step 2.
+     Each leads with the monthly income once every check has started, then says what it is made of. */
+  function pathBig(amount, age) { return el('p', { class: 'path__big' }, [el('b', { text: usd(amount) }), ' a month from ' + age]); }
+  function pathLine(tpl, v) { return P('path__line', tpl, v); }
+  function noPensionLine(e) {
+    if (!e.pension.vested) return 'A pension starts at 5 years of service credit.';
+    return e.mode === 'cash' ? 'The account is taken as cash, so no pension is drawn.' : 'The account is rolled over, so no pension is drawn.';
+  }
+  function renderPaths() {
+    var ready = D && D.ready;
+    show($('paths'), ready);
+    if (!ready) return;
+    var A = D.A, B = D.B, stay = [], leave = [];
+    $('path-stay-title').textContent = 'Stay Until ' + A.sepAge;
+    stay.push(pathBig(A.primary.total, A.allAge));
+    stay.push(A.hasPension
+      ? pathLine('Pension {p} a month' + (A.drawAge > A.sepAge ? ' from {d}.' : '.'), { p: usd(A.pensionMonthly), d: A.drawAge })
+      : pathLine(noPensionLine(A)));
+    fill($('path-stay-body'), stay);
+    if (!D.hasB) {
+      $('path-leave-title').textContent = 'If You Leave';
+      fill($('path-leave-body'), pathLine('Not set yet. Add when you might leave teaching in Step 2 to see it beside staying.'));
+      return;
+    }
+    $('path-leave-title').textContent = 'Leave At ' + B.sepAge;
+    if (D.bOpen) {
+      /* No pay after teaching yet, so there is no whole plan to total. Show what does not depend on a new job. */
+      if (B.hasPension) {
+        leave.push(pathBig(B.pensionMonthly, B.drawAge));
+        leave.push(pathLine('Pension only. Add your new job in Step 2 to see the full picture.'));
+      } else {
+        leave.push(pathLine(noPensionLine(B)));
+        leave.push(pathLine('Add your new job in Step 2 to see the full picture.'));
+      }
+    } else {
+      var ss = B.ss.monthly >= 0.5, work = B.hasNext ? 'your new work' : 'your other work';
+      leave.push(pathBig(B.primary.total, B.allAge));
+      if (B.hasPension) leave.push(pathLine('Pension {p} a month from {d}' + (ss ? ', plus Social Security from ' + work + '.' : '.'), { p: usd(B.pensionMonthly), d: B.drawAge }));
+      else leave.push(pathLine((ss ? 'Social Security from ' + work + '. ' : '') + noPensionLine(B)));
+    }
+    /* The same test as Step 2's heads-up: one more year crosses a milestone. */
+    var y = oneMoreYear('B');
+    if (y && y.p1.vested && y.p1.drawAge !== null && y.p1.monthly >= 0.5) {
+      leave.push(pathLine('Staying to {age} makes the pension {p}.', { age: B.sepAge + 1, p: usd(y.p1.monthly) }));
+    }
+    fill($('path-leave-body'), leave);
+  }
   function renderHero() {
     var ready = D && D.ready;
     show($('pick'), ready);
+    renderPaths();
     if (!ready) {
       show($('hero-line'), false);
       show($('hero-next'), false);

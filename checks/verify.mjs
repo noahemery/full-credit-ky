@@ -18,8 +18,9 @@
 //  12. Show The Example brings the example back from a blank page, and asks first when numbers are not saved.
 //  13. Nothing scrolls sideways at 320 or 390 wide, in any step, for the example, a blank page and four other teachers.
 //  14. The first screen: at 1366 by 650 the name, the Built For line, the for-education line, the big number, the sentence,
-//      the ruler, the summary strip and the step buttons are all on screen without scrolling. At 390 by 664 everything
-//      through the ruler is. A blank page shows its prompt in place of the number and hides the ruler. More works on a phone.
+//      the Stay and Leave cards and the ruler are all on screen without scrolling. At 390 by 664 everything through the
+//      amounts on the two cards is. A blank page shows its prompt in place of the number and hides the cards and the
+//      ruler, and on the laptop its summary strip and step buttons are on screen too. More works on a phone.
 //  15. The ruler: it and Step 1's chart, buttons and table stay in step both ways, and arrow keys move it one year.
 //      An ink tab under the marker says the age. From 320 to 1366 wide the flag that opens a full pension says so,
 //      and no flag touches another, the hint, the marker's focus ring or the end of the ruler. At the same widths
@@ -27,6 +28,8 @@
 //      mode nothing is left in ink on the black page.
 //  16. Ctrl+S and Cmd+S download the plan, the same as the Save button. About carries the line about the automated checks,
 //      and the name people read is "Full Credit".
+//  17. The Stay and Leave cards on the first page: the example against calc.js, the ruler moving the Stay card, the
+//      one-more-year line with and without a milestone, Plan B with no pay yet, no Plan B, and a blank plan.
 
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -983,7 +986,9 @@ try {
   // ------------------------------------------------------------------ 14. The first screen
   // A first-time visitor should see the answer without scrolling. The two sizes are a 768-tall laptop and a phone,
   // each with the browser's own bars taken off. "On screen" means wholly inside the window and not covered by anything.
-  // On the laptop that is everything down to the step buttons. On the phone it is everything through the ruler.
+  // With the example, on the laptop that is everything through the ruler: the Stay and Leave cards sit between the
+  // sentence and the ruler, so the summary strip now starts at the bottom edge. On the phone it is everything through
+  // the amounts on the two cards; the rest of the cards and the ruler follow below. A blank page has no cards.
   try {
     const sizes = [['a 1366 by 650 laptop screen', 1366, 650, false], ['a 390 by 664 phone screen', 390, 664, true]];
     for (const [label, width, height, mobile] of sizes) {
@@ -1012,15 +1017,23 @@ try {
           };
           const parts = [['the name', q('.plate h1')], ['the Built For line', q('#built-for')], ['the for-education line', q('#notice-top .bar__note')]];
           if (blank) parts.push(['the blank-state prompt', q('#hero-prompt')], ['the line saying what the page still needs', q('#hero-say')]);
-          else parts.push(['the big number', q('#hero-num')], ['its unit', q('#hero-unit')], ['the sentence', q('#hero-say')], ['the ruler\'s label', q('.pick label')], ['the ruler', q('.ruler'), 8], ['the age tab under the marker', q('#ruler-tab')]);
-          if (wide) parts.push(['the summary strip', q('#strip')], ['the step buttons', q('nav.steps')]);
+          else {
+            parts.push(['the big number', q('#hero-num')], ['its unit', q('#hero-unit')], ['the sentence', q('#hero-say')],
+              ['the Stay card\'s title', q('#path-stay-title')], ['the Leave card\'s title', q('#path-leave-title')],
+              ['the Stay card\'s amount', q('#path-stay .path__big b')], ['the Leave card\'s amount', q('#path-leave .path__big b')]);
+            if (wide) parts.push(['the Stay card', q('#path-stay')], ['the Leave card', q('#path-leave')], ['the link to Step 2', q('.paths__go button')],
+              ['the ruler\'s label', q('.pick label')], ['the ruler', q('.ruler'), 8], ['the age tab under the marker', q('#ruler-tab')]);
+          }
+          if (wide && blank) parts.push(['the summary strip', q('#strip')], ['the step buttons', q('nav.steps')]);
           const text = (s) => (q(s) ? q(s).textContent.replace(/\s+/g, ' ').trim() : null), shown = (s) => !!q(s) && q(s).getClientRects().length > 0;
           const cover = q('.cover').getBoundingClientRect(), leaf = q('.page').getBoundingClientRect(), bar = q('.bar__note').getBoundingClientRect(), nav = q('.bar__nav').getBoundingClientRect();
           const ruler = q('.ruler').getBoundingClientRect();
           return {
             vh, scrollY: window.scrollY, sideways: document.documentElement.scrollWidth - vw,
             problems: parts.map(([name, el, below]) => [name, onScreen(el, below)]).filter(([, why]) => why).map(([name, why]) => `${name} ${why}`),
-            room: Math.round(vh - (blank ? q('#hero-say').getBoundingClientRect().bottom : wide ? q('nav.steps').getBoundingClientRect().bottom : Math.max(ruler.bottom + 8, q('#ruler-tab').getBoundingClientRect().bottom))),
+            room: Math.round(vh - (blank ? (wide ? q('nav.steps') : q('#hero-say')).getBoundingClientRect().bottom : wide ? Math.max(ruler.bottom + 8, q('#ruler-tab').getBoundingClientRect().bottom)
+              : Math.max(q('#path-stay .path__big b').getBoundingClientRect().bottom, q('#path-leave .path__big b').getBoundingClientRect().bottom))),
+            cardsShown: shown('#paths'), stripTop: Math.round(q('#strip').getBoundingClientRect().top),
             name: text('.plate h1'), lede: text('.plate__lede'), builtFor: text('#built-for'), notice: text('#notice-top .bar__note strong'),
             num: text('#hero-num'), unit: text('#hero-unit'), say: text('#hero-say'), prompt: text('#hero-prompt'),
             numShown: shown('#hero-num'), promptShown: shown('#hero-prompt'), rulerShown: shown('.ruler'), nextShown: shown('#hero-next'),
@@ -1031,8 +1044,8 @@ try {
             wideShown: [...document.querySelectorAll('.bar__wide')].filter((b) => b.getClientRects().length).map((b) => b.textContent), moreShown: shown('#btn-more'),
           };
         }, state === 'a blank page', !mobile);
-        const through = mobile ? 'everything through the ruler' : 'everything down to the step buttons';
-        check(`first screen, ${state} on ${label}: ${state === 'the example' ? through : 'the label and the blank-state prompt'} is on screen`,
+        const through = mobile ? 'everything through the amounts on the Stay and Leave cards' : 'everything through the ruler';
+        check(`first screen, ${state} on ${label}: ${state === 'the example' ? through : mobile ? 'the label and the blank-state prompt' : 'the label, the blank-state prompt, the summary and the step buttons'} is on screen`,
           seen.scrollY === 0 && seen.problems.length === 0 && seen.sideways <= 0, seen.problems.join('\n') || JSON.stringify(seen));
         console.log(`      the last piece ends ${Math.abs(seen.room)}px ${seen.room >= 0 ? 'above' : 'below'} the bottom edge`);
         check(`first screen, ${state} on ${label}: the label holds the name, the two sentences and the Built For line`,
@@ -1069,7 +1082,7 @@ try {
           check(`first screen on ${label}: the step buttons stay under the summary and the example line stays on the first page`, moved.tabsInMain && moved.bannerInBook, JSON.stringify(moved));
         } else {
           check(`first screen, ${state} on ${label}: the prompt stands in place of the number and the ruler is hidden`,
-            seen.prompt === 'Add your numbers to see what your teaching years have earned.' && seen.promptShown && !seen.numShown && !seen.rulerShown && !seen.nextShown && seen.lead === ''
+            seen.prompt === 'Add your numbers to see what your teaching years have earned.' && seen.promptShown && !seen.numShown && !seen.rulerShown && !seen.cardsShown && !seen.nextShown && seen.lead === ''
             && seen.caption === 'Monthly income, in today’s dollars'
             && seen.say === 'The page still needs the year you were born, your years of service credit, the month and year you started in TRS and your yearly salary.', JSON.stringify(seen));
         }
@@ -1496,6 +1509,128 @@ try {
     check('Ctrl+S: no page errors', page.errors.length === 0, page.errors.join('\n'));
     await page.close();
   } catch (err) { check('Ctrl+S: ran to the end', false, err.stack || err); }
+
+  // ------------------------------------------------------------------ 17. The Stay and Leave cards on the first page
+  try {
+    const page = await openPage(browser);
+    const EXAMPLE = (await snapshot(page)).data;
+    // Each card as a teacher reads it: its title, its lines in order, and whether its Example tag shows.
+    const cards = (p = page) => p.evaluate(() => {
+      const shown = (n) => !!n && n.getClientRects().length > 0, flat = (n) => n.textContent.replace(/\s+/g, ' ').trim();
+      const card = (id) => { const c = document.getElementById(id), r = c.getBoundingClientRect(); return { title: flat(c.querySelector('h2')), lines: [...c.querySelectorAll('p')].map(flat), tag: shown(c.querySelector('[data-example-tag]')), top: Math.round(r.top), left: Math.round(r.left), right: Math.round(r.right) }; };
+      const host = document.getElementById('paths'), num = document.getElementById('hero-num').getBoundingClientRect(), pick = document.querySelector('.pick'), box = host.getBoundingClientRect();
+      return { shown: shown(host), stay: card('path-stay'), leave: card('path-leave'), link: flat(host.querySelector('.paths__go')), linkShown: shown(host.querySelector('.paths__go button')),
+        underNumber: shown(host) && box.top >= num.bottom, aboveRuler: shown(pick) && box.bottom <= pick.getBoundingClientRect().top + 1, inBook: !!document.querySelector('.book .page #paths') };
+    });
+    const loadPlan = async (name, data, isExample = false) => {
+      const file = path.join(tmp, name + '.json');
+      fs.writeFileSync(file, JSON.stringify({ app: 'full-credit-ky', version: 1, savedAt: '2026-11-01T12:00:00.000Z', isExample, data }, null, 2));
+      await openFile(page, file);
+      await page.waitFor((want) => JSON.stringify(window.fullCreditKY.snapshot().data) === want, { timeout: 4000 }, JSON.stringify(data)).catch(() => {});
+      await settle(page);
+      return workOut(data);
+    };
+    // Step 2's heads-up for Plan B, which the one-more-year line on the Leave card must agree with.
+    const headsUpB = async () => {
+      await page.click('.stepbtn[data-step="2"]');
+      await settle(page);
+      const on = await page.evaluate(() => [...document.querySelectorAll('#s2-lead .caution__title')].some((n) => /Plan B/.test(n.textContent)));
+      await page.click('.stepbtn[data-step="1"]');
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await settle(page);
+      return on;
+    };
+
+    // The example, against calc.js run here.
+    const w = workOut(EXAMPLE), eg = await cards();
+    check('cards, the example: two cards sit side by side under the big number and above the ruler, on the first page of the book',
+      eg.shown && eg.underNumber && eg.aboveRuler && eg.inBook && eg.stay.top === eg.leave.top && eg.stay.right < eg.leave.left, JSON.stringify(eg));
+    check('cards, the example: the Stay card gives the income once every check has started, then the pension',
+      eg.stay.title === 'Stay Until 55' && same(eg.stay.lines, [`${usd(w.A.primary.total)} a month from ${w.A.allAge}`, `Pension ${usd(w.A.pensionMonthly)} a month.`])
+      && same(eg.stay.lines, ['$3,529 a month from 55', 'Pension $3,342 a month.']), JSON.stringify(eg.stay));
+    const next = TG.pensionAt(w.s, w.B.sepAge + 1);
+    check('cards, the example: the Leave card gives the income once every check has started, then the pension and where the rest comes from',
+      eg.leave.title === `Leave At ${w.B.sepAge}` && w.B.sepAge === new Date().getFullYear() - EXAMPLE.birthYear + 3 && eg.leave.lines[0] === `${usd(w.B.primary.total)} a month from ${w.B.allAge}`
+      && eg.leave.lines[1] === `Pension ${usd(w.B.pensionMonthly)} a month from ${w.B.drawAge}, plus Social Security from your new work.` && w.B.hasNext && w.B.ss.monthly > 0, JSON.stringify(eg.leave));
+    check('cards, the example: one more year crosses a milestone, so the Leave card says what staying a year longer makes the pension, as Step 2\'s heads-up does',
+      eg.leave.lines.length === 3 && eg.leave.lines[2] === `Staying to ${w.B.sepAge + 1} makes the pension ${usd(next.monthly)}.` && next.monthly > w.B.pensionMonthly && (await headsUpB()), JSON.stringify(eg.leave));
+    check('cards, the example: both carry the Example tag, and the link under them reads "Compare in Step 2"', eg.stay.tag && eg.leave.tag && eg.link === 'Compare in Step 2' && eg.linkShown, JSON.stringify(eg));
+    // The Stay card follows the ruler.
+    await page.evaluate(() => document.getElementById('ruler-age').focus());
+    await page.press('ArrowRight');
+    await settle(page);
+    const moved = await cards(), w56 = workOut({ ...EXAMPLE, retireAge: 56 });
+    check('cards: the Stay card follows the ruler, and the Leave card does not move', moved.stay.title === 'Stay Until 56' && moved.stay.lines[0] === `${usd(w56.A.primary.total)} a month from ${w56.A.allAge}`
+      && moved.stay.lines[1] === `Pension ${usd(w56.A.pensionMonthly)} a month.` && same(moved.leave.lines, eg.leave.lines), JSON.stringify(moved));
+    await page.press('ArrowLeft');
+    await settle(page);
+    // The link goes to Step 2.
+    await page.click('.paths__go button');
+    await settle(page);
+    check('cards: "Compare in Step 2" opens Step 2', (await snapshot(page)).step === 2 && await page.evaluate(() => document.activeElement.id === 'step-2-title'));
+    await page.click('.stepbtn[data-step="1"]');
+    await page.evaluate(() => window.scrollTo(0, 0));
+
+    // A year that crosses no milestone: leaving with 11 years. No line on the card, and no heads-up in Step 2.
+    const wPlain = await loadPlan('cards-plain', { ...EXAMPLE, leaveIn: 4 }), plain = await cards();
+    check('cards, no milestone in the next year: the Leave card has no one-more-year line, and Step 2 has no heads-up for Plan B',
+      plain.leave.title === `Leave At ${wPlain.B.sepAge}` && plain.leave.lines.length === 2 && !plain.leave.lines.some((l) => /Staying to/.test(l)) && !(await headsUpB())
+      && plain.leave.lines[0] === `${usd(wPlain.B.primary.total)} a month from ${wPlain.B.allAge}`, JSON.stringify(plain.leave));
+    check('cards, a teacher\'s own plan: no Example tag on either card', !plain.stay.tag && !plain.leave.tag, JSON.stringify(plain));
+
+    // Plan B with no pay entered: the pension only, with the line that asks for the new job.
+    const wOpen = await loadPlan('cards-open', { ...EXAMPLE, nextPayB: null }), open = await cards();
+    check('cards, no new-job pay yet: the Leave card shows the pension only and says so',
+      open.leave.title === `Leave At ${wOpen.B.sepAge}` && open.leave.lines[0] === `${usd(wOpen.B.pensionMonthly)} a month from ${wOpen.B.drawAge}` && open.leave.lines[0] === '$351 a month from 60'
+      && open.leave.lines[1] === 'Pension only. Add your new job in Step 2 to see the full picture.' && !open.leave.lines.some((l) => /Social Security/.test(l))
+      && open.leave.lines[2] === `Staying to ${wOpen.B.sepAge + 1} makes the pension ${usd(next.monthly)}.` && same(open.stay.lines, eg.stay.lines), JSON.stringify(open.leave));
+    // Under 5 years at leaving and no pay yet: no pension to show, and the year that reaches 5 is named.
+    const young = { ...EXAMPLE, entryYear: new Date().getFullYear() - 1, service: 1, nextPayB: null }, wYoung = await loadPlan('cards-young', young), early = await cards();
+    const vests = TG.pensionAt(wYoung.s, wYoung.B.sepAge + 1);
+    check('cards, under 5 years at leaving and no pay yet: no amount, the 5-year rule, and what one more year would make the pension',
+      wYoung.B.pension.service === 4 && !wYoung.B.hasPension && same(early.leave.lines, ['A pension starts at 5 years of service credit.', 'Add your new job in Step 2 to see the full picture.', `Staying to ${wYoung.B.sepAge + 1} makes the pension ${usd(vests.monthly)}.`])
+      && vests.vested && vests.monthly > 0, JSON.stringify(early.leave));
+    // No new work at all (0 entered): the plan is whole, and Social Security is not put down to a new job.
+    const wZero = await loadPlan('cards-zero', { ...EXAMPLE, nextPayB: 0 }), zero = await cards();
+    check('cards, 0 entered for new work: the Leave card totals the plan and does not speak of a new job',
+      zero.leave.lines[0] === `${usd(wZero.B.primary.total)} a month from ${wZero.B.allAge}` && zero.leave.lines[1] === `Pension ${usd(wZero.B.pensionMonthly)} a month from ${wZero.B.drawAge}.` && !/new work|new job/.test(zero.leave.lines.join(' ')), JSON.stringify(zero.leave));
+    // No leaving date: the Stay card stands, and the Leave card says how to fill it.
+    const wStay = await loadPlan('cards-stay', { ...EXAMPLE, leaveIn: null, nextPayB: null }), alone = await cards();
+    check('cards, no leaving date: the Stay card stands and the Leave card says it is not set yet',
+      alone.shown && alone.stay.lines[0] === `${usd(wStay.A.primary.total)} a month from ${wStay.A.allAge}` && alone.leave.title === 'If You Leave'
+      && same(alone.leave.lines, ['Not set yet. Add when you might leave teaching in Step 2 to see it beside staying.']), JSON.stringify(alone));
+    const oddCards = await oddText(page, 1);
+    check('cards: no NaN, undefined or broken amount in any of these', oddCards.length === 0, oddCards.join('\n'));
+
+    // A blank plan: both cards are hidden until Step 1 has its numbers, then they come back.
+    await loadPlan('cards-blank', BLANK);
+    const none = await cards();
+    check('cards, a blank plan: both cards and the link are hidden while Step 1 is missing numbers', !none.shown && !none.linkShown, JSON.stringify(none));
+    await loadPlan('cards-partly', { ...BLANK, birthYear: 1990, service: 11, entryMonth: 8, entryYear: 2015 });
+    check('cards, four of the five numbers in: still hidden', !(await cards()).shown);
+    const wFilled = await loadPlan('cards-filled', { ...BLANK, birthYear: 1990, service: 11, entryMonth: 8, entryYear: 2015, salary: 60000 }), filled = await cards();
+    check('cards, Step 1 filled in: the cards appear, with the age the page picked', filled.shown && filled.stay.title === `Stay Until ${wFilled.s.retireAge}`
+      && filled.stay.lines[0] === `${usd(wFilled.A.primary.total)} a month from ${wFilled.A.allAge}` && filled.leave.title === 'If You Leave', JSON.stringify(filled));
+
+    // Side by side down to 360 wide, stacked below that, and never wider than the page.
+    for (const width of [1366, 390, 360, 359, 320]) {
+      const p = await browser.newPage({ width, height: 700, mobile: width < 700 });
+      await p.goto(PAGE_URL);
+      await p.waitFor(() => !!(window.fullCreditKY && document.getElementById('f-salary')));
+      await settle(p);
+      const at = await cards(p), fit = await p.evaluate(() => {
+        const leaf = document.querySelector('.page').getBoundingClientRect();
+        return { sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          inside: [...document.querySelectorAll('.path')].every((c) => c.getBoundingClientRect().left >= leaf.left && c.getBoundingClientRect().right <= leaf.right + 0.5 && c.scrollWidth <= c.clientWidth),
+          amountsWhole: [...document.querySelectorAll('.path__big b')].every((b) => b.getClientRects().length === 1) };
+      });
+      const beside = at.stay.top === at.leave.top && at.stay.right < at.leave.left, stacked = at.leave.top > at.stay.top && at.leave.left === at.stay.left;
+      check(`cards at ${width} wide: ${width >= 360 ? 'side by side' : 'stacked'}, inside the page, each amount on one line`, (width >= 360 ? beside : stacked) && fit.inside && fit.amountsWhole && fit.sideways <= 0, JSON.stringify({ ...fit, stay: at.stay, leave: at.leave }));
+      await p.close();
+    }
+    check('cards: no page errors', page.errors.length === 0, page.errors.join('\n'));
+    await page.close();
+  } catch (err) { check('cards: ran to the end', false, err.stack || err); }
 } finally {
   await browser.close();
   fs.rmSync(tmp, { recursive: true, force: true });
