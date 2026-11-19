@@ -1,18 +1,43 @@
 # Full Credit KY: Build Notes
 
-Written November 12, 2026. The build was stopped early at the team's request, so this file records an unfinished job. Read "Where I Stopped" first. Updated later the same day, after the team's fix to the final average salary went into the page, and again after the save and open checks were written and run. Updated November 13 after the New and Open checks and the other-teacher loads, and again that day after the nine fixes from that report. Updated once more on November 13 from the git log, after Step 3 was cut short by a usage limit. Updated that evening after Step 4, the notebook top, which is on the branch `notebook-top`. Updated again after Step 5, the team's decisions and the rest of the visual check, on the same branch.
+Written November 12, 2026. The build was stopped early at the team's request, so this file records an unfinished job. Read "Where I Stopped" first. Updated later the same day, after the team's fix to the final average salary went into the page, and again after the save and open checks were written and run. Updated November 13 after the New and Open checks and the other-teacher loads, and again that day after the nine fixes from that report. Updated once more on November 13 from the git log, after Step 3 was cut short by a usage limit. Updated that evening after Step 4, the notebook top, which is on the branch `notebook-top`. Updated again after Step 5, the team's decisions and the rest of the visual check, on the same branch. Updated November 18 after the high pass on a reviewer's notes, on the branch `feedback/high-pass`.
 
 ## Where I Stopped
 
-Updated November 13, 2026, at the end of Step 5. The work is on the branch `notebook-top`, pushed and not merged into `main`. `main` is still the page as it was after Step 3.
+Updated November 18, 2026, at the end of the high pass. The work is on the branch `feedback/high-pass`, cut from `main` at `868851f` and not merged. When this session began `main` already held Steps 4 and 5. The tag `v1.0-pre-feedback` marks `868851f`, the page before the reviewer's notes, and exists only on this machine.
 
 **Done**
 
-- `full-credit-ky.html` is one self-contained file (about 232 KB). Line 1 is the copyright comment. `calc.js` is inlined unchanged between the `ENGINE START` and `ENGINE END` comments; a script compared the two at the end of Step 5 and they match. `calc.js` and `test.js` were not touched.
+- `full-credit-ky.html` is one self-contained file (about 250 KB). Line 1 is the copyright comment. `calc.js` is inlined unchanged between the `ENGINE START` and `ENGINE END` comments; a script compared the two after every item of the high pass and they match. `calc.js` and `test.js` were not touched.
 - `node test.js` passes: 105 passed, 0 failed.
-- `node checks/verify.mjs` runs 375 checks in headless Chrome and all pass. It takes under a minute.
+- `node checks/verify.mjs` runs 443 checks in headless Chrome and all pass. It takes about a minute.
 - The example still matches the wiring check, tested on every run: pension $3,342, income wanted $3,467, savings $187, $0 left at 55, $789 left at 85, $505 more a month covers it.
 - No network requests, no browser storage, and the Content-Security-Policy tag is unchanged. The marbled texture is an SVG filter inside the file.
+
+**High Pass, Finished: A Reviewer's Notes**
+
+Nine items, one commit each, copy and display only. Both test commands passed before and after every commit. No item was skipped or reverted.
+
+1. **First-screen cards** (`fc89472`). Two small cards under the big number. "Stay Until 55": "$3,529 a month from 55", then "Pension $3,342 a month." "Leave At 33": "$3,026 a month from 67", then "Pension $351 a month from 60, plus Social Security from your new work.", then "Staying to 34 makes the pension $466." when one more year crosses a milestone. With no pay entered for Plan B the Leave card shows the pension and "Pension only. Add your new job in Step 2 to see the full picture." "Compare in Step 2" sits under both. Hidden while Step 1 is missing numbers. Side by side from 360 wide, stacked below.
+2. **Step 2 lead** (`4bd30f7`). The Leave half gives the total first, then the pension and Social Security inside it.
+3. **Plan cards name the target** (`f451b6d`). "At 85 this plan brings in $2,677 a month. The target is $3,467, which is 80% of the $52,000 teaching pay, so $789 is left to plan for." "You want" is gone wherever it meant the target.
+4. **Finished school years** (`c484c6e`). A new hint on Years Of Service Credit, a check line under it worked out from the TRS start date, and a new hint on Leave Teaching In.
+5. **Returning to teaching** (`64e1aaa`). Three rules from KRS 161.470 on the account cards, in What Leaving Changes, in Rules And Sources and in the to-do list.
+6. **A waiting pension's start age** (`fcc89c8`). One line under What The Page Simplifies.
+7. **Inflation row** (`2ac42ee`). When the pension waits, How This Pension Is Figured has a row for what inflation takes over the wait, so the rows add up.
+8. **Typing ends the example** (`49eded7`). The ruler does not.
+9. **Plan B: Leave Teaching** (`ba67e11`). In all six places, print included.
+
+What I chose inside those items is under "Choices I Made", each marked High Pass.
+
+**What The High Pass Changed About The First Screen**
+
+The two cards take about 165px on a laptop and 230px on a phone, so the first screen holds less than the team's Step 3 and Step 4 goal.
+
+- **1366 by 650 laptop, the example.** Before: everything down to the step buttons, with 47px to spare. After: everything through the ruler and its age tab, with 82px to spare. The summary strip starts at the bottom edge: its caption shows and its amounts are below.
+- **390 by 664 phone, the example.** Before: everything through the ruler, with 9px to spare. After: the number, its sentence, and both cards as far as their amounts, with 70px to spare. The rest of the cards and the ruler follow below.
+- **A blank plan** has no cards, so it is as it was.
+- The two first-screen checks were rewritten to hold the page to what is true now. They did not change for any other reason.
 
 **Step 5, Part A, Finished: The Team's Decisions**
 
@@ -101,14 +126,31 @@ All taken from the page as it is at the end of Step 5 (`709328c`), in `screensho
 - **Paper.** The PDFs were read page by page. No one has printed one.
 - **Whole steps at 320 and at tablet widths.** At 320, 360, 768, 1024, 1100 and 1240 wide the checks and pictures cover the ruler, the strip and the three ways, not every card of every step.
 - **A teacher with the service note, printed.**
-- **The first screen for teachers other than the example on a phone.** With the example, everything through the age tab ends 9px above the bottom of a 390 by 664 screen. A longer sentence (a reduced pension has two more) pushes the ruler below it. The check covers the example only.
+- **The first screen for teachers other than the example.** The checks cover the example and a blank plan. A longer sentence (a reduced pension has two more) or a pension that waits (one more line) pushes the cards and the ruler further down.
+- **The high pass on real devices.** Chrome only, as before. The new cards, the check line under the service box and the account cards were read in screenshots at 1280, 1366, 390 and 320 wide, and the printed plan as a PDF (13 pages, as before). No one has used them on a phone, with a screen reader or in a real high contrast theme. The cards have a border rule for high contrast mode that was written and not looked at.
+- **The two reviewer agents** (teacher and judge) were not run on the high pass.
+- **KRS 161.470 was read once,** on November 18, 2026, as the PDF the legislature serves (effective March 31, 2025). TRS's own pages on returning to work were not read. The three rules say what the statute says. Which account type a returning teacher lands in is not in that section, which is why the to-do list sends the teacher to TRS.
 - **The test driver `checks/cdp.mjs` has no self-test of its own.** The 375 checks exercise it.
 - **Input ranges are my own first choices,** and have not been checked against a sweep of `calc.js`.
 - **This file is not the full record yet.** The exact prompts and replies still need to be added for the finalist requirement.
 
 **For The Team To Decide**
 
-1. **Merge `notebook-top` into `main`, or not.** Still open.
+Open after the high pass:
+
+- **Merge `feedback/high-pass` into `main`, or not.** Nothing was merged. `v1.0-pre-feedback` is the way back.
+- **The first screen now holds less** (see above). The other order, with the ruler above the cards, would keep the ruler on a phone's first screen and put the cards under it. The request said "below the big number", so the cards are above the ruler.
+- **The pension in the Leave card and in Step 2's lead is the amount at its first check** ("$351 a month from 60"), the same number the plan card shows. The total beside it is at 67, where that pension is worth $328 in today's dollars, because it rises 1.5% a year while prices rise 2.5%. So "That includes a pension of about $351" is the pension as it starts, not the exact part of the $3,026. The bar under the plan card shows $328.
+- **Roll It Over says nothing about coming back.** The request put the new-member line on Take It As Cash only. A rollover is also a withdrawal under the statute.
+- **"Leave early" is still in three sentences:** the page's description for search engines, About's first paragraph, and Step 2's line on a blank plan ("compares staying with leaving early"). The request renamed the two labels.
+- **"Built for a Kentucky public school teacher in year 7."** By the new hint the example teacher has finished 7 school years and is in the eighth.
+- **"Income Wanted" is still the label** on the summary, the Step 3 box and the chart keys, while the sentences now say "the target".
+- **When the pension waits, two links to Step 2 sit close together:** "Leaving for other work? Step 2 adds your new job and its Social Security." above the cards and "Compare in Step 2" below them.
+- **The footer and the top of Rules And Sources still say "checked November 12, 2026".** Only the three returning rules were read on November 18, and they say so.
+
+From Step 5:
+
+1. **Merge `notebook-top` into `main`, or not.** Done by the team before the high pass: `main` is at `868851f`.
 2. **"More than 300 browser checks."** True today at 375, and a check fails if it stops being true. If checks are ever removed, the sentence in About has to move with them.
 3. **Between 1080 and 1239 wide Step 3's three cards stack.** Side by side they were under 200px each. If the team would sooner keep three across there, the Your Numbers column has to give up width.
 
@@ -176,6 +218,8 @@ Each is one commit. Both test commands were run after every item.
 
 11. "Step 5: decisions from your Step 4 report, then finish checking the new look." New session, same branch, no sub-agents, `calc.js` frozen, no taste skill. Part A, ten items, one commit each: (1 to 4) keep the Social Security comparison where it is, keep the strip's small lines hidden on a phone, keep the strip's words, keep the Built For line for every teacher; (5) people read "Full Credit" everywhere and the browser tab becomes "Full Credit: Kentucky Teacher Pension Planner", with file names and the app id unchanged; (6) replace the About line about hand-worked cases with one about automated checks, word for word; (7) heads-ups and refund notes stop using amber: a 3px ink left border, a pale gray background, a small warning icon and a bold lead-in, still standing out from ordinary notes, with contrast checked; (8) a small ink tab with the chosen age, attached to the marker and hanging under the ruler, readable at every position, not covering tick numbers or milestone words; (9) the milestone that opens a full pension always shows its reason, never colliding with other flags or running past the ruler, and a new hint; (10) the strip caption becomes "Monthly income at 58, in today's dollars". Part B: take and read a list of screenshots (Steps 1 to 3 at 390, both dialogs at 390 and 1366, the unfinished Plan B card, the Save More over-the-limits sentence, a blank plan at both sizes, the printed plan as a PDF), fix what looks off, and check keyboard reach, focus rings, contrast on the desk gray and the ruler in high contrast mode. Both test commands after each part, update this file, commit, push, do not merge. Result: Part A, all ten done in seven commits. Part B, every picture on the list taken and read, and five commits of fixes: the strip's labels on a narrow phone, the printed plan's right borders and its unfinished Plan B, the Save More table, three things on a phone (the step buttons, the blank-plan buttons, the license text) and the keyboard and high contrast pass. `verify.mjs` went from 316 to 375 checks, all passing, with `test.js` still at 105. What is still unchecked is under "Where I Stopped".
 
+12. "Safety setup, then nine edits" from a reviewer's notes, November 18. Before any edit: confirm a clean tree on `main`, tag the commit `v1.0-pre-feedback`, and work on a new branch `feedback/high-pass`. Never commit to `main`, merge, force-push, move a tag or rewrite history. One commit per item, both test commands after each, and after two failed tries revert that item and go on. Copy and display only, with `calc.js` and the inlined engine untouched. The items: (1) two compact cards under the big number, Stay Until and Leave At, with the words for each line, a one-more-year line on the same test as Step 2's heads-up, a pension-only state, a link to Step 2, hidden while Step 1 is missing numbers; (2) Step 2's lead with the total first and then its parts, word for word; (3) the plan card sentence at 85, word for word, and no "you want" for the target; (4) a new hint for Years Of Service Credit, a computed check line under it, and a hint for Leave Teaching In; (5) returning to teaching from KRS 161.470, in five places; (6) one line under What The Page Simplifies; (7) an inflation row in How This Pension Is Figured when the pension waits; (8) typing in any Your Numbers box clears the example, the ruler does not; (9) rename Plan B to "Plan B: Leave Teaching". Add tests for the cards and the check line, update any check that matches old text, run everything once more, report, and do not merge. Result: all nine done in nine commits, none skipped or reverted. `verify.mjs` went from 375 to 443 checks, all passing, with `test.js` at 105. Three older checks changed: the two first-screen fit checks (the cards take the room), the two Step 2 lead checks (the new word order) and the "Clear Example asks first" check (typing now ends the example, so it uses the ruler). A tenth commit holds this file.
+
 ## What The Team Changed
 
 - Replaced `calc.js` and `test.js` with the final average salary fix. The tests went from 102 to 104 checks.
@@ -183,6 +227,7 @@ Each is one commit. Both test commands were run after every item.
 - Added `CLAUDE.md` with the hard rules, the engine rules, the new wiring numbers, the tone rules and the working steps.
 - Added a Stop hook that runs `node test.js`, two reviewer agents and a `.gitignore` (`.claude/` and `.gitignore`).
 - Decided the nine fixes of November 13 and wrote four of them word for word: the engine edit and its test lines, the Plan B line, the service note and the three lines under What The Page Simplifies.
+- Wrote the nine items of the high pass from a reviewer's notes, most of them word for word: the lines on the two cards, Step 2's lead, the plan card sentence, the three hints, the returning-to-teaching sentences with their source, the simplification line, the inflation row's label, and Plan B's new name.
 - Answered the eight open points from Step 4 (listed under "The Team Decided") and wrote four things word for word for Step 5: the browser tab title, the About line about automated checks, the ruler's hint and the strip caption.
 
 ## What I Built
@@ -196,6 +241,14 @@ Each is one commit. Both test commands were run after every item.
 
 ## Choices I Made
 
+- **The two cards (High Pass):** the team wrote the lines. My choices: they sit between the sentence and the ruler, in a hairline box on the paper with the amount in the page's serif at 24px. On a phone the amount takes its own line so "a month from 67" stays whole. Each card carries its own Example tag. They print with the plan and the link does not. Lines the request did not cover: with no leaving date the Leave card is titled "If You Leave" and reads "Not set yet. Add when you might leave teaching in Step 2 to see it beside staying."; with 0 entered for new work Social Security is "from your other work" or left out; a plan that draws no pension says why with the plan card's own sentence ("A pension starts at 5 years of service credit."); a Stay pension that waits adds "from 60". The one-more-year line needs a pension to name, so it is left out when a year later there is still none. Step 2's heads-up and this line now share one test in the code.
+- **Step 2's lead (High Pass):** the team's sentence for a plan with a pension and a new job. For the other plans I kept its order: the total, then "That includes about $2,399 a month of Social Security from your new work.", then the sentence about the TRS account that the page already had. An unfinished Plan B has no total, so its lead is as it was. It says "by age 67" when the checks start later than the leaving age and "from age" when they start at once.
+- **The plan card sentence (High Pass):** the team's sentence goes on the last age checked, which is 85 unless every check starts later than that. Earlier ages use it without "which is 80% of the pay", so a card says where the target comes from once. A covered age ends ", so all of it is covered." The pay is "new" when the new job pays more than teaching did, since that is the pay the engine takes the target from, and "teaching" otherwise. Step 3's rows use the same sentences. Its chart is now "Income Against Your Target".
+- **Finished school years (High Pass):** school years run July through June. The line counts the months from the start to the end of last June and rounds to whole years, so an August 2019 start reads 7 in November 2026 and a January start counts its half year as one. It says "an" before April, August and October. It sits under the row that holds the box, full width, because the box's own column is too narrow for it. The Leave Teaching In hint keeps its second sentence, reworded so it does not point back at the new first one: "Your number puts you at age 33, with 10 years of service credit."
+- **Returning to teaching (High Pass):** I read the statute before putting a review date on the page. The "years stay" sentence is a second paragraph inside the Leave It In TRS card and shows only with 5 years or more at leaving. The new-member sentence is inside Take It As Cash. Rules And Sources has its own Returning To Teaching section after Leaving, with the link and the date on one line under it, and the link is in Sources too (11 links now). The under-5 line moved there from Leaving. The to-do item shows when Plan B is the plan shown and it does not start a pension right away.
+- **The inflation row (High Pass):** the team's label. The amount is the multiplier share of the final average salary, less the pension, each rounded as the card shows it, so the rows add up to the dollar. A line under it shows the sum: "34% of $48,317 is $16,428 a year. Less this, the pension is $10,025 a year in today's dollars." The sign is a true minus sign. With 0% inflation there is no row.
+- **Ending the example (High Pass):** a box ends the example when its value changes, typed or picked from a list. The ruler, the age buttons on the chart, the plan buttons and the account choice do not. The page then says "These numbers are now yours. Save keeps them in a file.", the same words as These Are Mine.
+- **Plan B's name at 320 wide (High Pass):** the longer name ran 6px past its box in Step 3, so under 360 wide those two buttons have 8px of padding in place of 12px.
 - **Headline and sentences:** as shown in the preview. Headings, labels and buttons use Title Case as in the brief; sentences use sentence case.
 - **Teach Longer:** measured against the largest amount left at any age checked (age 85 in the example), not only `primary.gap`, which is already 0 at 55 in the example. Save More and Work After Teaching use the same number.
 - **Summary strip:** shows the three sources at the age every check is running, and Left To Plan For at the age where it is largest, with the other ages beside it.
@@ -263,8 +316,8 @@ Each is one commit. Both test commands were run after every item.
 - `full-credit-ky.html`: the entry. It is now the source of truth; edit it directly. If `calc.js` changes, replace the block between the `ENGINE START` and `ENGINE END` comments.
 - `calc.js`, `test.js`: the team's replacements from November 12, 2026, with the final average salary fix, plus the one "stop now" edit of November 13 that the team wrote and I applied.
 - `checks/cdp.mjs`: drives the installed Chrome with nothing to install. Not needed by the entry.
-- `checks/verify.mjs`: the browser checks: save and open, New, Clear Example, These Are Mine, Show The Example, the "not saved yet" question, other teachers against `calc.js`, an unfinished Plan B, the service note, a typed 0% return, a blank page, sideways scroll and overlapping chart words at 320 and 390, the first screen at 1366 by 650 and 390 by 664, More on a phone, the ruler and the chart in step both ways, the marker's tab, the flags, the strip and Step 3's three cards at eight widths, the heads-up style, dark high contrast mode, the buttons at the foot of a step, the license text, the name, and Ctrl+S. At the end it counts its own checks and `test.js`'s, because About states both numbers. Run `node checks/verify.mjs` from the project folder. It takes about a minute.
+- `checks/verify.mjs`: the browser checks: save and open, New, Clear Example, These Are Mine, Show The Example, the "not saved yet" question, other teachers against `calc.js`, an unfinished Plan B, the service note, a typed 0% return, a blank page, sideways scroll and overlapping chart words at 320 and 390, the first screen at 1366 by 650 and 390 by 664, More on a phone, the ruler and the chart in step both ways, the marker's tab, the flags, the strip and Step 3's three cards at eight widths, the heads-up style, dark high contrast mode, the buttons at the foot of a step, the license text, the name, and Ctrl+S. Since the high pass: the Stay and Leave cards against `calc.js` (the example, the ruler, with and without a milestone, no pay yet, under 5 years, no new work, no leaving date, a blank plan, five widths), Step 2's lead, the plan card sentences, the finished-years line, the returning-to-teaching sentences and their source, the inflation row, what ends the example and what does not, and Plan B's name. At the end it counts its own checks and `test.js`'s, because About states both numbers. Run `node checks/verify.mjs` from the project folder. It takes about a minute.
 - `design/`: the team's mock of the first screen and its two screenshots. Not part of the entry.
 - `CLAUDE.md`, `.claude/`: the team's instructions, test hook and reviewer agents.
-- `screenshots/`: where screenshots go. Git ignores it.
+- `screenshots/`: where screenshots go. Git ignores it. The high pass left `highpass-first-desktop.png`, `highpass-first-phone.png`, each step whole at 1280 and 390 wide (`highpass-step1-desktop.png` and so on) and `highpass-plan.pdf`.
 - `BUILD-NOTES.md`: this file.
