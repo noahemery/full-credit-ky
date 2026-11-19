@@ -3311,31 +3311,37 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     else if (A.stopAge === A.allAge) t = 'Stay until {ageA} and your {srcA} {bring} in about {*totA} a month from age {allA}.';
     else t = 'Stay until {ageA} and your {srcA} {bring} in about {*totA} a month by age {allA}, when every check is running.';
     if (!D.hasB) return [P('result', t, v), P('result-note', 'To see Plan B beside it, add when you might leave teaching in Your Numbers.')];
-    var p = B.pension, ended = false, open = D.bOpen, tb;
+    var p = B.pension, open = D.bOpen, tb;
     v.ageB = B.sepAge; v.svcB = yrs(p.service); v.penB = usd(p.monthly); v.drawB = p.drawAge; v.refund = usdRound(B.refundToday);
     v.taxes = usdRound(B.cashLost); v.penalty = B.penaltyRate > 0 ? 'the 10% federal penalty and ' : ''; v.stopB = B.stopAge;
-    v.rollM = usd(B.potParts.rollover * TG.basics(D.s).draw / 12); v.ssB = usd(B.ss.monthly); v.claim = B.claimAge;
+    v.rollM = usd(B.potParts.rollover * TG.basics(D.s).draw / 12); v.ssB = usd(B.ss.monthly);
     var leave = B.sepAge === D.age0 ? 'Leave now, at {ageB},' : 'Leave at {ageB}';
-    if (B.mode === 'retire') tb = leave + ' and your pension of about {*penB} a month starts right away';
-    else if (B.mode === 'deferred') tb = leave + ' and you keep a pension of about {*penB} a month from age {drawB}';
-    else if (p.vested && B.mode === 'rollover') {
-      tb = leave + ' and your TRS account, about {*refund}, rolls over to your own retirement account.' + (open ? '' : ' It could pay about {*rollM} a month from age {stopB}.');
-      ended = true;
-    } else if (p.vested) {
-      tb = leave + ' and your TRS account, about {*refund}, comes to you as cash. About {*taxes} of it goes to {penalty}income tax.';
-      ended = true;
-    } else if (B.mode === 'cash') {
-      tb = leave + ' with {svcB} of service credit and take your own contributions and interest, about {*refund}, as cash: about {*taxes} of it goes to {penalty}income tax. A pension starts at 5 years of service credit, so this plan does not include one.';
-      ended = true;
-    } else {
-      tb = leave + ' with {svcB} of service credit and you take your own contributions and interest with you, about {*refund}, to roll into a retirement account. A pension starts at 5 years of service credit, so this plan does not include one.';
-      ended = true;
+    /* What happens to the TRS account when the plan draws no pension from it. */
+    var account = '';
+    if (!B.hasPension) {
+      if (p.vested && B.mode === 'rollover') account = 'Your TRS account, about {*refund}, rolls over to your own retirement account.' + (open ? '' : ' It could pay about {*rollM} a month from age {stopB}.');
+      else if (p.vested) account = 'Your TRS account, about {*refund}, comes to you as cash. About {*taxes} of it goes to {penalty}income tax.';
+      else if (B.mode === 'cash') account = 'With {svcB} of service credit you take your own contributions and interest, about {*refund}, as cash: about {*taxes} of it goes to {penalty}income tax. A pension starts at 5 years of service credit, so this plan does not include one.';
+      else account = 'With {svcB} of service credit you take your own contributions and interest with you, about {*refund}, to roll into a retirement account. A pension starts at 5 years of service credit, so this plan does not include one.';
     }
-    if (!open && B.ss.monthly >= 0.5) {
-      var who = B.hasNext ? 'your new work adds about {*ssB} a month of Social Security at {claim}.' : 'Social Security from your other work adds about {*ssB} a month at {claim}.';
-      tb += ended ? ' ' + who.charAt(0).toUpperCase() + who.slice(1) : ', and ' + who;
-    } else if (!ended) tb += '.';
-    if (open) return [P('result', t + ' ' + tb, v), P('result-note', 'Plan B is not finished yet. It still needs what you expect to earn after teaching, in Your Numbers.')];
+    if (open) {
+      /* No pay after teaching yet, so there is no total to lead with. Say what leaving keeps. */
+      if (B.mode === 'retire') tb = leave + ' and your pension of about {*penB} a month starts right away.';
+      else if (B.mode === 'deferred') tb = leave + ' and you keep a pension of about {*penB} a month from age {drawB}.';
+      else if (p.vested) tb = leave + ' and y' + account.slice(1);
+      else if (B.mode === 'cash') tb = leave + ' with {svcB} of service credit and take your own contributions and interest, about {*refund}, as cash: about {*taxes} of it goes to {penalty}income tax. A pension starts at 5 years of service credit, so this plan does not include one.';
+      else tb = leave + ' with {svcB} of service credit and you take your own contributions and interest with you, about {*refund}, to roll into a retirement account. A pension starts at 5 years of service credit, so this plan does not include one.';
+      return [P('result', t + ' ' + tb, v), P('result-note', 'Plan B is not finished yet. It still needs what you expect to earn after teaching, in Your Numbers.')];
+    }
+    /* The total first, then what it is made of. The pension is named as it starts, at its first check. */
+    var pb = B.primary, srcB = sourcesAt(pb), ssOn = B.ss.monthly >= 0.5, work = B.hasNext ? 'your new work' : 'your other work';
+    v.totB = usd(pb.total); v.srcB = joinAnd(srcB); v.bringB = bringVerb(srcB); v.allB = B.allAge;
+    if (!srcB.length) tb = leave + ' and no monthly income has started by age {allB}.';
+    else tb = leave + ' and your {srcB} {bringB} in about {*totB} a month ' + (B.allAge > B.sepAge ? 'by' : 'from') + ' age {allB}.';
+    if (B.hasPension && ssOn) tb += ' That includes a pension of about {*penB} a month from age {drawB} and about {*ssB} a month of Social Security from ' + work + '.';
+    else if (B.hasPension) tb += ' That includes a pension of about {*penB} a month from age {drawB}.';
+    else if (ssOn) tb += ' That includes about {*ssB} a month of Social Security from ' + work + '.';
+    if (account) tb += ' ' + account;
     return [P('result', t + ' ' + tb, v)];
   }
   function planCard(which, e, scaleMax) {

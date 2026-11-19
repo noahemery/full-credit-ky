@@ -585,7 +585,7 @@ try {
           const thirty = miles.find((m) => m.startsWith('30 years')) || '';
           check(`${t.name}: a milestone reached after the age it names leaves that age out`, thirty.includes('at age 68') && thirty.endsWith('The career factor rises to 0.5% on every year.'), thirty);
           const lead = await page.evaluate(() => { document.querySelector('.stepbtn[data-step="2"]').click(); return document.getElementById('s2-lead').querySelector('.result').textContent; });
-          check(`${t.name}: the rollover lead reads as three short sentences`, lead.endsWith(`Leave at 43 and your TRS account, about ${usdRound(w.B.refundToday)}, rolls over to your own retirement account. It could pay about ${usd(w.B.potParts.rollover * 0.04 / 12)} a month from age 67. Your new work adds about ${usd(w.B.ss.monthly)} a month of Social Security at 67.`), lead);
+          check(`${t.name}: the rollover lead gives the total first, then Social Security, then the account`, lead.endsWith(`Leave at 43 and your Social Security and savings bring in about ${usd(w.B.primary.total)} a month by age 67. That includes about ${usd(w.B.ss.monthly)} a month of Social Security from your new work. Your TRS account, about ${usdRound(w.B.refundToday)}, rolls over to your own retirement account. It could pay about ${usd(w.B.potParts.rollover * 0.04 / 12)} a month from age 67.`), lead);
         } },
       { name: 'cash refund after vesting', tier: 3, cash: true, data: { ...EXAMPLE, acctChoice: 'cash', plan: 'B' },
         extra: async (t, w) => {
@@ -593,7 +593,7 @@ try {
           const strip = await stripTiles(page);
           const notes = await page.evaluate(() => document.getElementById('s2-account-notes').textContent);
           const lead = await page.evaluate(() => { document.querySelector('.stepbtn[data-step="2"]').click(); return document.getElementById('s2-lead').querySelector('.result').textContent; });
-          check(`${t.name}: the cash lead reads as three short sentences`, lead.endsWith(`Leave at 33 and your TRS account, about ${usdRound(w.B.refundToday)}, comes to you as cash. About ${usdRound(w.B.cashLost)} of it goes to the 10% federal penalty and income tax. Your new work adds about ${usd(w.B.ss.monthly)} a month of Social Security at 67.`), lead);
+          check(`${t.name}: the cash lead gives the total first, then Social Security, then the account`, lead.endsWith(`Leave at 33 and your Social Security and savings bring in about ${usd(w.B.primary.total)} a month by age 67. That includes about ${usd(w.B.ss.monthly)} a month of Social Security from your new work. Your TRS account, about ${usdRound(w.B.refundToday)}, comes to you as cash. About ${usdRound(w.B.cashLost)} of it goes to the 10% federal penalty and income tax.`), lead);
           check(`${t.name}: the plan has no pension and the page says a refund cannot be undone`,
             w.B.mode === 'cash' && strip.pension === '$0' && strip.pensionNote === 'none in this plan' && notes.includes('A Refund Cannot Be Undone'), JSON.stringify(strip));
           // Yellow belongs to the ruler and gold to savings, so a heads-up is ink and gray. It must still read as more than an ordinary note.
@@ -1530,6 +1530,7 @@ try {
       await settle(page);
       return workOut(data);
     };
+    const flatLead = (text) => text.replace(/\s+/g, ' ');
     // Step 2's heads-up for Plan B, which the one-more-year line on the Leave card must agree with.
     const headsUpB = async () => {
       await page.click('.stepbtn[data-step="2"]');
@@ -1554,6 +1555,15 @@ try {
       && eg.leave.lines[1] === `Pension ${usd(w.B.pensionMonthly)} a month from ${w.B.drawAge}, plus Social Security from your new work.` && w.B.hasNext && w.B.ss.monthly > 0, JSON.stringify(eg.leave));
     check('cards, the example: one more year crosses a milestone, so the Leave card says what staying a year longer makes the pension, as Step 2\'s heads-up does',
       eg.leave.lines.length === 3 && eg.leave.lines[2] === `Staying to ${w.B.sepAge + 1} makes the pension ${usd(next.monthly)}.` && next.monthly > w.B.pensionMonthly && (await headsUpB()), JSON.stringify(eg.leave));
+    // Step 2's lead says the same two totals, total first and then the parts.
+    const lead2 = flatLead(await stepText(page, 2));
+    const wantLead = `Stay until 55 and your pension and savings bring in about ${usd(w.A.primary.total)} a month from age 55. Leave at ${w.B.sepAge} and your pension, Social Security and savings bring in about ${usd(w.B.primary.total)} a month by age ${w.B.allAge}. That includes a pension of about ${usd(w.B.pensionMonthly)} a month from age ${w.B.drawAge} and about ${usd(w.B.ss.monthly)} a month of Social Security from your new work.`;
+    check('step 2 lead, the example: the total comes first for each plan, then the pension and Social Security it includes', lead2.includes(wantLead)
+      && wantLead.includes('bring in about $3,529 a month from age 55.') && wantLead.includes('about $3,026 a month by age 67.') && wantLead.includes('a pension of about $351 a month from age 60 and about $2,359 a month'), lead2.slice(0, 500));
+    check('step 2 lead, the example: its totals are the ones on the two cards', eg.stay.lines[0] === `${usd(w.A.primary.total)} a month from 55` && eg.leave.lines[0] === `${usd(w.B.primary.total)} a month from ${w.B.allAge}`);
+    await page.click('.stepbtn[data-step="1"]');
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await settle(page);
     check('cards, the example: both carry the Example tag, and the link under them reads "Compare in Step 2"', eg.stay.tag && eg.leave.tag && eg.link === 'Compare in Step 2' && eg.linkShown, JSON.stringify(eg));
     // The Stay card follows the ruler.
     await page.evaluate(() => document.getElementById('ruler-age').focus());
@@ -1594,6 +1604,13 @@ try {
     const wZero = await loadPlan('cards-zero', { ...EXAMPLE, nextPayB: 0 }), zero = await cards();
     check('cards, 0 entered for new work: the Leave card totals the plan and does not speak of a new job',
       zero.leave.lines[0] === `${usd(wZero.B.primary.total)} a month from ${wZero.B.allAge}` && zero.leave.lines[1] === `Pension ${usd(wZero.B.pensionMonthly)} a month from ${wZero.B.drawAge}.` && !/new work|new job/.test(zero.leave.lines.join(' ')), JSON.stringify(zero.leave));
+    const leadZero = flatLead(await stepText(page, 2));
+    check('step 2 lead, 0 entered for new work: the total, then the pension alone',
+      leadZero.includes(`Leave at ${wZero.B.sepAge} and your pension and savings bring in about ${usd(wZero.B.primary.total)} a month by age ${wZero.B.allAge}. That includes a pension of about ${usd(wZero.B.pensionMonthly)} a month from age ${wZero.B.drawAge}.`)
+      && !/That includes[^.]*Social Security/.test(leadZero), leadZero.slice(0, 400));
+    await page.click('.stepbtn[data-step="1"]');
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await settle(page);
     // No leaving date: the Stay card stands, and the Leave card says how to fill it.
     const wStay = await loadPlan('cards-stay', { ...EXAMPLE, leaveIn: null, nextPayB: null }), alone = await cards();
     check('cards, no leaving date: the Stay card stands and the Leave card says it is not set yet',
