@@ -3488,17 +3488,17 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
   function formulaCard() {
     var p = D.pA, kids = [];
     if (!p.vested) {
-      kids.push(P(null, 'A pension is your years of service credit, times a multiplier, times your final average salary. It starts once you have 5 years of service credit.'));
+      kids.push(P(null, 'A pension is your years of service credit, times a multiplier, times your final average salary: the average of your highest yearly salaries. It starts once you have 5 years of service credit.'));
       kids.push(el('dl', { class: 'facts', style: 'margin-top:16px' }, [fact('Years of service credit at ' + p.sepAge, yrs(p.service))]));
       return kids;
     }
     var m = TG.mult(D.tier, p.drawAge, p.service), rate = pctText(p.rate * 100, 2), rows = [];
-    kids.push(P(null, 'Years of service credit, times a multiplier, times your final average salary. The multiplier is the share of that salary each year of service earns.'));
+    kids.push(P(null, 'Years of service credit, times a multiplier, times your final average salary: the average of your ' + p.fasYears + ' highest yearly salaries. The multiplier is the share of that salary each year of service earns.'));
     rows.push(fact('Years of service credit at ' + p.sepAge, String(p.service)));
     rows.push(fact('Multiplier', D.tier === 4 ? rate + '% a year' : (m.over30 > 0 ? rate + '%, then 3.0%' : rate + '% a year'),
       (D.tier === 4 ? 'The TRS 4 rate at age ' + p.drawAge + ' with ' + yrs(p.service) + '. ' : (m.over30 > 0 ? rate + '% for the first 30 years and 3.0% for each year past 30. ' : '')) +
       'Together that is ' + pctText(p.pct * 100, 1) + '% of your final average salary.'));
-    rows.push(fact('Final average salary', usd(p.fasToday), 'The average of your ' + p.fasYears + ' highest yearly salaries, in today’s dollars.'));
+    rows.push(fact('Final average salary', usd(p.fasToday), 'The average of your ' + p.fasYears + ' highest yearly salaries. In today’s dollars, so it can read lower than your current pay.'));
     if (p.cut > 0) rows.push(fact('Early-retirement reduction', pctText(p.cut * 100, 0) + '%', D.tier === 4 ? 'An estimate. TRS states the TRS 4 reduction as up to 18%.' : null));
     if (p.deferred) {
       rows.push(fact('Years it waits in TRS', String(p.drawAge - p.sepAge), 'It gets no inflation increase while it waits, so it buys less by the time it starts at ' + p.drawAge + '.'));
