@@ -1050,7 +1050,7 @@ dialog[open] { display: flex; flex-direction: column; }
               <p id="s2-account-intro"></p>
               <div class="choices choices--3" role="radiogroup" aria-labelledby="s2-account-title" style="margin-top:16px">
                 <label class="choice"><input type="radio" name="acctChoice" value="leave"><span class="choice__title">Leave It In TRS</span><span class="choice__big" id="acct-leave-big"></span><span class="choice__text" id="acct-leave-text"></span><span class="choice__text choice__back" id="acct-leave-back" hidden></span></label>
-                <label class="choice"><input type="radio" name="acctChoice" value="rollover"><span class="choice__title">Roll It Over</span><span class="choice__big" id="acct-rollover-big"></span><span class="choice__text" id="acct-rollover-text"></span></label>
+                <label class="choice"><input type="radio" name="acctChoice" value="rollover"><span class="choice__title">Roll It Over</span><span class="choice__big" id="acct-rollover-big"></span><span class="choice__text" id="acct-rollover-text"></span><span class="choice__text choice__back" id="acct-rollover-back"></span></label>
                 <label class="choice"><input type="radio" name="acctChoice" value="cash"><span class="choice__title">Take It As Cash</span><span class="choice__big" id="acct-cash-big"></span><span class="choice__text" id="acct-cash-text"></span><span class="choice__text choice__back" id="acct-cash-back"></span></label>
               </div>
               <div id="s2-account-notes" style="margin-top:16px"></div>
@@ -3521,8 +3521,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       $('acct-leave-text').textContent = 'Leaving money in TRS for a pension takes 5 years of service credit. You would have ' + yrs(p.service) + '.';
       $('acct-leave-back').textContent = '';
     }
-    /* Coming back: with 5 years or more the years wait in TRS. The under-5 rule is in the heads-up below. (KRS 161.470) */
+    /* Coming back: with 5 years or more the years wait in TRS. The under-5 rule is in the heads-up below. A rollover
+       and cash are both a withdrawal, so both end the years and both can be repaid after a year back. (KRS 161.470) */
     show($('acct-leave-back'), vested);
+    $('acct-rollover-back').textContent = 'A rollover also ends your TRS years, the same as cash. If you come back, you return as a new member. After a year back you can repay the amount with interest to restore these years.';
     $('acct-cash-back').textContent = 'If you come back, you return as a new member. After a year back you can repay the refund with interest to restore these years.';
     $('acct-rollover-big').textContent = usdRound(eRoll.refundToday) + ' moves with you';
     /* What a rollover could pay depends on when work stops, so it waits until Plan B has its pay. */

@@ -1793,6 +1793,7 @@ try {
     const STAY = 'Your years stay in TRS while you are away. If you come back to a Kentucky classroom, they still count.';
     const UNDER5 = 'Under 5 years, membership ends after more than 3 straight years away. If you come back without having taken a refund, those years are restored.';
     const REPAY = 'If you come back, you return as a new member. After a year back you can repay the refund with interest to restore these years.';
+    const ROLL = 'A rollover also ends your TRS years, the same as cash. If you come back, you return as a new member. After a year back you can repay the amount with interest to restore these years.';
     const KRS = 'https://apps.legislature.ky.gov/law/statutes/statute.aspx?id=56063';
     const account = async (name, data) => {
       const f = path.join(tmp, name + '.json');
@@ -1804,17 +1805,19 @@ try {
       return page.evaluate(() => {
         const shown = (n) => !!n && n.getClientRects().length > 0, text = (id) => { const n = document.getElementById(id); return shown(n) ? n.textContent.replace(/\s+/g, ' ').trim() : ''; };
         const card = (v) => document.querySelector(`input[name="acctChoice"][value="${v}"]`).closest('label');
-        return { leaveBack: text('acct-leave-back'), cashBack: text('acct-cash-back'), leaveCard: card('leave').textContent.replace(/\s+/g, ' '), cashCard: card('cash').textContent.replace(/\s+/g, ' '),
+        return { leaveBack: text('acct-leave-back'), cashBack: text('acct-cash-back'), rollBack: text('acct-rollover-back'), leaveCard: card('leave').textContent.replace(/\s+/g, ' '), cashCard: card('cash').textContent.replace(/\s+/g, ' '),
           rollCard: card('rollover').textContent.replace(/\s+/g, ' '), notes: text('s2-account-notes'), rules: text('s2-rules'), shown: shown(document.getElementById('s2-account')) };
       });
     };
     const vested = await account('return-vested', EXAMPLE);
     check('returning, 5 years or more at leaving: the Leave It In TRS card says the years stay and still count', wOwn.B.pension.service >= 5 && vested.shown && vested.leaveBack === STAY && vested.leaveCard.includes(STAY), JSON.stringify(vested).slice(0, 400));
-    check('returning: the Take It As Cash card says you return as a new member and can repay after a year back', vested.cashBack === REPAY && vested.cashCard.includes(REPAY) && !vested.rollCard.includes('new member'), vested.cashCard);
+    check('returning: the Take It As Cash card says you return as a new member and can repay after a year back', vested.cashBack === REPAY && vested.cashCard.includes(REPAY), vested.cashCard);
+    check('returning: the Roll It Over card says a rollover ends the years too, the same as cash, and can be repaid after a year back',
+      vested.rollBack === ROLL && vested.rollCard.includes(ROLL) && !vested.leaveCard.includes('new member'), vested.rollCard);
     check('returning: What Leaving Changes carries the under-5 rule with the restored years', vested.rules.includes(UNDER5), vested.rules);
     const youngData = { ...EXAMPLE, entryYear: new Date().getFullYear() - 1, service: 1 }, wYoung5 = workOut(youngData), young5 = await account('return-young', youngData);
     check('returning, under 5 years at leaving: the Leave It In TRS card does not promise the years, and the heads-up carries the under-5 rule',
-      wYoung5.B.pension.service === 4 && young5.leaveBack === '' && !young5.leaveCard.includes('still count') && young5.notes.includes(UNDER5) && young5.cashBack === REPAY, JSON.stringify(young5).slice(0, 500));
+      wYoung5.B.pension.service === 4 && young5.leaveBack === '' && !young5.leaveCard.includes('still count') && young5.notes.includes(UNDER5) && young5.cashBack === REPAY && young5.rollBack === ROLL, JSON.stringify(young5).slice(0, 500));
     const alone = (source.match(/.{0,40}3 straight years away\.(?! If you come back without having taken a refund, those years are restored\.).{0,20}/g) || []);
     check('returning: the under-5 sentence never stands without its second half, anywhere in the file', alone.length === 0 && source.split(UNDER5).length - 1 === 3, alone.join('\n') + ' | whole sentence found ' + (source.split(UNDER5).length - 1) + ' times');
     // Rules And Sources: the three rules, the statute link, and the day they were reviewed.
