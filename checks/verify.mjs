@@ -880,7 +880,7 @@ try {
           // This teacher reaches 30 years at 68, so the milestone must not say "you can retire at 57".
           const miles = await page.evaluate(() => { document.querySelector('.stepbtn[data-step="1"]').click(); return [...document.querySelectorAll('#s1-aside .miles li')].map((li) => li.textContent.replace(/\s+/g, ' ').trim()); });
           const thirty = miles.find((m) => m.startsWith('30 years')) || '';
-          check(`${t.name}: a milestone reached after the age it names leaves that age out`, thirty.includes('at age 68') && thirty.endsWith('The career factor rises to 0.5% on every year.'), thirty);
+          check(`${t.name}: a milestone reached after the age it names leaves that age out`, thirty.includes('at age 68') && thirty.endsWith('The career factor rises to 0.5% on all your years, including ones already worked.'), thirty);
           const lead = await page.evaluate(() => { document.querySelector('.stepbtn[data-step="2"]').click(); return document.getElementById('s2-lead').querySelector('.result').textContent; });
           check(`${t.name}: the rollover lead gives both totals at one age, when each path starts paying, then the account`,
             lead === `${leadWant(w)} Your TRS account, about ${usdRound(w.B.refundToday)}, rolls over to your own retirement account. It could pay about ${usd(w.B.potParts.rollover * 0.04 / 12)} a month from age 67.`

@@ -3098,6 +3098,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
 
   /* calc.js writes each milestone for a teacher who reaches it young. When the age it names has already
      passed by the time the service is reached, say the same thing without that age. */
+  /* calc.js says a new multiplier applies "on every year". Say plainly that this includes the years already worked. */
+  function allYears(t) { return t.replace(' on every year', ' on all your years, including ones already worked'); }
   function milestoneText(m, reachAge) {
     var tier = D.tier;
     if (m.at === 5 && tier <= 3 && reachAge > 60) return 'You are vested. A pension is owed to you even if you leave.';
@@ -3109,8 +3111,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       if (reachAge >= 65) return 'No change at this age: a full pension already starts at 65.';
       return reachAge >= 60 ? 'You can draw a full pension right away instead of waiting for 65.' : 'You can draw a full pension at 60 instead of 65, or a reduced one right away.';
     }
-    if (m.at === 30 && tier === 4 && reachAge > 57) return 'The career factor rises to 0.5% on every year.';
-    return m.text;
+    if (m.at === 30 && tier === 4 && reachAge > 57) return allYears('The career factor rises to 0.5% on every year.');
+    return allYears(m.text);
   }
 
   /* One more year: does it cross a service milestone, end a reduction, or change the salary average?
