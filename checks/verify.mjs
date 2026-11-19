@@ -805,6 +805,8 @@ try {
       'Social Security is figured as if you claim after you stop working. Claiming before 67 while still working can reduce your checks.',
     ];
     check('rules and sources: the three added simplifications are listed', rules.open && wanted.every((line) => rules.items.includes(line)), wanted.filter((line) => !rules.items.includes(line)).join('\n'));
+    check('rules and sources: it says a pension left in TRS is shown from the first age with no reduction',
+      rules.items.includes('A pension left in TRS is shown starting at the first age with no reduction. An earlier, reduced start may be possible; ask TRS.'), rules.items.filter((line) => /left in TRS/.test(line)).join(' | '));
     // The line about bought service has to agree with the note under the service box, which says bought credit is fine.
     check('rules and sources: bought service counts when it is in the service number entered',
       rules.items.includes('Sick leave credit is not added. Service you bought counts only if it is in the service number you enter.') && !rules.items.some((line) => /no purchased service/i.test(line)),
