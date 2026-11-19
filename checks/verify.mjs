@@ -42,7 +42,9 @@
 //  20. The comparison at the top of Step 2: staying beside leaving, with work stopping at the same age. The measure
 //      is each path's total from the stop age through 85, in today's dollars, summing each year. A sentence for the
 //      age in the box says which path brings in more through 85 and by how much, or that the two are about the same
-//      (within 5% of the larger total). A smaller line says where the lead changes across stop ages, in age order.
+//      (within 5% of the larger total). A second line of that headline, when pay until the stop age differs by more
+//      than 5%, says which path pays more in paychecks; the two figures are never added together. A smaller line says
+//      where the lead changes across stop ages, in age order.
 //      The box starts at the age just before the lead switches from one path to the other (47 for the example). With
 //      several switches it is the one nearest the ruler's age, and when the lead never switches it is the ruler's age.
 //      The table sets the two paths side by side at one age, the first age both have every check running, with a row
@@ -188,11 +190,21 @@ const startHint = (be, box = be.age) => {
     : be.at(be.age).side === 'same' ? 'the last stop age where the two are about the same' : `the last stop age before ${AHEAD[be.at(be.age + 1).side]}`;
   return `${be.switches.length && box !== be.age ? 'Break-even is' : 'Opens on'} ${be.age}, ${why}. Any age from ${be.min} to 70.`;
 };
-// The sentence for the age in the box: which path brings in more through 85, by the difference between the two totals as shown.
-const evenHeadline = (be, age) => {
-  const r = be.at(age);
-  return r.side === 'same' ? `Stopping at ${age}, the two paths bring in about the same through age 85.` : `Stopping at ${age}, ${WORD[r.side]} brings in about ${usd(Math.abs(r.diff))} more through age 85.`;
+// The pay over the years the two paths differ, from the year Plan B leaves teaching to the stop age: teaching pay if you
+// stay (each year's, added up), the new job's pay if you leave, each total rounded as the page shows it.
+const payWant = (be, age) => {
+  const years = be.list.filter((r) => r.age <= age).map((r) => r.stay.pension.payToday);
+  const teach = roundShown(years.reduce((n, x) => n + x, 0)), work = roundShown(be.at(age).leave.nextPay * years.length);
+  return { side: sideOf(teach, work), more: Math.abs(teach - work) };
 };
+// The headline for the age in the box, two lines: which path brings in more through 85, by the difference between the
+// two totals as shown, then, when pay until the stop age differs by more than 5%, which path pays more in paychecks.
+const evenFirst = (be, age) => {
+  const r = be.at(age);
+  return r.side === 'same' ? `After work stops at ${age}, the two paths bring in about the same through age 85.` : `After work stops at ${age}, ${WORD[r.side]} brings in about ${usd(Math.abs(r.diff))} more through age 85.`;
+};
+const evenPayLine = (be, age) => { const p = payWant(be, age); return p.side === 'same' ? '' : `Until then, ${WORD[p.side]} pays about ${usd(p.more)} more in paychecks.`; };
+const evenHeadline = (be, age) => [evenFirst(be, age), evenPayLine(be, age)].filter(Boolean).join(' ');
 // The smaller line under it: where the lead changes across stop ages, every range in age order.
 function evenWhere(be) {
   const up = (t) => t[0].toUpperCase() + t.slice(1);
@@ -284,9 +296,10 @@ const evenRead = (page) => page.evaluate(() => {
 });
 // The ages after the stop age at which a check starts on either path, in order. The last one is the shared age.
 const stepAges = (S, L, age) => [...new Set([S, L].flatMap((e) => [e.hasPension && e.drawAge > age ? e.drawAge : null, e.ss.monthly > 0 && e.claimAge > age ? e.claimAge : null]).filter(Boolean))].sort((a, b) => a - b);
-// What the two boxes should say for one stop age, from calc.js. Five things are looked at, in this order, and each
+// What the two boxes should say for one stop age, from calc.js. Four things are looked at, in this order, and each
 // goes to the path it favours: income that starts sooner, more each month in each stretch of the years before both
-// paths are fully paying, more each month from the shared age, more each month at 85, and higher pay while working.
+// paths are fully paying, more each month from the shared age, and more each month at 85. Pay while working is the
+// headline's second line, so no box says it.
 // Monthly amounts are whole dollars. Two amounts within 5% of the larger go in neither box. A box takes its first three.
 const NOTHING = 'Nothing in these numbers at this stop age.';
 function givesWant(be, age) {
@@ -297,9 +310,7 @@ function givesWant(be, age) {
   if (fromS !== null && fromL !== null && fromS !== fromL) { const n = Math.abs(fromS - fromL); out[fromS < fromL ? 'stay' : 'leave'].push(`Income ${n} ${n === 1 ? 'year' : 'years'} sooner, from ${Math.min(fromS, fromL)}`); }
   steps.forEach((T, i) => { const from = i ? steps[i - 1] : age, a = month(S, from), b = month(L, from); give(a, b, `${usd(Math.max(a, b))} a month from ${from} to ${T}, against ${usd(Math.min(a, b))}`); });
   for (const [x, tail] of [[sameAge, `from ${sameAge}`], [END, `at ${END}`]]) { const a = month(S, x), b = month(L, x); give(a, b, `${usd(Math.abs(a - b))} more a month ${tail}`); }
-  // Pay over the years the two paths differ: teaching pay if you stay (the average of those years), new-job pay if you leave.
-  const years = be.list.filter((r) => r.age <= age).map((r) => r.stay.pension.payToday), teach = roundShown(years.reduce((n, x) => n + x, 0) / years.length), work = roundShown(L.nextPay);
-  give(teach, work, `${usd(Math.abs(teach - work))} more a year in pay until ${age}${usdRound(years[0]) === usdRound(years[years.length - 1]) ? '' : ', on average'}`);
+  // Pay while working is the headline's second line, not a box line.
   return { stay: out.stay.slice(0, 3), leave: out.leave.slice(0, 3) };
 }
 // Every line in the two boxes, checked against the rows of the table on the page and not against calc.js: the figures
@@ -322,19 +333,11 @@ function boxProblems(seen, age) {
         row = m[2] ? rows.find((r) => r.shared && r.label.startsWith(`Each month at ${m[2]}, when `)) : rows.find((r) => r.label === 'Each month at 85');
         if (!row) bad(line, 'has no row at that age');
         else if (money(row.cells[me]) - money(row.cells[other]) !== num(m[1]) || !ahead(money(row.cells[me]), money(row.cells[other]))) bad(line, `beside a row of ${row.cells[me].amt} and ${row.cells[other].amt}`);
-      } else if ((m = /^\$([\d,]+) more a year in pay until (\d+)(, on average)?$/.exec(line))) {
-        // The Pay row: teaching pay if you stay, one figure or its first and last year. The new job's pay is the last figure if you leave.
-        row = rows.find((r) => r.label === 'Pay until then');
-        const teach = figures(row.cells[0]), work = figures(row.cells[1]).pop(), mine = me ? [work] : teach, theirs = me ? teach : [work], d = num(m[1]);
-        const gaps = mine.flatMap((a) => theirs.map((b) => a - b)), lo = Math.min(...gaps), hi = Math.max(...gaps);
-        if (Number(m[2]) !== age) bad(line, `at stop age ${age}`);
-        else if (!!m[3] !== (teach.length === 2)) bad(line, `beside pay of "${row.cells[0].text}"`);
-        else if (d < lo - 100 || d > hi + 100 || d <= 0) bad(line, `beside pay of "${row.cells[0].text}" and "${row.cells[1].text}"`);
       } else if ((m = /^Income (\d+) years? sooner, from (\d+)$/.exec(line))) {
         // In the table this path's first row with money in it starts at that age, and the other path's that many years later.
         const firstPaid = (k) => { const r = rows.find((x) => (x.gap || x.shared) && money(x.cells[k]) > 0); return r ? Number(/^Each month (?:from|at) (\d+)/.exec(r.label)[1]) : null; };
         if (firstPaid(me) !== Number(m[2]) || firstPaid(other) !== Number(m[2]) + Number(m[1]) || (m[1] === '1') !== / 1 year /.test(line)) bad(line, `beside first amounts at ${firstPaid(me)} and ${firstPaid(other)}`);
-      } else bad(line, 'is not one of the five kinds of line');
+      } else bad(line, 'is not one of the four kinds of line (pay is the headline\'s, not a box\'s)');
     }
   }
   return out;
@@ -2316,8 +2319,10 @@ try {
     check('same-age: calc.js has four ranges for the example: staying 34 to 36, leaving 37 to 44, about the same 45 to 47, staying from 48',
       same(be.ranges, [{ side: 'stay', from: 34, to: 36 }, { side: 'leave', from: 37, to: 44 }, { side: 'same', from: 45, to: 47 }, { side: 'stay', from: 48, to: 70 }]) && be.min === 34, JSON.stringify(be.ranges));
     const egWhere = 'Staying is ahead at stop ages 34 to 36. From 37, leaving is ahead. From 45, the two are about the same. From 48, staying is ahead.';
-    check('same-age: the sentence for the age in the box says the two paths bring in about the same through 85',
-      eg.say === 'Stopping at 47, the two paths bring in about the same through age 85.' && eg.say === evenHeadline(be, 47), `"${eg.say}"`);
+    // The headline is two lines: the totals through 85, then the pay until the stop age, never added together.
+    // Stopping at 47, 14 years of teaching at $52,000 beside 14 years of the new job at $62,000.
+    check('same-age: the headline for the age in the box says the two paths bring in about the same through 85, and on a second line that leaving pays more until then',
+      eg.say === 'After work stops at 47, the two paths bring in about the same through age 85. Until then, leaving pays about $140,000 more in paychecks.' && eg.say === evenHeadline(be, 47), `"${eg.say}"`);
     check('same-age: the smaller line says where the lead changes, every range in age order', eg.where === egWhere && eg.where === evenWhere(be), `"${eg.where}"`);
     check('same-age: a third line says the totals stop at 85', eg.only === ONLY, `"${eg.only}"`);
     // "About the same" is within 5% of the larger total. For the example 45, 46 and 47 are, and 44 and 48 are just outside.
@@ -2352,8 +2357,8 @@ try {
     // pension has started on both and Social Security has started if you leave.
     await typeStop('49');
     const at49 = await evenRead(page), egShared = sharedRow(at49), tot49 = totalRow(at49);
-    check('same-age: stopping at 49 the sentence gives the difference between the two totals in the table: $566,200 beside $507,400 is about $58,800 more for staying',
-      at49.say === 'Stopping at 49, staying brings in about $58,800 more through age 85.' && at49.say === evenHeadline(be, 49) && same(tot49.cells.map((c) => c.amt), ['$566,200', '$507,400'])
+    check('same-age: stopping at 49 the headline gives the difference between the two totals in the table: $566,200 beside $507,400 is about $58,800 more for staying',
+      at49.say === 'After work stops at 49, staying brings in about $58,800 more through age 85. Until then, leaving pays about $160,000 more in paychecks.' && at49.say === evenHeadline(be, 49) && same(tot49.cells.map((c) => c.amt), ['$566,200', '$507,400'])
       && same(tot49.cells.map((c) => c.amt), totalWant(be, 49)) && dollars(tot49.cells[0].amt) - dollars(tot49.cells[1].amt) === be.at(49).diff && be.at(49).diff === 58800
       && at49.where === egWhere && at49.back === 'Back to break-even' && at49.live === 'Social Security starts at 67. ' + at49.say, JSON.stringify({ say: at49.say, total: tot49, live: at49.live }));
     check('same-age: the columns are Stay Teaching and Leave For New Work, each with its path, and the eight rows are in order',
@@ -2398,21 +2403,22 @@ try {
       boxesAt[stop] = { titles: seen.giveTitles, gives: seen.gives, none: seen.none, say: seen.say, totals: totalRow(seen).cells.map((c) => c.amt), want: givesWant(be, Number(stop)), wrong: boxProblems(seen, Number(stop)), diffs: evenDiffs(seen, be, Number(stop)) };
     }
     check('same-age: the two boxes are named What Staying Gives You and What Leaving Gives You', Object.values(boxesAt).every((x) => same(x.titles, ['What Staying Gives You', 'What Leaving Gives You'])), JSON.stringify(boxesAt['49'].titles));
-    check('same-age: at 36 staying gives more each month from 60 and at 85, and leaving gives higher pay',
-      same(boxesAt['36'].gives, { stay: ['$228 more a month from 60', '$178 more a month at 85'], leave: ['$10,000 more a year in pay until 36'] }) && same(boxesAt['36'].gives, boxesAt['36'].want)
-      && boxesAt['36'].say === 'Stopping at 36, staying brings in about $62,900 more through age 85.' && same(boxesAt['36'].totals, ['$185,900', '$123,000']), JSON.stringify(boxesAt['36']));
-    check('same-age: at 49 staying gives more each month from 60 to 67, and leaving gives more from 67, more at 85 and higher pay',
-      same(boxesAt['49'].gives, { stay: ['$1,966 a month from 60 to 67, against $483'], leave: ['$157 more a month from 67', '$381 more a month at 85', '$10,000 more a year in pay until 49'] }) && same(boxesAt['49'].gives, boxesAt['49'].want)
+    // Pay until the stop age is the headline's second line, so it is in neither box.
+    check('same-age: at 36 staying gives more each month from 60 and at 85, and the headline says leaving pays more until then',
+      same(boxesAt['36'].gives, { stay: ['$228 more a month from 60', '$178 more a month at 85'], leave: [] }) && same(boxesAt['36'].gives, boxesAt['36'].want)
+      && boxesAt['36'].say === 'After work stops at 36, staying brings in about $62,900 more through age 85. Until then, leaving pays about $30,000 more in paychecks.' && same(boxesAt['36'].totals, ['$185,900', '$123,000']), JSON.stringify(boxesAt['36']));
+    check('same-age: at 49 staying gives more each month from 60 to 67, and leaving gives more from 67 and more at 85',
+      same(boxesAt['49'].gives, { stay: ['$1,966 a month from 60 to 67, against $483'], leave: ['$157 more a month from 67', '$381 more a month at 85'] }) && same(boxesAt['49'].gives, boxesAt['49'].want)
       && same(boxesAt['49'].totals, ['$566,200', '$507,400']), JSON.stringify(boxesAt['49']));
-    check('same-age: at 60 staying gives more each month from 60 to 67, from 67 and at 85, and leaving gives higher pay',
-      same(boxesAt['60'].gives, { stay: ['$4,204 a month from 60 to 67, against $595', '$1,307 more a month from 67', '$762 more a month at 85'], leave: ['$10,000 more a year in pay until 60'] }) && same(boxesAt['60'].gives, boxesAt['60'].want)
-      && boxesAt['60'].say === 'Stopping at 60, staying brings in about $528,600 more through age 85.' && same(boxesAt['60'].totals, ['$1,172,000', '$643,400']), JSON.stringify(boxesAt['60']));
+    check('same-age: at 60 staying gives more each month from 60 to 67, from 67 and at 85, and the headline says leaving pays more until then',
+      same(boxesAt['60'].gives, { stay: ['$4,204 a month from 60 to 67, against $595', '$1,307 more a month from 67', '$762 more a month at 85'], leave: [] }) && same(boxesAt['60'].gives, boxesAt['60'].want)
+      && boxesAt['60'].say === 'After work stops at 60, staying brings in about $528,600 more through age 85. Until then, leaving pays about $270,000 more in paychecks.' && same(boxesAt['60'].totals, ['$1,172,000', '$643,400']), JSON.stringify(boxesAt['60']));
     check('same-age: every box line at 36, 49 and 60 is true against the table on the page: its figures are the table\'s, and its path has more by over 5%',
       Object.values(boxesAt).every((x) => x.wrong.length === 0 && x.diffs.length === 0 && x.gives.stay.length + x.gives.leave.length > 0), Object.entries(boxesAt).map(([k, x]) => `${k}: ${x.wrong.concat(x.diffs).join('; ')}`).join('\n'));
     // An item within 5% goes in neither box. At 49 both paths pay $131 a month from 49 to 60, so no line names that stretch.
     const lines49 = boxesAt['49'].gives.stay.concat(boxesAt['49'].gives.leave);
     check('same-age: at 49 the stretch from 49 to 60 pays the same on both paths, so it is in neither box',
-      Math.round(be.at(49).stay.at(49).total) === 131 && Math.round(be.at(49).leave.at(49).total) === 131 && !lines49.some((t) => /from 49 to 60/.test(t)) && lines49.length === 4, JSON.stringify(lines49));
+      Math.round(be.at(49).stay.at(49).total) === 131 && Math.round(be.at(49).leave.at(49).total) === 131 && !lines49.some((t) => /from 49 to 60/.test(t)) && lines49.length === 3, JSON.stringify(lines49));
 
     // -- The years before, for other stop ages.
     // Stopping at 55 the stay pension starts at once, so the step at 60 is named as the Leave pension's.
@@ -2535,7 +2541,8 @@ try {
     }
     check('same-age: the picker leaves the stop age alone: the box stays on 47 at 62, 70 and 67, and the sentences and the table are worked out again for 47',
       Object.values(pinned).every((x) => x.box === '47' && x.sayOk && x.whereOk && x.hintOk && x.capOk && x.totalOk && x.diffs.length === 0) && pinned['62'].say !== pinned['67'].say
-      && pinned['62'].say === 'Stopping at 47, staying brings in about $57,000 more through age 85.' && pinned['67'].say === 'Stopping at 47, the two paths bring in about the same through age 85.', JSON.stringify(pinned));
+      && pinned['62'].say === 'After work stops at 47, staying brings in about $57,000 more through age 85. Until then, leaving pays about $140,000 more in paychecks.'
+      && pinned['67'].say === 'After work stops at 47, the two paths bring in about the same through age 85. Until then, leaving pays about $140,000 more in paychecks.', JSON.stringify(pinned));
     check('same-age: the age the page would open on still follows the picker (45 at 62, 48 at 70, 47 at 67), so the link back shows at 62 and 70 and not at 67',
       be62.age === 45 && be70.age === 48 && be.age === 47 && pinned['62'].back === 'Back to break-even' && pinned['70'].back === 'Back to break-even' && !pinned['67'].back, JSON.stringify(Object.values(pinned).map((x) => [x.opens, x.back])));
     // While the box is held on 47, the line beside it does not say the page "opens on" another age. It names that age as the break-even.
@@ -2665,7 +2672,7 @@ try {
     const flip = await evenRead(page);
     check('same-age: one close age before a switch is named with "At", and the box starts on it',
       same(beFlip.ranges, [{ side: 'stay', from: 34, to: 36 }, { side: 'leave', from: 37, to: 48 }, { side: 'same', from: 49, to: 49 }, { side: 'stay', from: 50, to: 70 }]) && same(beFlip.switches, [37, 50])
-      && flip.box === '49' && beFlip.age === 49 && flip.say === 'Stopping at 49, the two paths bring in about the same through age 85.'
+      && flip.box === '49' && beFlip.age === 49 && flip.say.startsWith('After work stops at 49, the two paths bring in about the same through age 85.') && flip.say === evenHeadline(beFlip, 49)
       && flip.where === 'Staying is ahead at stop ages 34 to 36. From 37, leaving is ahead. At 49, the two are about the same. From 50, staying is ahead.' && flip.where === evenWhere(beFlip)
       && flip.hint === startHint(beFlip) && !flip.back && evenDiffs(flip, beFlip, 49).length === 0,
       `box "${flip.box}", calc.js says ranges ${JSON.stringify(beFlip.ranges)} and a start at ${beFlip.age}\n"${flip.where}"`);
@@ -2695,7 +2702,7 @@ try {
     const rev = await evenRead(page);
     check('same-age: the teacher reviewer\'s plan (year 9, hired 2017, $54,000) opens on 46, not on 32',
       rev.box === '46' && rev.box !== '32' && beRev.age === 46 && beRev.min === 32 && beRev.at(32).side === 'stay' && same(beRev.switches, [37, 47])
-      && rev.say === 'Stopping at 46, the two paths bring in about the same through age 85.' && rev.say === evenHeadline(beRev, 46)
+      && rev.say.startsWith('After work stops at 46, the two paths bring in about the same through age 85.') && rev.say === evenHeadline(beRev, 46)
       && rev.where === 'Staying is ahead at stop ages 32 to 36. From 37, leaving is ahead. From 44, the two are about the same. From 47, staying is ahead.' && rev.where === evenWhere(beRev)
       && rev.hint === 'Opens on 46, the last stop age where the two are about the same. Any age from 32 to 70.' && rev.cols[1].how === 'Leave now, then new work until 46' && evenDiffs(rev, beRev, 46).length === 0,
       `box "${rev.box}", calc.js says switches at ${beRev.switches.join(', ')} and a start at ${beRev.age}; at 32 ${beRev.at(32).side} by ${beRev.at(32).diff}\n"${rev.where}"\n${evenDiffs(rev, beRev, 46).join('\n')}`);
@@ -2738,7 +2745,7 @@ try {
     const leaveAll = await evenRead(page);
     check('same-age: when leaving is ahead at every age the smaller line says that, the sentence names leaving, and the box is at the ruler\'s age',
       same(beLeave.ranges, [{ side: 'leave', from: beLeave.min, to: 70 }]) && leaveAll.where === `Leaving is ahead at every stop age from ${beLeave.min} to 70.` && leaveAll.box === '66' && beLeave.age === 66
-      && /^Stopping at 66, leaving brings in about \$[\d,]+ more through age 85\.$/.test(leaveAll.say) && leaveAll.say === evenHeadline(beLeave, 66) && evenDiffs(leaveAll, beLeave, 66).length === 0,
+      && /^After work stops at 66, leaving brings in about \$[\d,]+ more through age 85\. Until then, leaving pays about \$[\d,]+ more in paychecks\.$/.test(leaveAll.say) && leaveAll.say === evenHeadline(beLeave, 66) && evenDiffs(leaveAll, beLeave, 66).length === 0,
       `calc.js says ranges ${JSON.stringify(beLeave.ranges)}\n"${leaveAll.say}"\n"${leaveAll.where}"\n${evenDiffs(leaveAll, beLeave, beLeave.age).join('\n')}`);
 
     // -- Other teachers: whatever the case, the box and the table agree with calc.js and the parts add up.
@@ -2777,15 +2784,22 @@ try {
     const bare = await evenRead(page);
     check('same-age: with no savings, staying to 55 reads "Income 5 years sooner, from 55" first, and the box stops at three lines',
       same(bare.gives.stay, ['Income 5 years sooner, from 55', '$3,342 a month from 55 to 60, against $0', '$3,182 a month from 60 to 67, against $351']) && same(bare.gives, givesWant(beBare, 55))
-      && same(bare.gives.leave, ['$10,000 more a year in pay until 55']) && boxProblems(bare, 55).length === 0 && evenDiffs(bare, beBare, 55).length === 0, JSON.stringify(bare.gives) + '\n' + boxProblems(bare, 55).join('\n'));
-    // Raises above inflation: teaching pay is not the same every year, so the pay line gives the average and says so.
+      && same(bare.gives.leave, []) && boxProblems(bare, 55).length === 0 && evenDiffs(bare, beBare, 55).length === 0, JSON.stringify(bare.gives) + '\n' + boxProblems(bare, 55).join('\n'));
+    // Pay within 5%: a new job paying $53,000 beside $52,000 of teaching pay. The headline keeps to its first line.
+    const evenPayData = { ...EXAMPLE, nextPayB: 53000 }, beEvenPay = breakEven(evenPayData);
+    await loadPlan('even-same-pay', evenPayData);
+    const samePay = await evenRead(page);
+    check('same-age: when pay until the stop age is within 5% on the two paths, the headline has no paycheck line',
+      samePay.say === evenFirst(beEvenPay, beEvenPay.age) && samePay.say === evenHeadline(beEvenPay, beEvenPay.age) && !/paychecks/.test(samePay.say), `"${samePay.say}"`);
+    // Raises above inflation: teaching pay is not the same every year, so the headline's pay line adds up each year's.
     const raiseData = { ...EXAMPLE, raisePct: 3.5 }, beRaise = breakEven(raiseData);
     await loadPlan('even-raises', raiseData);
     await typeStop('50');
     const raised = await evenRead(page);
-    check('same-age: with raises above inflation the pay line says "on average"',
-      same(raised.gives.leave, ['$4,100 more a year in pay until 50, on average']) && same(raised.gives, givesWant(beRaise, 50)) && /^\$52,000 to \$[\d,]+ a year$/.test(raised.rows[1].cells[0].text)
-      && boxProblems(raised, 50).length === 0, JSON.stringify([raised.gives, raised.rows[1].cells.map((c) => c.text)]) + '\n' + boxProblems(raised, 50).join('\n'));
+    check('same-age: with raises above inflation the headline\'s pay line adds up each year\'s teaching pay, and no box repeats it',
+      raised.say === evenHeadline(beRaise, 50) && /Until then, leaving pays about \$[\d,]+ more in paychecks\.$/.test(raised.say) && same(raised.gives, givesWant(beRaise, 50))
+      && !raised.gives.stay.concat(raised.gives.leave).some((t) => /pay until/.test(t)) && /^\$52,000 to \$[\d,]+ a year$/.test(raised.rows[1].cells[0].text)
+      && boxProblems(raised, 50).length === 0, JSON.stringify([raised.say, raised.gives, raised.rows[1].cells.map((c) => c.text)]) + '\n' + boxProblems(raised, 50).join('\n'));
     // Staying means teaching until the stop age and then stopping, even when Plan A has work after teaching.
     const workA = { ...EXAMPLE, nextPayA: 30000, workUntilA: 62 }, beA = breakEven(workA);
     await loadPlan('even-work-a', workA);
