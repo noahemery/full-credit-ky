@@ -121,6 +121,15 @@ eq('milestones t3', TG.milestones(S({})).filter(m => !m.done).length, 7);
 eq('ready', TG.ready(S({})), true); eq('not ready', TG.ready(S({ salary: 0 })), false);
 eq('table has rows', TG.pensionTable(S({}), 50).rows.length > 4, true);
 eq('table first age', TG.pensionTable(S({}), 50).firstAge, 50);
+// Each plan's stop age is a plain input: Plan A stops teaching at retireAge, and Plan B's new job ends at workUntilB.
+// Step 2's break-even comparison runs the engine this way for every stop age, with no change to the engine.
+e = TG.evalPlan(S({ retireAge: 49 }), 'A');   // 26 years at 49: the pension waits for 60, at 2.3% a year
+eq('A stops at the age given', e.stopAge, 49); eq('A 26y waits for 60', e.drawAge, 60);
+eq('A 26y annual', e.pension.annual, 0.598 * 52000, 1e-6); eq('A 26y all checks at 60', e.allAge, 60);
+e = TG.evalPlan(S({ workUntilB: 49 }), 'B');  // leave at 33, new job until 49: 16 covered years
+eq('B new job ends at the age given', e.stopAge, 49); eq('B still leaves at 33', e.sepAge, 33); eq('B all checks at 67', e.allAge, 67);
+eq('B 16y ss', e.ss.monthly, 0.9 * 1286 + 0.32 * (16 * 62000 / 420 - 1286), 1e-6);
+eq('B end age leaves A alone', TG.evalPlan(S({ workUntilB: 49 }), 'A').pensionMonthly, 2925);
 
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
