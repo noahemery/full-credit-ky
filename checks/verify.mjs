@@ -18,8 +18,10 @@
 //  12. Show The Example brings the example back from a blank page, and asks first when numbers are not saved.
 //  13. Nothing scrolls sideways at 320 or 390 wide, in any step, for the example, a blank page and four other teachers.
 //  14. The first screen: at 1366 by 650 the name, the Built For line, the for-education line, the big number, the sentence,
-//      the ruler, the summary strip and the step buttons are all on screen without scrolling. At 390 by 664 everything
-//      through the ruler is. A blank page shows its prompt in place of the number and hides the ruler. More works on a phone.
+//      the ruler, the Stay and Leave cards and the link under them are all on screen without scrolling. At 390 by 664
+//      everything through the ruler is, and the cards start just under the bottom edge. A blank page shows its prompt in
+//      place of the number and hides the ruler and the cards, and on the laptop its summary strip and step buttons are
+//      on screen too. More works on a phone.
 //  15. The ruler: it and Step 1's chart, buttons and table stay in step both ways, and arrow keys move it one year.
 //      An ink tab under the marker says the age. From 320 to 1366 wide the flag that opens a full pension says so,
 //      and no flag touches another, the hint, the marker's focus ring or the end of the ruler. At the same widths
@@ -27,6 +29,16 @@
 //      mode nothing is left in ink on the black page.
 //  16. Ctrl+S and Cmd+S download the plan, the same as the Save button. About carries the line about the automated checks,
 //      and the name people read is "Full Credit".
+//  17. The Stay and Leave cards on the first page, under the ruler: the example against calc.js, the ruler moving the Stay card, the
+//      one-more-year line with and without a milestone, Plan B with no pay yet, no Plan B, and a blank plan.
+//  18. Wording from the reviewer's notes: the plan cards say what comes in, the target and where the target comes from,
+//      and nothing on the page calls the target what "you want". The service box asks for finished school years, and a
+//      line under it works that number out from the TRS start date without changing what was typed. Coming back to
+//      teaching (KRS 161.470) is said on the account cards, in What Leaving Changes, in Rules And Sources and the to-do list.
+//      When a pension waits, How This Pension Is Figured has a row for inflation over the wait, and its rows add up.
+//      Plan B is named "Plan B: Leave Teaching" wherever it is named, on screen and in print.
+//  19. The example stays the example while the ruler, the age buttons and the plan buttons move it about. Typing in
+//      any Your Numbers box makes the plan the teacher's own.
 
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -399,10 +411,18 @@ try {
     await settle(page);
     check('new, not saved: Escape closes the question and keeps the work', !(await confirmOpen(page)) && (await unchanged()), JSON.stringify(await snapshot(page)));
 
-    await page.click('#btn-clear-example');
-    const clearWords = await page.evaluate(() => document.getElementById('dlg-confirm-text').textContent);
-    check('clear example, not saved: the page asks first too', (await confirmOpen(page)) && /^Clearing the example replaces/.test(clearWords), clearWords);
-    await page.click('#confirm-cancel');
+    // Clear Example asks first too. Typing over the example makes the plan the teacher's own and takes that button
+    // away, so the unsaved change here is the ruler's, which leaves the example an example.
+    const moved = await openPage(browser);
+    await moved.evaluate(() => document.getElementById('ruler-age').focus());
+    await moved.press('ArrowRight');
+    await settle(moved);
+    const movedSnap = await snapshot(moved);
+    await moved.click('#btn-clear-example');
+    const clearWords = await moved.evaluate(() => document.getElementById('dlg-confirm-text').textContent);
+    check('clear example, not saved: the page asks first too', movedSnap.isExample === true && movedSnap.dirty === true && (await confirmOpen(moved)) && /^Clearing the example replaces/.test(clearWords), clearWords);
+    await moved.click('#confirm-cancel');
+    await moved.close();
 
     await page.click('#btn-new');
     await page.click('#confirm-go');
@@ -582,7 +602,7 @@ try {
           const thirty = miles.find((m) => m.startsWith('30 years')) || '';
           check(`${t.name}: a milestone reached after the age it names leaves that age out`, thirty.includes('at age 68') && thirty.endsWith('The career factor rises to 0.5% on every year.'), thirty);
           const lead = await page.evaluate(() => { document.querySelector('.stepbtn[data-step="2"]').click(); return document.getElementById('s2-lead').querySelector('.result').textContent; });
-          check(`${t.name}: the rollover lead reads as three short sentences`, lead.endsWith(`Leave at 43 and your TRS account, about ${usdRound(w.B.refundToday)}, rolls over to your own retirement account. It could pay about ${usd(w.B.potParts.rollover * 0.04 / 12)} a month from age 67. Your new work adds about ${usd(w.B.ss.monthly)} a month of Social Security at 67.`), lead);
+          check(`${t.name}: the rollover lead gives the total first, then its parts at that age, then the account`, lead.endsWith(`Leave at 43 and your Social Security and savings bring in about ${usd(w.B.primary.total)} a month by age 67. That is ${usd(w.B.primary.ss)} of Social Security and ${usd(Math.round(w.B.primary.total) - Math.round(w.B.primary.ss))} from savings. Your TRS account, about ${usdRound(w.B.refundToday)}, rolls over to your own retirement account. It could pay about ${usd(w.B.potParts.rollover * 0.04 / 12)} a month from age 67.`), lead);
         } },
       { name: 'cash refund after vesting', tier: 3, cash: true, data: { ...EXAMPLE, acctChoice: 'cash', plan: 'B' },
         extra: async (t, w) => {
@@ -590,7 +610,7 @@ try {
           const strip = await stripTiles(page);
           const notes = await page.evaluate(() => document.getElementById('s2-account-notes').textContent);
           const lead = await page.evaluate(() => { document.querySelector('.stepbtn[data-step="2"]').click(); return document.getElementById('s2-lead').querySelector('.result').textContent; });
-          check(`${t.name}: the cash lead reads as three short sentences`, lead.endsWith(`Leave at 33 and your TRS account, about ${usdRound(w.B.refundToday)}, comes to you as cash. About ${usdRound(w.B.cashLost)} of it goes to the 10% federal penalty and income tax. Your new work adds about ${usd(w.B.ss.monthly)} a month of Social Security at 67.`), lead);
+          check(`${t.name}: the cash lead gives the total first, then its parts at that age, then the account`, lead.endsWith(`Leave at 33 and your Social Security and savings bring in about ${usd(w.B.primary.total)} a month by age 67. That is ${usd(w.B.primary.ss)} of Social Security and ${usd(Math.round(w.B.primary.total) - Math.round(w.B.primary.ss))} from savings. Your TRS account, about ${usdRound(w.B.refundToday)}, comes to you as cash. About ${usdRound(w.B.cashLost)} of it goes to the 10% federal penalty and income tax.`), lead);
           check(`${t.name}: the plan has no pension and the page says a refund cannot be undone`,
             w.B.mode === 'cash' && strip.pension === '$0' && strip.pensionNote === 'none in this plan' && notes.includes('A Refund Cannot Be Undone'), JSON.stringify(strip));
           // Yellow belongs to the ruler and gold to savings, so a heads-up is ink and gray. It must still read as more than an ordinary note.
@@ -798,6 +818,8 @@ try {
       'Social Security is figured as if you claim after you stop working. Claiming before 67 while still working can reduce your checks.',
     ];
     check('rules and sources: the three added simplifications are listed', rules.open && wanted.every((line) => rules.items.includes(line)), wanted.filter((line) => !rules.items.includes(line)).join('\n'));
+    check('rules and sources: it says a pension left in TRS is shown from the first age with no reduction',
+      rules.items.includes('A pension left in TRS is shown starting at the first age with no reduction. An earlier, reduced start may be possible; ask TRS.'), rules.items.filter((line) => /left in TRS/.test(line)).join(' | '));
     // The line about bought service has to agree with the note under the service box, which says bought credit is fine.
     check('rules and sources: bought service counts when it is in the service number entered',
       rules.items.includes('Sick leave credit is not added. Service you bought counts only if it is in the service number you enter.') && !rules.items.some((line) => /no purchased service/i.test(line)),
@@ -983,7 +1005,9 @@ try {
   // ------------------------------------------------------------------ 14. The first screen
   // A first-time visitor should see the answer without scrolling. The two sizes are a 768-tall laptop and a phone,
   // each with the browser's own bars taken off. "On screen" means wholly inside the window and not covered by anything.
-  // On the laptop that is everything down to the step buttons. On the phone it is everything through the ruler.
+  // The order is the big number, its sentence, the ruler, then the Stay and Leave cards. With the example, on the
+  // laptop everything through the cards and the link under them is on screen, and the summary strip starts at the
+  // bottom edge. On the phone it is everything through the ruler; the cards follow just below. A blank page has neither.
   try {
     const sizes = [['a 1366 by 650 laptop screen', 1366, 650, false], ['a 390 by 664 phone screen', 390, 664, true]];
     for (const [label, width, height, mobile] of sizes) {
@@ -1012,15 +1036,23 @@ try {
           };
           const parts = [['the name', q('.plate h1')], ['the Built For line', q('#built-for')], ['the for-education line', q('#notice-top .bar__note')]];
           if (blank) parts.push(['the blank-state prompt', q('#hero-prompt')], ['the line saying what the page still needs', q('#hero-say')]);
-          else parts.push(['the big number', q('#hero-num')], ['its unit', q('#hero-unit')], ['the sentence', q('#hero-say')], ['the ruler\'s label', q('.pick label')], ['the ruler', q('.ruler'), 8], ['the age tab under the marker', q('#ruler-tab')]);
-          if (wide) parts.push(['the summary strip', q('#strip')], ['the step buttons', q('nav.steps')]);
+          else {
+            parts.push(['the big number', q('#hero-num')], ['its unit', q('#hero-unit')], ['the sentence', q('#hero-say')],
+              ['the ruler\'s label', q('.pick label')], ['the ruler', q('.ruler'), 8], ['the age tab under the marker', q('#ruler-tab')]);
+            if (wide) parts.push(['the Stay card', q('#path-stay')], ['the Leave card', q('#path-leave')], ['the link to Step 2', q('.paths__go button')]);
+          }
+          if (wide && blank) parts.push(['the summary strip', q('#strip')], ['the step buttons', q('nav.steps')]);
           const text = (s) => (q(s) ? q(s).textContent.replace(/\s+/g, ' ').trim() : null), shown = (s) => !!q(s) && q(s).getClientRects().length > 0;
           const cover = q('.cover').getBoundingClientRect(), leaf = q('.page').getBoundingClientRect(), bar = q('.bar__note').getBoundingClientRect(), nav = q('.bar__nav').getBoundingClientRect();
           const ruler = q('.ruler').getBoundingClientRect();
           return {
             vh, scrollY: window.scrollY, sideways: document.documentElement.scrollWidth - vw,
             problems: parts.map(([name, el, below]) => [name, onScreen(el, below)]).filter(([, why]) => why).map(([name, why]) => `${name} ${why}`),
-            room: Math.round(vh - (blank ? q('#hero-say').getBoundingClientRect().bottom : wide ? q('nav.steps').getBoundingClientRect().bottom : Math.max(ruler.bottom + 8, q('#ruler-tab').getBoundingClientRect().bottom))),
+            room: Math.round(vh - (blank ? (wide ? q('nav.steps') : q('#hero-say')).getBoundingClientRect().bottom : wide ? q('.paths__go button').getBoundingClientRect().bottom
+              : Math.max(ruler.bottom + 8, q('#ruler-tab').getBoundingClientRect().bottom))),
+            cardsShown: shown('#paths'), stripTop: Math.round(q('#strip').getBoundingClientRect().top), cardsTop: Math.round(q('#paths').getBoundingClientRect().top),
+            // the order down the page: the sentence, the ruler with its tab, then the cards
+            order: blank || (q('#hero-say').getBoundingClientRect().bottom <= q('.pick label').getBoundingClientRect().top && q('#ruler-tab').getBoundingClientRect().bottom <= q('#paths').getBoundingClientRect().top),
             name: text('.plate h1'), lede: text('.plate__lede'), builtFor: text('#built-for'), notice: text('#notice-top .bar__note strong'),
             num: text('#hero-num'), unit: text('#hero-unit'), say: text('#hero-say'), prompt: text('#hero-prompt'),
             numShown: shown('#hero-num'), promptShown: shown('#hero-prompt'), rulerShown: shown('.ruler'), nextShown: shown('#hero-next'),
@@ -1031,10 +1063,10 @@ try {
             wideShown: [...document.querySelectorAll('.bar__wide')].filter((b) => b.getClientRects().length).map((b) => b.textContent), moreShown: shown('#btn-more'),
           };
         }, state === 'a blank page', !mobile);
-        const through = mobile ? 'everything through the ruler' : 'everything down to the step buttons';
-        check(`first screen, ${state} on ${label}: ${state === 'the example' ? through : 'the label and the blank-state prompt'} is on screen`,
-          seen.scrollY === 0 && seen.problems.length === 0 && seen.sideways <= 0, seen.problems.join('\n') || JSON.stringify(seen));
-        console.log(`      the last piece ends ${Math.abs(seen.room)}px ${seen.room >= 0 ? 'above' : 'below'} the bottom edge`);
+        const through = mobile ? 'everything through the ruler' : 'everything through the ruler and the Stay and Leave cards';
+        check(`first screen, ${state} on ${label}: ${state === 'the example' ? through : mobile ? 'the label and the blank-state prompt' : 'the label, the blank-state prompt, the summary and the step buttons'} is on screen`,
+          seen.scrollY === 0 && seen.problems.length === 0 && seen.sideways <= 0 && seen.order, seen.problems.join('\n') || JSON.stringify(seen));
+        console.log(`      the last piece ends ${Math.abs(seen.room)}px ${seen.room >= 0 ? 'above' : 'below'} the bottom edge${state === 'the example' ? `; the cards start at ${seen.cardsTop} and the summary at ${seen.stripTop}, on a screen ${seen.vh} tall` : ''}`);
         check(`first screen, ${state} on ${label}: the label holds the name, the two sentences and the Built For line`,
           seen.name === 'Full Credit' && /^Built for .+\.$/.test(seen.builtFor || '') && seen.notice === 'For education only.' && seen.marble
           && seen.lede === 'Kentucky teachers earn a pension instead of Social Security. See what yours is worth, what changes if you leave, and how to cover the rest.', JSON.stringify(seen));
@@ -1069,7 +1101,7 @@ try {
           check(`first screen on ${label}: the step buttons stay under the summary and the example line stays on the first page`, moved.tabsInMain && moved.bannerInBook, JSON.stringify(moved));
         } else {
           check(`first screen, ${state} on ${label}: the prompt stands in place of the number and the ruler is hidden`,
-            seen.prompt === 'Add your numbers to see what your teaching years have earned.' && seen.promptShown && !seen.numShown && !seen.rulerShown && !seen.nextShown && seen.lead === ''
+            seen.prompt === 'Add your numbers to see what your teaching years have earned.' && seen.promptShown && !seen.numShown && !seen.rulerShown && !seen.cardsShown && !seen.nextShown && seen.lead === ''
             && seen.caption === 'Monthly income, in today’s dollars'
             && seen.say === 'The page still needs the year you were born, your years of service credit, the month and year you started in TRS and your yearly salary.', JSON.stringify(seen));
         }
@@ -1496,6 +1528,458 @@ try {
     check('Ctrl+S: no page errors', page.errors.length === 0, page.errors.join('\n'));
     await page.close();
   } catch (err) { check('Ctrl+S: ran to the end', false, err.stack || err); }
+
+  // ------------------------------------------------------------------ 17. The Stay and Leave cards on the first page
+  try {
+    const page = await openPage(browser);
+    const EXAMPLE = (await snapshot(page)).data;
+    // Each card as a teacher reads it: its title, its lines in order, and whether its Example tag shows.
+    const cards = (p = page) => p.evaluate(() => {
+      const shown = (n) => !!n && n.getClientRects().length > 0, flat = (n) => n.textContent.replace(/\s+/g, ' ').trim();
+      const card = (id) => { const c = document.getElementById(id), r = c.getBoundingClientRect(); return { title: flat(c.querySelector('h2')), lines: [...c.querySelectorAll('p')].map(flat), tag: shown(c.querySelector('[data-example-tag]')), top: Math.round(r.top), left: Math.round(r.left), right: Math.round(r.right) }; };
+      const host = document.getElementById('paths'), num = document.getElementById('hero-num').getBoundingClientRect(), pick = document.querySelector('.pick'), box = host.getBoundingClientRect();
+      return { shown: shown(host), stay: card('path-stay'), leave: card('path-leave'), link: flat(host.querySelector('.paths__go')), linkShown: shown(host.querySelector('.paths__go button')),
+        underNumber: shown(host) && box.top >= num.bottom, underRuler: shown(pick) && box.top >= document.getElementById('ruler-tab').getBoundingClientRect().bottom + 4, inBook: !!document.querySelector('.book .page #paths') };
+    });
+    const loadPlan = async (name, data, isExample = false) => {
+      const file = path.join(tmp, name + '.json');
+      fs.writeFileSync(file, JSON.stringify({ app: 'full-credit-ky', version: 1, savedAt: '2026-11-01T12:00:00.000Z', isExample, data }, null, 2));
+      await openFile(page, file);
+      await page.waitFor((want) => JSON.stringify(window.fullCreditKY.snapshot().data) === want, { timeout: 4000 }, JSON.stringify(data)).catch(() => {});
+      await settle(page);
+      return workOut(data);
+    };
+    const flatLead = (text) => text.replace(/\s+/g, ' ');
+    const sourcesOf = (x) => [x.pension, x.ss, x.savings].filter((n) => n >= 0.5).length;
+    // Step 2's heads-up for Plan B, which the one-more-year line on the Leave card must agree with.
+    const headsUpB = async () => {
+      await page.click('.stepbtn[data-step="2"]');
+      await settle(page);
+      const on = await page.evaluate(() => [...document.querySelectorAll('#s2-lead .caution__title')].some((n) => /Plan B/.test(n.textContent)));
+      await page.click('.stepbtn[data-step="1"]');
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await settle(page);
+      return on;
+    };
+
+    // The example, against calc.js run here.
+    const w = workOut(EXAMPLE), eg = await cards();
+    check('cards, the example: two cards sit side by side under the ruler and its age tab, on the first page of the book',
+      eg.shown && eg.underNumber && eg.underRuler && eg.inBook && eg.stay.top === eg.leave.top && eg.stay.right < eg.leave.left, JSON.stringify(eg));
+    check('cards, the example: the Stay card gives the income once every check has started, then the pension',
+      eg.stay.title === 'Stay Until 55' && same(eg.stay.lines, [`${usd(w.A.primary.total)} a month from ${w.A.allAge}`, `Pension ${usd(w.A.pensionMonthly)} a month.`])
+      && same(eg.stay.lines, ['$3,529 a month from 55', 'Pension $3,342 a month.']), JSON.stringify(eg.stay));
+    const next = TG.pensionAt(w.s, w.B.sepAge + 1);
+    check('cards, the example: the Leave card gives the income once every check has started, then the pension as it is worth at that age, then what the pension starts at',
+      eg.leave.title === `Leave At ${w.B.sepAge}` && w.B.sepAge === new Date().getFullYear() - EXAMPLE.birthYear + 3 && eg.leave.lines[0] === `${usd(w.B.primary.total)} a month from ${w.B.allAge}`
+      && eg.leave.lines[1] === `Pension ${usd(w.B.primary.pension)} a month by then, plus Social Security from your new work.` && eg.leave.lines[2] === `The pension starts at ${usd(w.B.pensionMonthly)} a month at ${w.B.drawAge}.`
+      && same(eg.leave.lines.slice(0, 3), ['$3,026 a month from 67', 'Pension $328 a month by then, plus Social Security from your new work.', 'The pension starts at $351 a month at 60.'])
+      && w.B.drawAge < w.B.allAge && w.B.primary.pension < w.B.pensionMonthly && w.B.hasNext && w.B.ss.monthly > 0, JSON.stringify(eg.leave));
+    check('cards, the example: one more year crosses a milestone, so the Leave card says what staying a year longer makes the pension, as Step 2\'s heads-up does',
+      eg.leave.lines.length === 4 && eg.leave.lines[3] === `Staying to ${w.B.sepAge + 1} makes the pension ${usd(next.monthly)}.` && next.monthly > w.B.pensionMonthly && (await headsUpB()), JSON.stringify(eg.leave));
+    // Step 2's lead says the same two totals, total first and then the parts as they are at that same age, so they add
+    // up. The pension and Social Security are the figures shown everywhere else; savings takes any dollar of rounding.
+    const partsOf = (e) => { const x = e.primary, pension = Math.round(x.pension), ss = Math.round(x.ss); return { pension, ss, savings: Math.round(x.total) - pension - ss }; };
+    // The Leave half of a lead: its total, and the dollar amounts in the "That is ..." sentence after it.
+    const leaveSum = (text) => { const m = text.match(/Leave (?:at \d+|now, at \d+,) and your [^$]* in about \$([\d,]+) a month (?:by|from) age \d+\. That is ([^.]*)\./);
+      return m ? { total: Number(m[1].replace(/,/g, '')), parts: (m[2].match(/\$[\d,]+/g) || []).map((d) => Number(d.replace(/[$,]/g, ''))), words: m[2] } : null; };
+    const lead2 = flatLead(await stepText(page, 2));
+    const wantLead = `Stay until 55 and your pension and savings bring in about ${usd(w.A.primary.total)} a month from age 55. Leave at ${w.B.sepAge} and your pension, Social Security and savings bring in about ${usd(w.B.primary.total)} a month by age ${w.B.allAge}. That is a pension worth about ${usd(partsOf(w.B).pension)} by then, ${usd(partsOf(w.B).ss)} of Social Security and ${usd(partsOf(w.B).savings)} from savings. The pension itself starts at about ${usd(w.B.pensionMonthly)} a month at ${w.B.drawAge}.`;
+    check('step 2 lead, the example: the total comes first for each plan, then its parts at that age, then what the pension starts at', lead2.includes(wantLead)
+      && wantLead.includes('bring in about $3,529 a month from age 55.') && wantLead.endsWith('bring in about $3,026 a month by age 67. That is a pension worth about $328 by then, $2,359 of Social Security and $339 from savings. The pension itself starts at about $351 a month at 60.'), lead2.slice(0, 600));
+    const egSum = leaveSum(lead2);
+    check('step 2 lead, the example: the three parts add up to the total, and the pension part is the one on the Leave card', !!egSum && egSum.parts.length === 3 && egSum.parts.reduce((a, b) => a + b, 0) === egSum.total && 328 + 2359 + 339 === 3026
+      && eg.leave.lines[1].startsWith(`Pension ${usd(egSum.parts[0])} a month by then`), JSON.stringify(egSum));
+    check('step 2 lead, the example: its totals are the ones on the two cards', eg.stay.lines[0] === `${usd(w.A.primary.total)} a month from 55` && eg.leave.lines[0] === `${usd(w.B.primary.total)} a month from ${w.B.allAge}`);
+    await page.click('.stepbtn[data-step="1"]');
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await settle(page);
+    check('cards, the example: both carry the Example tag, and the link under them reads "Compare in Step 2"', eg.stay.tag && eg.leave.tag && eg.link === 'Compare in Step 2' && eg.linkShown, JSON.stringify(eg));
+    // The Stay card follows the ruler.
+    await page.evaluate(() => document.getElementById('ruler-age').focus());
+    await page.press('ArrowRight');
+    await settle(page);
+    const moved = await cards(), w56 = workOut({ ...EXAMPLE, retireAge: 56 });
+    check('cards: the Stay card follows the ruler, and the Leave card does not move', moved.stay.title === 'Stay Until 56' && moved.stay.lines[0] === `${usd(w56.A.primary.total)} a month from ${w56.A.allAge}`
+      && moved.stay.lines[1] === `Pension ${usd(w56.A.pensionMonthly)} a month.` && same(moved.leave.lines, eg.leave.lines), JSON.stringify(moved));
+    await page.press('ArrowLeft');
+    await settle(page);
+    // The link goes to Step 2.
+    await page.click('.paths__go button');
+    await settle(page);
+    check('cards: "Compare in Step 2" opens Step 2', (await snapshot(page)).step === 2 && await page.evaluate(() => document.activeElement.id === 'step-2-title'));
+    await page.click('.stepbtn[data-step="1"]');
+    await page.evaluate(() => window.scrollTo(0, 0));
+
+    // A year that crosses no milestone: leaving with 11 years. No line on the card, and no heads-up in Step 2.
+    const wPlain = await loadPlan('cards-plain', { ...EXAMPLE, leaveIn: 4 }), plain = await cards();
+    check('cards, no milestone in the next year: the Leave card has no one-more-year line, and Step 2 has no heads-up for Plan B',
+      plain.leave.title === `Leave At ${wPlain.B.sepAge}` && plain.leave.lines.length === 3 && !plain.leave.lines.some((l) => /Staying to/.test(l)) && !(await headsUpB())
+      && plain.leave.lines[0] === `${usd(wPlain.B.primary.total)} a month from ${wPlain.B.allAge}`, JSON.stringify(plain.leave));
+    check('cards, a teacher\'s own plan: no Example tag on either card', !plain.stay.tag && !plain.leave.tag, JSON.stringify(plain));
+
+    // Plan B with no pay entered: the pension only, with the line that asks for the new job.
+    const wOpen = await loadPlan('cards-open', { ...EXAMPLE, nextPayB: null }), open = await cards();
+    check('cards, no new-job pay yet: the Leave card shows the pension only and says so',
+      open.leave.title === `Leave At ${wOpen.B.sepAge}` && open.leave.lines[0] === `${usd(wOpen.B.pensionMonthly)} a month from ${wOpen.B.drawAge}` && open.leave.lines[0] === '$351 a month from 60'
+      && open.leave.lines[1] === 'Pension only. Add your new job in Step 2 to see the full picture.' && !open.leave.lines.some((l) => /Social Security/.test(l))
+      && open.leave.lines[2] === `Staying to ${wOpen.B.sepAge + 1} makes the pension ${usd(next.monthly)}.` && same(open.stay.lines, eg.stay.lines), JSON.stringify(open.leave));
+    // Under 5 years at leaving and no pay yet: no pension to show, and the year that reaches 5 is named.
+    const young = { ...EXAMPLE, entryYear: new Date().getFullYear() - 1, service: 1, nextPayB: null }, wYoung = await loadPlan('cards-young', young), early = await cards();
+    const vests = TG.pensionAt(wYoung.s, wYoung.B.sepAge + 1);
+    check('cards, under 5 years at leaving and no pay yet: no amount, the 5-year rule, and what one more year would make the pension',
+      wYoung.B.pension.service === 4 && !wYoung.B.hasPension && same(early.leave.lines, ['A pension starts at 5 years of service credit.', 'Add your new job in Step 2 to see the full picture.', `Staying to ${wYoung.B.sepAge + 1} makes the pension ${usd(vests.monthly)}.`])
+      && vests.vested && vests.monthly > 0, JSON.stringify(early.leave));
+    // No new work at all (0 entered): the plan is whole, and Social Security is not put down to a new job.
+    const wZero = await loadPlan('cards-zero', { ...EXAMPLE, nextPayB: 0 }), zero = await cards();
+    check('cards, 0 entered for new work: the Leave card totals the plan and does not speak of a new job',
+      zero.leave.lines[0] === `${usd(wZero.B.primary.total)} a month from ${wZero.B.allAge}` && zero.leave.lines[1] === `Pension ${usd(wZero.B.pensionMonthly)} a month from ${wZero.B.drawAge}.` && !/new work|new job/.test(zero.leave.lines.join(' ')), JSON.stringify(zero.leave));
+    const leadZero = flatLead(await stepText(page, 2));
+    const zeroSum = leaveSum(leadZero);
+    check('step 2 lead, 0 entered for new work: the total, then the pension and savings that make it up, with no Social Security and no second pension figure',
+      leadZero.includes(`Leave at ${wZero.B.sepAge} and your pension and savings bring in about ${usd(wZero.B.primary.total)} a month by age ${wZero.B.allAge}. That is a pension of about ${usd(partsOf(wZero.B).pension)} and ${usd(partsOf(wZero.B).savings)} from savings.`)
+      && wZero.B.drawAge === wZero.B.allAge && !/The pension itself starts/.test(leadZero) && !!zeroSum && !/Social Security/.test(zeroSum.words) && zeroSum.parts.reduce((a, b) => a + b, 0) === zeroSum.total, leadZero.slice(0, 400));
+    check('cards, 0 entered for new work: the pension starts when the total does, so the card gives it once', zero.leave.lines.filter((l) => /^Pension|pension starts/.test(l)).length === 1, JSON.stringify(zero.leave));
+    await page.click('.stepbtn[data-step="1"]');
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await settle(page);
+    // The parts add up to the total for other plans too, whatever the cents, and a part that is $0 is not named.
+    const sums = [];
+    for (const [name, change] of [['salary 47,300', { salary: 47300 }], ['salary 58,900, new work 51,700', { salary: 58900, nextPayB: 51700 }], ['salary 71,250, saving 135', { salary: 71250, monthly: 135 }],
+      ['new work 30,000', { nextPayB: 30000 }], ['claiming at 62', { claimAge: 62 }], ['no savings', { balance: 0, monthly: 0 }], ['no savings, no new work', { balance: 0, monthly: 0, nextPayB: 0 }], ['cash', { acctChoice: 'cash' }], ['rollover', { acctChoice: 'rollover' }]]) {
+      const wp = await loadPlan('sum-plan', { ...EXAMPLE, ...change }), text = flatLead(await stepText(page, 2)), got = leaveSum(text), named = sourcesOf(wp.B.primary);
+      const wantParts = [partsOf(wp.B).pension, partsOf(wp.B).ss, partsOf(wp.B).savings].filter((n, i) => [wp.B.primary.pension, wp.B.primary.ss, wp.B.primary.savings][i] >= 0.5);
+      if (named < 2) { if (got) sums.push(`${name}: one source, so no parts were expected, but the lead says "${got.words}"`); continue; }
+      if (!got || got.total !== Math.round(wp.B.primary.total) || got.parts.reduce((a, b) => a + b, 0) !== got.total || !same(got.parts, wantParts) || /\$0 /.test(got.words)) sums.push(`${name}: ${got ? JSON.stringify(got) : 'no parts sentence found in: ' + text.slice(0, 300)} (wanted ${JSON.stringify(wantParts)} for ${Math.round(wp.B.primary.total)})`);
+      // The pension keeps one figure per age: the part at the later age here, and its starting amount in the last sentence.
+      if (wp.B.hasPension && wp.B.drawAge < wp.B.allAge && !text.includes(`The pension itself starts at about ${usd(wp.B.pensionMonthly)} a month at ${wp.B.drawAge}.`)) sums.push(`${name}: the sentence on what the pension starts at is not there`);
+    }
+    check('step 2 lead: for nine other plans the parts named add up to the total to the dollar, and a part that is $0 is left out', sums.length === 0, sums.join('\n'));
+    await page.click('.stepbtn[data-step="1"]');
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await settle(page);
+    // No leaving date: the Stay card stands, and the Leave card says how to fill it.
+    const wStay = await loadPlan('cards-stay', { ...EXAMPLE, leaveIn: null, nextPayB: null }), alone = await cards();
+    check('cards, no leaving date: the Stay card stands and the Leave card says it is not set yet',
+      alone.shown && alone.stay.lines[0] === `${usd(wStay.A.primary.total)} a month from ${wStay.A.allAge}` && alone.leave.title === 'If You Leave'
+      && same(alone.leave.lines, ['Not set yet. Add when you might leave teaching in Step 2 to see it beside staying.']), JSON.stringify(alone));
+    const oddCards = await oddText(page, 1);
+    check('cards: no NaN, undefined or broken amount in any of these', oddCards.length === 0, oddCards.join('\n'));
+
+    // A blank plan: both cards are hidden until Step 1 has its numbers, then they come back.
+    await loadPlan('cards-blank', BLANK);
+    const none = await cards();
+    check('cards, a blank plan: both cards and the link are hidden while Step 1 is missing numbers', !none.shown && !none.linkShown, JSON.stringify(none));
+    await loadPlan('cards-partly', { ...BLANK, birthYear: 1990, service: 11, entryMonth: 8, entryYear: 2015 });
+    check('cards, four of the five numbers in: still hidden', !(await cards()).shown);
+    const wFilled = await loadPlan('cards-filled', { ...BLANK, birthYear: 1990, service: 11, entryMonth: 8, entryYear: 2015, salary: 60000 }), filled = await cards();
+    check('cards, Step 1 filled in: the cards appear, with the age the page picked', filled.shown && filled.stay.title === `Stay Until ${wFilled.s.retireAge}`
+      && filled.stay.lines[0] === `${usd(wFilled.A.primary.total)} a month from ${wFilled.A.allAge}` && filled.leave.title === 'If You Leave', JSON.stringify(filled));
+
+    // Side by side down to 360 wide, stacked below that, and never wider than the page.
+    for (const width of [1366, 390, 360, 359, 320]) {
+      const p = await browser.newPage({ width, height: 700, mobile: width < 700 });
+      await p.goto(PAGE_URL);
+      await p.waitFor(() => !!(window.fullCreditKY && document.getElementById('f-salary')));
+      await settle(p);
+      const at = await cards(p), fit = await p.evaluate(() => {
+        const leaf = document.querySelector('.page').getBoundingClientRect();
+        return { sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          inside: [...document.querySelectorAll('.path')].every((c) => c.getBoundingClientRect().left >= leaf.left && c.getBoundingClientRect().right <= leaf.right + 0.5 && c.scrollWidth <= c.clientWidth),
+          amountsWhole: [...document.querySelectorAll('.path__big b')].every((b) => b.getClientRects().length === 1) };
+      });
+      const beside = at.stay.top === at.leave.top && at.stay.right < at.leave.left, stacked = at.leave.top > at.stay.top && at.leave.left === at.stay.left;
+      check(`cards at ${width} wide: ${width >= 360 ? 'side by side' : 'stacked'}, inside the page, each amount on one line`, (width >= 360 ? beside : stacked) && fit.inside && fit.amountsWhole && fit.sideways <= 0, JSON.stringify({ ...fit, stay: at.stay, leave: at.leave }));
+      await p.close();
+    }
+    check('cards: no page errors', page.errors.length === 0, page.errors.join('\n'));
+    await page.close();
+  } catch (err) { check('cards: ran to the end', false, err.stack || err); }
+
+  // ------------------------------------------------------------------ 18. Wording from the reviewer's notes
+  try {
+    const page = await openPage(browser);
+    const EXAMPLE = (await snapshot(page)).data, w = workOut(EXAMPLE), source = fs.readFileSync(PAGE_FILE, 'utf8');
+    const flat = (text) => text.replace(/\s+/g, ' ');
+    // The sentence under each bar in a plan card, top to bottom, Plan A's then Plan B's.
+    const sums = async () => { await page.click('.stepbtn[data-step="2"]'); await settle(page); return page.evaluate(() => [...document.querySelectorAll('#s2-plans > section')].map((card) => [...card.querySelectorAll('.cov__sum')].map((n) => n.textContent.replace(/\s+/g, ' ').trim()))); };
+    const lastSum = (e, kind) => { const x = e.snaps[e.snaps.length - 1]; return `At ${x.age} this plan brings in ${usd(x.total)} a month. The target is ${usd(e.target)}, which is 80% of the ${usdRound(e.basePay)} ${kind} pay, so ${x.gap >= 0.5 ? usd(x.gap) + ' is left to plan for.' : 'all of it is covered.'}`; };
+    const [sumA, sumB] = await sums();
+    check('plan cards at 85: Plan A says what comes in, the target, that it is 80% of the teaching pay, and what is left',
+      sumA.length === 2 && sumA[1] === lastSum(w.A, 'teaching') && sumA[1] === 'At 85 this plan brings in $2,677 a month. The target is $3,467, which is 80% of the $52,000 teaching pay, so $789 is left to plan for.', sumA.join('\n'));
+    check('plan cards at 85: Plan B\'s target is 80% of the new pay, because the new job pays more than teaching did',
+      sumB.length === 2 && sumB[1] === lastSum(w.B, 'new') && w.B.nextPay > w.B.pension.payToday && /which is 80% of the \$62,000 new pay, so \$[\d,]+ is left to plan for\.$/.test(sumB[1]), sumB.join('\n'));
+    check('plan cards, the earlier age: the same sentence without the reason, and "all of it is covered" when it is',
+      sumA[0] === `At 55 this plan brings in ${usd(w.A.snaps[0].total)} a month. The target is ${usd(w.A.target)}, so all of it is covered.`
+      && sumB[0] === `At ${w.B.snaps[0].age} this plan brings in ${usd(w.B.snaps[0].total)} a month. The target is ${usd(w.B.target)}, so ${usd(w.B.snaps[0].gap)} is left to plan for.`, [sumA[0], sumB[0]].join('\n'));
+    // A new job that pays less than teaching: the target stays a share of the teaching pay.
+    const lowFile = path.join(tmp, 'low-pay.json'), low = { ...EXAMPLE, nextPayB: 30000 }, wLow = workOut(low);
+    fs.writeFileSync(lowFile, JSON.stringify({ app: 'full-credit-ky', version: 1, savedAt: '2026-11-01T12:00:00.000Z', isExample: false, data: low }, null, 2));
+    fs.writeFileSync(path.join(tmp, 'example-own.json'), JSON.stringify({ app: 'full-credit-ky', version: 1, savedAt: '2026-11-01T12:00:00.000Z', isExample: false, data: EXAMPLE }, null, 2));
+    await openFile(page, lowFile);
+    await page.waitFor(() => window.fullCreditKY.snapshot().data.nextPayB === 30000, { timeout: 4000 }).catch(() => {});
+    const lowB = (await sums())[1];
+    check('plan cards at 85, a new job that pays less than teaching: the target is a share of the teaching pay', lowB[lowB.length - 1] === lastSum(wLow.B, 'teaching') && wLow.B.basePay === wLow.B.pension.payToday, lowB.join('\n'));
+    // "You want" is gone wherever it meant the target: in every sentence the page can write, and on the page as it stands.
+    const texts = [];
+    for (const n of [1, 2, 3]) texts.push(flat(await stepText(page, n)));
+    const hits = (source.match(/.{0,50}you want.{0,30}/gi) || []).concat(texts.join(' ').match(/.{0,50}you want.{0,30}/gi) || []);
+    check('wording: nothing on the page calls the target what "you want"', hits.length === 0, hits.join('\n'));
+    check('wording: Step 3 speaks of the target', texts[2].includes('Income Against Your Target') && /At 55, your pension and savings cover all of the \$[\d,]+ a month target\./.test(texts[2]), texts[2].slice(0, 300));
+    // ---- Years Of Service Credit: the hint, and the check line worked out from the start date and today's date.
+    // School years run July through June, so the last one finished at the end of the most recent June.
+    const today = new Date(), lastJune = today.getMonth() >= 6 ? today.getFullYear() : today.getFullYear() - 1;
+    const finished = (year, month) => Math.max(0, Math.round((lastJune * 12 + 6 - (year * 12 + month - 1)) / 12));
+    const serviceBox = () => page.evaluate(() => {
+      const c = document.getElementById('c-service'), box = document.getElementById('f-service');
+      return { hint: document.getElementById('h-service').textContent, line: c.textContent, shown: c.getClientRects().length > 0, typed: box.value, described: box.getAttribute('aria-describedby'),
+        under: c.getBoundingClientRect().top >= box.getBoundingClientRect().bottom, saved: window.fullCreditKY.snapshot().data.service };
+    });
+    const setStart = async (month, year) => {
+      await page.evaluate((m) => { const s = document.getElementById('f-entryMonth'); s.value = m; s.dispatchEvent(new Event('change', { bubbles: true })); }, month === null ? '' : String(month));
+      await settle(page); // the page redraws, and the boxes move, before the next click
+      await page.type('#f-entryYear', year === null ? '' : String(year), { clear: true });
+      await page.press('Tab');
+      await settle(page);
+    };
+    await openFile(page, path.join(tmp, 'example-own.json'));
+    await page.waitFor(() => window.fullCreditKY.snapshot().data.nextPayB === 62000, { timeout: 4000 }).catch(() => {});
+    await settle(page);
+    await page.click('.stepbtn[data-step="1"]');
+    await page.evaluate(() => { document.getElementById('s1-numbers').open = true; });
+    await settle(page);
+    const eg4 = await serviceBox();
+    check('service box: the hint asks for finished school years only', eg4.hint === 'Count only finished school years. If you are partway through this one, leave it out.', eg4.hint);
+    check('service box, the example: the check line counts finished school years from the August 2019 start, under the box',
+      eg4.line === `From an August 2019 start, that is about ${finished(2019, 8)} finished school years.` && eg4.shown && eg4.under && eg4.described.includes('c-service') && eg4.typed === '7' && eg4.saved === 7, JSON.stringify(eg4));
+    // A start three school years back, then one, then this school year: 3, 1 (said in the singular) and 0.
+    await setStart(9, lastJune - 3);
+    const three = await serviceBox();
+    await setStart(8, lastJune - 1);
+    const one = await serviceBox();
+    await setStart(8, lastJune);
+    const none = await serviceBox();
+    check('service box: three school years back reads 3, one reads "1 finished school year", and a start this school year reads 0',
+      three.line === `From a September ${lastJune - 3} start, that is about 3 finished school years.` && one.line === `From an August ${lastJune - 1} start, that is about 1 finished school year.`
+      && none.line === `From an August ${lastJune} start, that is about 0 finished school years.`, [three.line, one.line, none.line].join('\n'));
+    check('service box: the check line never changes the number typed', [three, one, none].every((s) => s.typed === '7' && s.saved === 7), JSON.stringify([three.typed, one.typed, none.typed]));
+    // "a" or "an" to suit the month.
+    const articles = [];
+    for (const m of [1, 4, 10, 12]) { await setStart(m, 2015); articles.push((await serviceBox()).line.slice(0, 22)); }
+    check('service box: the line says "a January" and "an April", "an October", "a December"', same(articles.map((a) => a.split(' ').slice(0, 3).join(' ')), ['From a January', 'From an April', 'From an October', 'From a December']), articles.join('\n'));
+    // Only when the start date is filled: a month with no year, or a year with no month, shows nothing.
+    await setStart(null, 2015);
+    const noMonth = await serviceBox();
+    await setStart(8, null);
+    const noYear = await serviceBox();
+    await setStart(8, 2019);
+    const back = await serviceBox();
+    check('service box: the check line shows only when both the start month and the start year are filled',
+      noMonth.line === '' && !noMonth.shown && noYear.line === '' && !noYear.shown && back.line === eg4.line && back.shown, JSON.stringify([noMonth, noYear, back].map((s) => s.line)));
+    // Leave Teaching In: what 1 means, then where the number typed lands.
+    const leaveHint = async () => { await page.click('.stepbtn[data-step="2"]'); await settle(page); return page.evaluate(() => document.getElementById('h-leaveIn').textContent); };
+    const hintSet = await leaveHint(), wOwn = workOut(EXAMPLE);
+    check('leave teaching in: the hint says what 1 means, then the age and service the number typed gives',
+      hintSet === `1 means you leave after finishing this school year. Your number puts you at age ${wOwn.B.sepAge}, with ${wOwn.B.pension.service} years of service credit.`, hintSet);
+    await page.evaluate(() => { document.getElementById('s2-numbers').open = true; });
+    await page.type('#f-leaveIn', '', { clear: true });
+    await page.press('Tab');
+    await settle(page);
+    const hintBlank = await page.evaluate(() => document.getElementById('h-leaveIn').textContent);
+    check('leave teaching in, left blank: the hint still says what 1 means', hintBlank === '1 means you leave after finishing this school year. Leave it blank if you plan to stay. Add a number of years to see Plan B.', hintBlank);
+    // The engine agrees with the hint: leaving in 1 year adds exactly one year of service, the school year in progress.
+    check('leave teaching in: in calc.js, 1 adds one year of service to the finished years entered', workOut({ ...EXAMPLE, leaveIn: 1 }).B.pension.service === EXAMPLE.service + 1 && workOut({ ...EXAMPLE, leaveIn: 0 }).B.pension.service === EXAMPLE.service);
+    // ---- Returning to teaching, from KRS 161.470.
+    const STAY = 'Your years stay in TRS while you are away. If you come back to a Kentucky classroom, they still count.';
+    const UNDER5 = 'Under 5 years, membership ends after more than 3 straight years away. If you come back without having taken a refund, those years are restored.';
+    const REPAY = 'If you come back, you return as a new member. After a year back you can repay the refund with interest to restore these years.';
+    const ROLL = 'A rollover also ends your TRS years, the same as cash. If you come back, you return as a new member. After a year back you can repay the amount with interest to restore these years.';
+    const KRS = 'https://apps.legislature.ky.gov/law/statutes/statute.aspx?id=56063';
+    const account = async (name, data) => {
+      const f = path.join(tmp, name + '.json');
+      fs.writeFileSync(f, JSON.stringify({ app: 'full-credit-ky', version: 1, savedAt: '2026-11-01T12:00:00.000Z', isExample: false, data }, null, 2));
+      await openFile(page, f);
+      await page.waitFor((want) => JSON.stringify(window.fullCreditKY.snapshot().data) === want, { timeout: 4000 }, JSON.stringify(data)).catch(() => {});
+      await page.click('.stepbtn[data-step="2"]');
+      await settle(page);
+      return page.evaluate(() => {
+        const shown = (n) => !!n && n.getClientRects().length > 0, text = (id) => { const n = document.getElementById(id); return shown(n) ? n.textContent.replace(/\s+/g, ' ').trim() : ''; };
+        const card = (v) => document.querySelector(`input[name="acctChoice"][value="${v}"]`).closest('label');
+        return { leaveBack: text('acct-leave-back'), cashBack: text('acct-cash-back'), rollBack: text('acct-rollover-back'), leaveCard: card('leave').textContent.replace(/\s+/g, ' '), cashCard: card('cash').textContent.replace(/\s+/g, ' '),
+          rollCard: card('rollover').textContent.replace(/\s+/g, ' '), notes: text('s2-account-notes'), rules: text('s2-rules'), shown: shown(document.getElementById('s2-account')) };
+      });
+    };
+    const vested = await account('return-vested', EXAMPLE);
+    check('returning, 5 years or more at leaving: the Leave It In TRS card says the years stay and still count', wOwn.B.pension.service >= 5 && vested.shown && vested.leaveBack === STAY && vested.leaveCard.includes(STAY), JSON.stringify(vested).slice(0, 400));
+    check('returning: the Take It As Cash card says you return as a new member and can repay after a year back', vested.cashBack === REPAY && vested.cashCard.includes(REPAY), vested.cashCard);
+    check('returning: the Roll It Over card says a rollover ends the years too, the same as cash, and can be repaid after a year back',
+      vested.rollBack === ROLL && vested.rollCard.includes(ROLL) && !vested.leaveCard.includes('new member'), vested.rollCard);
+    check('returning: What Leaving Changes carries the under-5 rule with the restored years', vested.rules.includes(UNDER5), vested.rules);
+    const youngData = { ...EXAMPLE, entryYear: new Date().getFullYear() - 1, service: 1 }, wYoung5 = workOut(youngData), young5 = await account('return-young', youngData);
+    check('returning, under 5 years at leaving: the Leave It In TRS card does not promise the years, and the heads-up carries the under-5 rule',
+      wYoung5.B.pension.service === 4 && young5.leaveBack === '' && !young5.leaveCard.includes('still count') && young5.notes.includes(UNDER5) && young5.cashBack === REPAY && young5.rollBack === ROLL, JSON.stringify(young5).slice(0, 500));
+    const alone = (source.match(/.{0,40}3 straight years away\.(?! If you come back without having taken a refund, those years are restored\.).{0,20}/g) || []);
+    check('returning: the under-5 sentence never stands without its second half, anywhere in the file', alone.length === 0 && source.split(UNDER5).length - 1 === 3, alone.join('\n') + ' | whole sentence found ' + (source.split(UNDER5).length - 1) + ' times');
+    // Rules And Sources: the three rules, the statute link, and the day they were reviewed.
+    await page.click('.foot [data-open="dlg-rules"]');
+    const ret = await page.evaluate(() => {
+      const h = [...document.querySelectorAll('#dlg-rules h3')].find((n) => n.textContent === 'Returning To Teaching'), list = h && h.nextElementSibling, src = document.getElementById('rules-return-source');
+      return { open: document.getElementById('dlg-rules').open, items: list ? [...list.querySelectorAll('li')].map((li) => li.textContent.trim()) : [], source: src ? src.textContent.replace(/\s+/g, ' ').trim() : '',
+        href: src && src.querySelector('a') ? src.querySelector('a').getAttribute('href') : '', target: src && src.querySelector('a') ? src.querySelector('a').getAttribute('rel') : '',
+        after: h && h.previousElementSibling && h.previousElementSibling.previousElementSibling ? h.previousElementSibling.previousElementSibling.textContent : '',
+        inSources: [...document.querySelectorAll('#dlg-rules .srclist a')].map((a) => a.getAttribute('href')) };
+    });
+    check('rules and sources: Returning To Teaching lists the three rules, after Leaving', ret.open && ret.after === 'Leaving' && same(ret.items, [
+      'With 5 years or more, your years stay in TRS while you are away. If you come back to a Kentucky classroom, they still count.', UNDER5,
+      'If you take a refund and come back, you return as a new member. After a year back you can repay the refund with interest to restore those years.']), JSON.stringify(ret.items));
+    check('rules and sources: the three rules link to KRS 161.470 and say they were reviewed November 18, 2026',
+      ret.href === KRS && ret.target === 'noopener noreferrer' && ret.source === 'Source for these three rules: Kentucky Revised Statutes 161.470 (apps.legislature.ky.gov, PDF). Reviewed November 18, 2026.' && ret.inSources.includes(KRS), JSON.stringify(ret));
+    await page.click('#dlg-rules [data-close]');
+    // The to-do list: only when the plan shown is leaving teaching.
+    const TODO = 'Ask TRS which account type applies if you return to teaching later.';
+    await account('return-vested', EXAMPLE);
+    const todo = async () => { await page.click('.stepbtn[data-step="3"]'); await settle(page); return page.evaluate(() => [...document.querySelectorAll('#s3-todo li')].map((li) => li.textContent.trim())); };
+    const todoA = await todo();
+    await showPlan(page, 'B');
+    const todoB = await todo();
+    check('to-do list: with Plan B shown it asks TRS which account type applies on a return, and with Plan A it does not', todoB.includes(TODO) && !todoA.includes(TODO), todoB.join('\n'));
+    await showPlan(page, 'A');
+    // ---- How This Pension Is Figured, when the pension waits: a row for inflation over the wait, and rows that add up.
+    const figured = async (name, data) => {
+      const f = path.join(tmp, name + '.json');
+      fs.writeFileSync(f, JSON.stringify({ app: 'full-credit-ky', version: 1, savedAt: '2026-11-01T12:00:00.000Z', isExample: false, data }, null, 2));
+      await openFile(page, f);
+      await page.waitFor((want) => JSON.stringify(window.fullCreditKY.snapshot().data) === want, { timeout: 4000 }, JSON.stringify(data)).catch(() => {});
+      await page.click('.stepbtn[data-step="1"]');
+      await settle(page);
+      return page.evaluate(() => [...document.querySelectorAll('#s1-formula .facts > div')].map((d) => [...d.children].map((c) => c.textContent.trim())));
+    };
+    const dollars = (text) => Number((text.match(/\$([\d,]+)/) || ['', 'NaN'])[1].replace(/,/g, ''));
+    const waitData = { ...EXAMPLE, retireAge: 40 }, wWait = workOut(waitData), pw = TG.pensionAt(wWait.s, 40), rowsWait = await figured('figured-wait', waitData);
+    const inflRow = rowsWait.find((r) => /^Inflation over/.test(r[0])) || [], pensionRow = rowsWait.find((r) => r[0] === 'Pension') || [], fasRow = rowsWait.find((r) => r[0] === 'Final average salary') || [];
+    const beforeWait = Math.round(pw.fasToday * pw.pct), lessWait = beforeWait - Math.round(pw.annual);
+    check('how this pension is figured, a pension that waits: a row says what inflation takes over the years of waiting',
+      pw.deferred && inflRow[0] === `Inflation over ${pw.drawAge - 40} years of waiting` && inflRow[1] === `\u2212${usd(lessWait)} a year` && rowsWait.indexOf(inflRow) === rowsWait.indexOf(pensionRow) - 1, JSON.stringify(rowsWait));
+    check('how this pension is figured, a pension that waits: service times the multiplier times the salary, less that row, is the pension shown, to the dollar',
+      dollars(pensionRow[1]) === Math.round(pw.annual) && beforeWait - dollars(inflRow[1]) === dollars(pensionRow[1]) && Math.abs(pw.service * pw.rate * dollars(fasRow[1]) - beforeWait) <= 1
+      && inflRow[2] === `${Math.round(pw.pct * 1000) / 10}% of ${fasRow[1]} is ${usd(beforeWait)} a year. Less this, the pension is ${pensionRow[1]} in today\u2019s dollars.`
+      && Math.abs(lessWait - pw.annual * (Math.pow(1.025, pw.drawAge - 40) - 1)) <= 1, JSON.stringify({ inflRow, pensionRow, fasRow, beforeWait, lessWait }));
+    const oddWait = await oddText(page, 1);
+    check('how this pension is figured, a pension that waits: the minus sign does not read as a broken amount', oddWait.length === 0, oddWait.join(' | '));
+    const rowsNow = await figured('figured-now', EXAMPLE);
+    check('how this pension is figured, a pension that starts right away: no inflation row', !workOut(EXAMPLE).A.pension.deferred && !rowsNow.some((r) => /^Inflation over/.test(r[0])) && rowsNow.some((r) => r[0] === 'Pension'), JSON.stringify(rowsNow.map((r) => r[0])));
+    // ---- Plan B's name. "Leave Early" and "Leave Teaching Early" are gone from every label, on screen and in print.
+    await figured('named', EXAMPLE);
+    await page.click('.stepbtn[data-step="2"]');
+    await settle(page);
+    const names2 = await page.evaluate(() => ({ legend: [...document.querySelectorAll('#s2-form legend')].map((n) => n.textContent)[0], card: document.querySelector('#s2-plans > section:nth-child(2) .plan__name').textContent,
+      ss: [...document.querySelectorAll('#s2-ss .ssblock h4')].map((n) => n.textContent) }));
+    await showPlan(page, 'B');
+    const names3 = await page.evaluate(() => ({ radio: document.querySelector('input[name="plan-step3"][value="B"]').closest('label').textContent, print: document.getElementById('strip-plan').textContent }));
+    await showPlan(page, 'A');
+    const oldNames = source.match(/.{0,30}(Leave Early|Leave Teaching Early).{0,20}/g) || [];
+    check('plan B: it is named "Plan B: Leave Teaching" in Step 2, Step 3, the Social Security card and the printed summary',
+      names2.legend === 'Plan B: Leave Teaching' && names2.card === 'Plan B: Leave Teaching' && same(names2.ss, ['Plan A: Stay', 'Plan B: Leave Teaching']) && names3.radio === 'Plan B: Leave Teaching'
+      && names3.print === 'Plan B: Leave Teaching' && oldNames.length === 0, JSON.stringify({ names2, names3, oldNames }));
+    // With no leaving date, the card that waits for one carries the same name.
+    await figured('named-none', { ...EXAMPLE, leaveIn: null, nextPayB: null });
+    await page.click('.stepbtn[data-step="2"]');
+    await settle(page);
+    const unset = await page.evaluate(() => { const c = document.querySelector('#s2-plans > section:nth-child(2)'); return [c.querySelector('.plan__name').textContent, c.querySelector('h4').textContent]; });
+    check('plan B, not set yet: the waiting card is named the same way', same(unset, ['Plan B: Leave Teaching', 'Not Set Yet']), unset.join(' / '));
+    // The longer name still fits its buttons on the narrowest phone.
+    const slim = await browser.newPage({ width: 320, height: 640, mobile: true });
+    await slim.goto(PAGE_URL);
+    await slim.waitFor(() => !!(window.fullCreditKY && document.getElementById('f-salary')));
+    await slim.click('.stepbtn[data-step="3"]');
+    await slim.evaluate(() => { document.getElementById('s3-numbers').open = true; });
+    await settle(slim);
+    const fit9 = await slim.evaluate(() => { const seg = document.querySelector('#s3-form .seg'), form = document.getElementById('s3-form').getBoundingClientRect();
+      return { room: Math.round(form.right - seg.getBoundingClientRect().right), oneLine: [...seg.querySelectorAll('span')].every((s) => s.getClientRects().length === 1), sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth }; });
+    check('plan B at 320 wide: "Plan A: Stay" and "Plan B: Leave Teaching" fit their box in Step 3, each on one line', fit9.room >= 0 && fit9.oneLine && fit9.sideways <= 0, JSON.stringify(fit9));
+    await slim.close();
+    check('wording: no page errors', page.errors.length === 0, page.errors.join('\n'));
+    await page.close();
+  } catch (err) { check('wording: ran to the end', false, err.stack || err); }
+
+  // ------------------------------------------------------------------ 19. What ends the example, and what does not
+  try {
+    const page = await openPage(browser);
+    const EXAMPLE = (await snapshot(page)).data;
+    const look = (p = page) => p.evaluate(() => {
+      const shown = (n) => !!n && n.getClientRects().length > 0, snap = window.fullCreditKY.snapshot();
+      return { isExample: snap.isExample, dirty: snap.dirty, retireAge: snap.data.retireAge, plan: snap.data.plan, banner: shown(document.getElementById('example-banner')),
+        tags: [...document.querySelectorAll('[data-example-tag]')].filter(shown).length, cardTags: [...document.querySelectorAll('#paths [data-example-tag]')].filter(shown).length,
+        status: document.getElementById('file-status').textContent };
+    });
+    const start = await look();
+    check('example state: the page opens on the example, with its line and its tags', start.isExample && !start.dirty && start.banner && start.cardTags === 2 && start.tags >= 4, JSON.stringify(start));
+    // The ruler by keys and by a press of the mouse, the age buttons on the chart, and the plan buttons: none is typing.
+    await page.evaluate(() => document.getElementById('ruler-age').focus());
+    await page.press('ArrowRight');
+    await page.press('ArrowRight');
+    await settle(page);
+    const keyed = await look();
+    await page.click('#ruler-age');
+    await settle(page);
+    const pressed = await look();
+    check('example state: moving the ruler, by keys or with the mouse, leaves the example an example',
+      keyed.retireAge === 57 && keyed.isExample && keyed.banner && keyed.cardTags === 2 && pressed.retireAge !== 57 && pressed.isExample && pressed.banner && pressed.cardTags === 2 && pressed.status === '', JSON.stringify([keyed, pressed]));
+    await page.click('#age-down');
+    await settle(page);
+    const stepped = await look();
+    await showPlan(page, 'B');
+    const planned = await look();
+    await showPlan(page, 'A');
+    check('example state: the age buttons on the chart and the plan buttons leave it an example too', stepped.retireAge === pressed.retireAge - 1 && stepped.isExample && planned.plan === 'B' && planned.isExample && planned.banner, JSON.stringify([stepped, planned]));
+    // Putting back the number that is already there changes nothing, so the example stays. (Typed key by key, 52000
+    // passes through 5,200 on the way, which is a change, so this sets the box in one step, as a paste does.)
+    await page.evaluate(() => { document.getElementById('s1-numbers').open = true; });
+    await page.evaluate(() => { const n = document.getElementById('f-salary'); n.value = '52,000'; n.dispatchEvent(new Event('input', { bubbles: true })); n.dispatchEvent(new Event('change', { bubbles: true })); });
+    await settle(page);
+    check('example state: the same number put back leaves it an example', (await look()).isExample && (await snapshot(page)).data.salary === 52000);
+    // Typing a new number ends the example: the line, the buttons and every tag go, and the page says the numbers are the teacher's.
+    await typeSalary(page, '61000');
+    const typed = await look();
+    check('example state: typing a new salary makes the plan the teacher\'s own', !typed.isExample && typed.dirty && !typed.banner && typed.tags === 0 && typed.cardTags === 0
+      && typed.status === 'These numbers are now yours. Save keeps them in a file.', JSON.stringify(typed));
+    const savedOwn = await saveAndRead(page);
+    check('example state: Save then writes them as the teacher\'s own numbers', !!savedOwn.json && savedOwn.json.isExample === false && savedOwn.json.data.salary === 61000, savedOwn.text.slice(0, 200));
+
+    // Every box in every Your Numbers panel. Each starts from the example again, takes one new value, and must end it.
+    const exampleFile = path.join(tmp, 'example-again.json');
+    fs.writeFileSync(exampleFile, JSON.stringify({ app: 'full-credit-ky', version: 1, savedAt: '2026-11-01T12:00:00.000Z', isExample: true, data: EXAMPLE }, null, 2));
+    const fresh = { birthYear: 1995, service: 8, entryMonth: 9, entryYear: 2018, salary: 53000, raisePct: 3, inflPct: 3, leaveIn: 4, nextPayB: 63000, workUntilB: 66, nextPayA: 1000, workUntilA: 66,
+      pastYears: 5, pastPay: 9500, sidePay: 100, claimAge: 66, spousePIA: 100, acctBal: 100, suppBal: 100, fedBracket: 22, targetPct: 75, balance: 4100, monthly: 110, returnPct: 5, drawPct: 5 };
+    const boxes = await page.evaluate(() => [...document.querySelectorAll('details.numbers input[type="text"], details.numbers select')].map((n) => n.id.replace(/^f-/, '')));
+    const stuck = [];
+    for (const key of boxes) {
+      await openFile(page, exampleFile);
+      const back = await page.waitFor((want) => { const s = window.fullCreditKY.snapshot(); return s.isExample && JSON.stringify(s.data) === want; }, { timeout: 4000 }, JSON.stringify(EXAMPLE)).catch(() => false);
+      if (!back || !(key in fresh)) { stuck.push(`${key}: ${back ? 'no new value in this check' : 'the example did not come back'}`); continue; }
+      await page.evaluate((k, v) => { const n = document.getElementById('f-' + k); n.value = String(v); n.dispatchEvent(new Event(n.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })); }, key, fresh[key]);
+      await settle(page);
+      const s = await snapshot(page);
+      if (s.isExample || s.data[key] !== fresh[key]) stuck.push(`${key}: example flag ${s.isExample}, value ${s.data[key]}`);
+    }
+    check(`example state: a new value in any of the ${boxes.length} Your Numbers boxes ends the example`, boxes.length === Object.keys(fresh).length && stuck.length === 0, stuck.join('\n') || boxes.join(' '));
+    // A file saved from the example opens as the example again, and typing in Step 2's or Step 3's panel ends it there too.
+    for (const [step, id, text] of [[2, 'f-nextPayB', '64000'], [3, 'f-monthly', '150']]) {
+      await openFile(page, exampleFile);
+      await page.waitFor(() => window.fullCreditKY.snapshot().isExample, { timeout: 4000 }).catch(() => {});
+      await page.click(`.stepbtn[data-step="${step}"]`);
+      await settle(page);
+      await page.evaluate((n) => { document.getElementById('s' + n + '-numbers').open = true; }, step);
+      const before = await look();
+      await page.type('#' + id, text, { clear: true });
+      await page.press('Tab');
+      await settle(page);
+      const after = await look();
+      check(`example state: typing in Step ${step}'s Your Numbers ends the example`, before.isExample && before.banner && !after.isExample && !after.banner && after.tags === 0, JSON.stringify([before, after]));
+    }
+    check('example state: no page errors', page.errors.length === 0, page.errors.join('\n'));
+    await page.close();
+  } catch (err) { check('example state: ran to the end', false, err.stack || err); }
 } finally {
   await browser.close();
   fs.rmSync(tmp, { recursive: true, force: true });
