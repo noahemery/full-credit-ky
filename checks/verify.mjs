@@ -1692,6 +1692,10 @@ try {
         seen.on && seen.text !== 'rgb(20, 23, 26)' && seen.rulerKept && seen.tick === 'rgb(59, 47, 18)' && seen.tickNumber === 'rgb(59, 47, 18)'
         && seen.flagWords === seen.text && seen.flagMark === seen.text && seen.tab === `${seen.text} / ${seen.canvas}`
         && seen.step === seen.highlight && seen.plan === seen.highlight && seen.axis === seen.text && seen.picked === seen.text && seen.marble === 'none', JSON.stringify(seen));
+      // The Stay and Leave cards on the first screen keep a visible edge: a solid line in the system's text color.
+      const edges = await hc.evaluate(() => ['#path-stay', '#path-leave'].map((sel) => { const c = getComputedStyle(document.querySelector(sel)); return [c.borderTopStyle, c.borderTopWidth, c.borderTopColor, c.borderBottomColor].join(' '); }));
+      check('high contrast, dark: the Stay and Leave cards on the first screen keep a solid edge in the system\'s text color',
+        edges.every((e) => e === `solid 1px ${seen.text} ${seen.text}`), JSON.stringify({ edges, text: seen.text }));
       check('high contrast: no page errors', hc.errors.length === 0, hc.errors.join('\n'));
       await hc.close();
     }
