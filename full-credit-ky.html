@@ -3708,7 +3708,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       ' it could pay about ' + usd(rollM) + ' a month from age ' + eRoll.stopAge + '.');
     $('acct-cash-big').textContent = usdRound(net) + ' to spend';
     $('acct-cash-text').textContent = 'After about ' + usdRound(eCash.cashLost) + ' goes to ' + (eCash.penaltyRate > 0 ? 'the 10% federal penalty and ' : '') +
-      'income tax at your ' + pctText(s.fedBracket, 0) + '% bracket. It adds nothing to your retirement income.';
+      'income tax at your ' + pctText(s.fedBracket, 0) + '% bracket. The page counts it as spent, so it is not in your retirement income.';
     var notes = [];
     if (vested && effective !== 'leave') {
       var paras = [P(null, 'A refund ends your TRS membership. The pension that would wait for you, about {*amt} a month for life from age {draw}, ends with it.', { amt: usd(p.monthly), draw: p.drawAge })];
