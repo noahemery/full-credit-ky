@@ -628,6 +628,8 @@ dialog[open] { display: flex; flex-direction: column; }
 }
 @media (max-width: 359px) {
   .fields { grid-template-columns: minmax(0, 1fr); }
+  /* "Plan B: Leave Teaching" beside "Plan A: Stay" needs the room on the narrowest phones. */
+  .numbers .seg label { padding: 0 8px; }
 }
 
 /* ===== Motion: only small feedback, and none if the reader asks for less ===== */
@@ -1003,7 +1005,7 @@ dialog[open] { display: flex; flex-direction: column; }
           <summary><span>Your Numbers</span><svg class="chev" aria-hidden="true"><use href="#i-chev"/></svg></summary>
           <form class="numbers__in" id="s2-form" novalidate autocomplete="off">
             <fieldset class="fieldset">
-              <legend>Plan B: Leave Teaching Early</legend>
+              <legend>Plan B: Leave Teaching</legend>
               <div class="fields" data-fields="leaveIn nextPayB workUntilB"></div>
             </fieldset>
             <fieldset class="fieldset">
@@ -1076,7 +1078,7 @@ dialog[open] { display: flex; flex-direction: column; }
               <legend>Plan To Cover</legend>
               <div class="seg" role="radiogroup" aria-label="Plan To Cover">
                 <label><input type="radio" name="plan-step3" value="A" checked><span>Plan A: Stay</span></label>
-                <label><input type="radio" name="plan-step3" value="B"><span>Plan B: Leave Early</span></label>
+                <label><input type="radio" name="plan-step3" value="B"><span>Plan B: Leave Teaching</span></label>
               </div>
               <p class="hint" id="s3-plan-note" style="margin-top:8px"></p>
             </fieldset>
@@ -3025,7 +3027,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     }
     var e = D.sel, p = e.primary, w = worstSnap(e);
     /* The plan buttons do not print, so the printed summary names its plan in words. */
-    $('strip-plan').textContent = D.which === 'B' ? 'Plan B: Leave Early' : 'Plan A: Stay';
+    $('strip-plan').textContent = D.which === 'B' ? 'Plan B: Leave Teaching' : 'Plan A: Stay';
     setTile('strip-pension', usd(p.pension), e.hasPension && e.drawAge !== null ? 'from age ' + e.drawAge : 'none in this plan');
     setTile('strip-ss', usd(p.ss), e.ss.monthly >= 0.5 ? 'from age ' + e.claimAge : Math.min(e.ss.credits, RULES.ss.need) + ' of ' + RULES.ss.need + ' credits');
     setTile('strip-savings', usd(p.savings), 'from age ' + e.stopAge);
@@ -3401,7 +3403,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
   function planCard(which, e, scaleMax) {
     var p = e.pension, on = D.which === which, open = which === 'B' && D.bOpen, penSub, ssSub, savSub;
     var head = el('div', { class: 'plan__head' }, [
-      el('p', { class: 'plan__name', text: which === 'A' ? 'Plan A: Stay' : 'Plan B: Leave Early' }),
+      el('p', { class: 'plan__name', text: which === 'A' ? 'Plan A: Stay' : 'Plan B: Leave Teaching' }),
       el('h4', { id: 'plan-' + which + '-title', style: 'font-size:20px', text: (which === 'A' ? 'Teach Until ' : 'Leave At ') + e.sepAge })
     ]);
     if (e.mode === 'retire') penSub = 'For life, from age ' + e.drawAge + (p.cut > 0 ? ', after an early-retirement reduction of ' + pctText(p.cut * 100, 0) + '%.' : '.');
@@ -3545,7 +3547,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       fill($('s2-plans'), [
         planCard('A', A, scaleMax),
         D.hasB ? planCard('B', B, scaleMax) : el('section', { class: 'card plan', 'aria-labelledby': 'plan-B-title' }, [
-          el('div', { class: 'plan__head' }, [el('p', { class: 'plan__name', text: 'Plan B: Leave Early' }), el('h4', { id: 'plan-B-title', style: 'font-size:20px', text: 'Not Set Yet' })]),
+          el('div', { class: 'plan__head' }, [el('p', { class: 'plan__name', text: 'Plan B: Leave Teaching' }), el('h4', { id: 'plan-B-title', style: 'font-size:20px', text: 'Not Set Yet' })]),
           el('p', { text: 'If you might leave teaching or change careers, add how many years from now in Your Numbers. This card then fills in beside Plan A.' })
         ])
       ]);
@@ -3558,7 +3560,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
         { need: RULES.ss.need, per: usd(RULES.ss.credit) }),
       ssBlock(D.hasB ? 'Plan A: Stay' : 'Your Plan', A)
     ];
-    if (D.hasB) ssKids.push(ssBlock('Plan B: Leave Early', B, D.bOpen));
+    if (D.hasB) ssKids.push(ssBlock('Plan B: Leave Teaching', B, D.bOpen));
     ssKids.push(el('p', { class: 'small', style: 'margin-top:16px',
       text: 'Your teacher pension does not reduce these benefits. The Social Security Fairness Act ended those reductions for benefits after December 2023.' }));
     $('s2-plana-note').textContent = 'Plan A is teaching until ' + A.sepAge + '. Change that age in Step 1. If you would then work somewhere else, add it here. Count only work that pays Social Security tax.';

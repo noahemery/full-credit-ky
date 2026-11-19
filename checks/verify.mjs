@@ -35,6 +35,7 @@
 //      line under it works that number out from the TRS start date without changing what was typed. Coming back to
 //      teaching (KRS 161.470) is said on the account cards, in What Leaving Changes, in Rules And Sources and the to-do list.
 //      When a pension waits, How This Pension Is Figured has a row for inflation over the wait, and its rows add up.
+//      Plan B is named "Plan B: Leave Teaching" wherever it is named, on screen and in print.
 //  19. The example stays the example while the ruler, the age buttons and the plan buttons move it about. Typing in
 //      any Your Numbers box makes the plan the teacher's own.
 
@@ -1835,6 +1836,36 @@ try {
     check('how this pension is figured, a pension that waits: the minus sign does not read as a broken amount', oddWait.length === 0, oddWait.join(' | '));
     const rowsNow = await figured('figured-now', EXAMPLE);
     check('how this pension is figured, a pension that starts right away: no inflation row', !workOut(EXAMPLE).A.pension.deferred && !rowsNow.some((r) => /^Inflation over/.test(r[0])) && rowsNow.some((r) => r[0] === 'Pension'), JSON.stringify(rowsNow.map((r) => r[0])));
+    // ---- Plan B's name. "Leave Early" and "Leave Teaching Early" are gone from every label, on screen and in print.
+    await figured('named', EXAMPLE);
+    await page.click('.stepbtn[data-step="2"]');
+    await settle(page);
+    const names2 = await page.evaluate(() => ({ legend: [...document.querySelectorAll('#s2-form legend')].map((n) => n.textContent)[0], card: document.querySelector('#s2-plans > section:nth-child(2) .plan__name').textContent,
+      ss: [...document.querySelectorAll('#s2-ss .ssblock h4')].map((n) => n.textContent) }));
+    await showPlan(page, 'B');
+    const names3 = await page.evaluate(() => ({ radio: document.querySelector('input[name="plan-step3"][value="B"]').closest('label').textContent, print: document.getElementById('strip-plan').textContent }));
+    await showPlan(page, 'A');
+    const oldNames = source.match(/.{0,30}(Leave Early|Leave Teaching Early).{0,20}/g) || [];
+    check('plan B: it is named "Plan B: Leave Teaching" in Step 2, Step 3, the Social Security card and the printed summary',
+      names2.legend === 'Plan B: Leave Teaching' && names2.card === 'Plan B: Leave Teaching' && same(names2.ss, ['Plan A: Stay', 'Plan B: Leave Teaching']) && names3.radio === 'Plan B: Leave Teaching'
+      && names3.print === 'Plan B: Leave Teaching' && oldNames.length === 0, JSON.stringify({ names2, names3, oldNames }));
+    // With no leaving date, the card that waits for one carries the same name.
+    await figured('named-none', { ...EXAMPLE, leaveIn: null, nextPayB: null });
+    await page.click('.stepbtn[data-step="2"]');
+    await settle(page);
+    const unset = await page.evaluate(() => { const c = document.querySelector('#s2-plans > section:nth-child(2)'); return [c.querySelector('.plan__name').textContent, c.querySelector('h4').textContent]; });
+    check('plan B, not set yet: the waiting card is named the same way', same(unset, ['Plan B: Leave Teaching', 'Not Set Yet']), unset.join(' / '));
+    // The longer name still fits its buttons on the narrowest phone.
+    const slim = await browser.newPage({ width: 320, height: 640, mobile: true });
+    await slim.goto(PAGE_URL);
+    await slim.waitFor(() => !!(window.fullCreditKY && document.getElementById('f-salary')));
+    await slim.click('.stepbtn[data-step="3"]');
+    await slim.evaluate(() => { document.getElementById('s3-numbers').open = true; });
+    await settle(slim);
+    const fit9 = await slim.evaluate(() => { const seg = document.querySelector('#s3-form .seg'), form = document.getElementById('s3-form').getBoundingClientRect();
+      return { room: Math.round(form.right - seg.getBoundingClientRect().right), oneLine: [...seg.querySelectorAll('span')].every((s) => s.getClientRects().length === 1), sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth }; });
+    check('plan B at 320 wide: "Plan A: Stay" and "Plan B: Leave Teaching" fit their box in Step 3, each on one line', fit9.room >= 0 && fit9.oneLine && fit9.sideways <= 0, JSON.stringify(fit9));
+    await slim.close();
     check('wording: no page errors', page.errors.length === 0, page.errors.join('\n'));
     await page.close();
   } catch (err) { check('wording: ran to the end', false, err.stack || err); }
