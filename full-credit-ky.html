@@ -3619,10 +3619,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
      A what-if at the top of the step. For every stop age, from the year after Plan B leaves teaching up to 70, the
      engine runs twice: staying (teach until that age, then stop) and leaving (teach until Plan B's leaving age,
      then the new job until that age). The measure is monthly income once every check is running, in today's
-     dollars, in whole dollars as the table shows them. The box starts at the age where the two come closest.
+     dollars, in whole dollars as the table shows them. The box starts at the age just before the lead switches
+     from one path to the other, or at the ruler's age when it never does.
      The age in the box is not one of Your Numbers: it moves nothing else on the page and it is not saved. */
   var EVEN_TOP = 70;        // the last stop age compared
-  var EVEN_NEAR = 50;       // dollars a month: no further apart than this reads as "about the same"
+  var EVEN_SAME = 0.05;     // within this share of the larger amount, the two read as "about the same"
   var EVEN_WORD = { stay: 'staying', leave: 'leaving' };
   var stopAt = null;        // the age typed in Stop Working At. null means the box follows the page's own starting age.
   var evenShown = null;     // the age the table is showing now
@@ -3641,7 +3642,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
   /* Both paths at one stop age. Staying has no work after teaching here, so the two stop work in the same year. */
   function evenAt(age) {
     var stay = TG.evalPlan(withData(D.s, { retireAge: age, nextPayA: 0 }), 'A'), leave = TG.evalPlan(withData(D.s, { workUntilB: age }), 'B');
-    return { age: age, stay: stay, leave: leave, diff: Math.round(stay.primary.total) - Math.round(leave.primary.total) };
+    var a = Math.round(stay.primary.total), b = Math.round(leave.primary.total);
+    /* Which path brings in more at this age, or 'same' when they are within 5% of the larger amount. */
+    return { age: age, stay: stay, leave: leave, diff: a - b, side: Math.abs(a - b) <= EVEN_SAME * Math.max(a, b) ? 'same' : (a > b ? 'stay' : 'leave') };
   }
   /* Every stop age in range, worked out once for each change to Your Numbers. Moving the ruler does not change it. */
   function evenList() {
@@ -3653,61 +3656,65 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     }
     return evenMemo.list;
   }
-  /* Which path brings in more across the stop ages, as runs: [{ side, from, to }]. An age where the two are equal to
-     the dollar joins the run beside it. So do the ages from calmFrom to calmTo, the stretch that reads as "about the
-     same": a few dollars either way there is not a change of order. */
-  function evenRuns(list, calmFrom, calmTo) {
+  /* The stop ages as ranges, in age order: [{ side, from, to }], where side is 'stay', 'leave' or 'same'. */
+  function evenRuns(list) {
     var runs = [];
     list.forEach(function (r) {
-      var calm = calmFrom !== undefined && r.age >= calmFrom && r.age <= calmTo;
-      var side = calm || r.diff === 0 ? '' : (r.diff > 0 ? 'stay' : 'leave'), last = runs[runs.length - 1];
-      if (last && (!side || !last.side || last.side === side)) { last.to = r.age; if (side) last.side = side; }
-      else runs.push({ side: side, from: r.age, to: r.age });
+      var last = runs[runs.length - 1];
+      if (last && last.side === r.side) last.to = r.age; else runs.push({ side: r.side, from: r.age, to: r.age });
     });
-    return runs.filter(function (r) { return r.side; });
+    return runs;
   }
-  /* The age the box starts at, and the sentence above the table. Three cases, in this order:
-     near: some age has the two within $50 a month. Start at the closest one.
-     flip: none is that close, but the order changes. Start at the age just before it first does.
-     none: one path brings in more at every age. Start at the age on the ruler.
-     The sentence says only what the numbers say. "Stop earlier" and "stop later" are used only when the order changes
-     once, at the break-even age. When it changes more than once, each change is named with its age, and a change
-     that comes with the first full pension says so. */
+  /* The age the box starts at, and the sentence above the table.
+     The lead switches where one path starts to bring in more after the other had. Ages where the two are about the
+     same have no leader, so a switch can run across them. The box starts at the age just before a switch. With
+     several switches it is the one whose starting age is nearest the ruler's age, and the later one on a tie. When
+     the lead never switches the box starts at the ruler's age.
+     The sentence says only what the numbers say. It walks every range in age order: who brings in more first, each
+     switch with its age, and each stretch where the two are about the same. A switch to staying at the first age
+     with a full pension says so. */
   function evenStudy(list, rulerAge, fullAge) {
-    var min = list[0].age, max = list[list.length - 1].age, best = list[0], W = EVEN_WORD, text, runs;
-    function apart(a) { return Math.abs(list[a - min].diff); }
+    var min = list[0].age, max = list[list.length - 1].age, runs = evenRuns(list), W = EVEN_WORD, parts = [], switches = [], leader = null;
     function why(run) { return run.side === 'stay' && run.from === fullAge ? ' with a full pension' : ''; }
-    function moves(run) { return (why(run) ? 'At ' : 'From ') + run.from + ', ' + W[run.side] + ' moves ahead' + why(run) + '.'; }
-    list.forEach(function (r) { if (Math.abs(r.diff) < Math.abs(best.diff)) best = r; });
-    if (Math.abs(best.diff) <= EVEN_NEAR) {
-      /* "Around" this age takes in any ages right beside it that are as close. */
-      var k1 = best.age, k2 = best.age;
-      while (k1 > min && apart(k1 - 1) <= EVEN_NEAR) k1--;
-      while (k2 < max && apart(k2 + 1) <= EVEN_NEAR) k2++;
-      runs = evenRuns(list, k1, k2);
-      text = 'Stopping around ' + best.age + ', the two plans bring in about the same.';
-      if (runs.length === 1) {
-        /* One path brings in more on both sides: the two come close here without changing places. */
-        if (k1 > min) text += ' Stop earlier and ' + W[runs[0].side] + ' brings in more.';
-        if (k2 < max) text += ' Stop later and ' + W[runs[0].side] + (k1 > min ? ' does too.' : ' brings in more.');
-      } else if (runs.length === 2 && k1 > min && runs[1].from === k2 + 1) {
-        text += ' Stop earlier and ' + W[runs[0].side] + ' brings in more. Stop later and ' + W[runs[1].side] + ' does.';
+    function span(run) { return run.from === run.to ? 'at ' + run.from : 'between ' + run.from + ' and ' + run.to; }
+    for (var i = 0; i < runs.length; i++) {
+      var run = runs[i], next = runs[i + 1];
+      if (run.side === 'same') {
+        var s = (run.from === run.to ? 'Around ' + run.from : 'Between ' + run.from + ' and ' + run.to) + ' the two are about the same';
+        if (next) {
+          /* The range after it is said in the same breath, so the reader hears what the close stretch leads to. */
+          if (leader === next.side) s += ', and from ' + next.from + ' ' + W[next.side] + ' brings in more again';
+          else {
+            s += ', and ' + (why(next) ? 'at ' : 'from ') + next.from + ' ' + W[next.side] + ' moves ahead' + why(next);
+            if (leader) switches.push(next);
+          }
+          leader = next.side;
+          i++;
+        }
+        parts.push(s + '.');
+      } else if (!leader) {
+        var first = W[run.side];
+        parts.push(runs.length === 1
+          ? first.charAt(0).toUpperCase() + first.slice(1) + ' brings in more ' + (min === max ? 'when work stops at ' + min : 'at every stop age from ' + min + ' to ' + max) + '.'
+          : 'Stop ' + span(run) + ' and ' + first + ' brings in more.');
+        leader = run.side;
       } else {
-        /* The order changes more than once, or away from this age, so each change is named. When no stop age comes
-           before this one, the path that moves ahead right after it is named first. */
-        if (k1 === min && k2 < max) text += ' ' + moves({ side: runs[0].side, from: k2 + 1 });
-        runs.slice(1).forEach(function (run) { text += ' ' + moves(run); });
+        parts.push((why(run) ? 'At ' : 'From ') + run.from + ', ' + W[run.side] + ' moves ahead' + why(run) + '.');
+        switches.push(run);
+        leader = run.side;
       }
-      return { kind: 'near', min: min, max: max, age: best.age, text: text, why: 'where the two come closest' };
     }
-    runs = evenRuns(list);
-    if (runs.length > 1) {
-      text = runs.slice(1).map(function (run) { return 'Between ' + (run.from - 1) + ' and ' + run.from + ', ' + W[run.side] + ' moves ahead' + why(run) + '.'; }).join(' ');
-      return { kind: 'flip', min: min, max: max, age: runs[1].from - 1, text: text, why: 'just before the order changes' };
+    var out = { min: min, max: max, text: parts.join(' '), switched: switches.length > 0 };
+    if (out.switched) {
+      var pick = switches[0];
+      switches.forEach(function (sw) { if (Math.abs(sw.from - 1 - rulerAge) <= Math.abs(pick.from - 1 - rulerAge)) pick = sw; });
+      out.age = pick.from - 1;
+      out.why = 'the year before ' + W[pick.side] + ' moves ahead';
+    } else {
+      out.age = clamp(rulerAge, min, max);
+      out.why = rulerAge >= min && rulerAge <= max ? 'the age on the ruler' : 'the age nearest the ruler';
     }
-    var ahead = W[best.diff > 0 ? 'stay' : 'leave'];
-    text = ahead.charAt(0).toUpperCase() + ahead.slice(1) + ' brings in more ' + (min === max ? 'when work stops at ' + min + '.' : 'at every stop age from ' + min + ' to ' + max + '.');
-    return { kind: 'none', min: min, max: max, age: clamp(rulerAge, min, max), text: text, why: rulerAge >= min && rulerAge <= max ? 'the age on the ruler' : 'the age nearest the ruler' };
+    return out;
   }
   /* Teaching pay from this school year to the last one taught, in today's dollars. One figure when raises keep pace with prices. */
   function evenTeachPay(e) {
@@ -3780,7 +3787,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     $('stop-up').disabled = age >= max;
     /* The box was not set by the reader, so the line beside it says why it starts where it does. */
     $('h-stopAt').textContent = min === max ? 'Only ' + min + ' can be compared.' : 'Starts at ' + study.age + ', ' + study.why + '. Any age from ' + min + ' to ' + max + '.';
-    back.textContent = study.kind === 'none' ? 'Back to ' + study.age : 'Back to break-even';
+    back.textContent = study.switched ? 'Back to break-even' : 'Back to ' + study.age;
     show(back, stopAt !== null);
     $('even-say').textContent = study.text;
     var cols = [
