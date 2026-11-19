@@ -2160,7 +2160,7 @@ try {
     check('how this pension is figured, a pension that waits: the minus sign does not read as a broken amount', oddWait.length === 0, oddWait.join(' | '));
     const rowsNow = await figured('figured-now', EXAMPLE);
     check('how this pension is figured, a pension that starts right away: no inflation row', !workOut(EXAMPLE).A.pension.deferred && !rowsNow.some((r) => /^Inflation over/.test(r[0])) && rowsNow.some((r) => r[0] === 'Pension'), JSON.stringify(rowsNow.map((r) => r[0])));
-    // ---- Plan B's name. "Leave Early" and "Leave Teaching Early" are gone from every label, on screen and in print.
+    // ---- Plan B's name. "Leave Early" and "Leave Teaching Early" are gone from every label, on screen and in print, and "leave early" from every sentence.
     await figured('named', EXAMPLE);
     await page.click('.stepbtn[data-step="2"]');
     await settle(page);
@@ -2169,7 +2169,7 @@ try {
     await showPlan(page, 'B');
     const names3 = await page.evaluate(() => ({ radio: document.querySelector('input[name="plan-step3"][value="B"]').closest('label').textContent, print: document.getElementById('strip-plan').textContent }));
     await showPlan(page, 'A');
-    const oldNames = source.match(/.{0,30}(Leave Early|Leave Teaching Early).{0,20}/g) || [];
+    const oldNames = source.match(/.{0,30}(Leave Early|Leave Teaching Early|leave early|leaving early).{0,20}/g) || []; // and "leave early" in a sentence
     check('plan B: it is named "Plan B: Leave Teaching" in Step 2, Step 3, the Social Security card and the printed summary',
       names2.legend === 'Plan B: Leave Teaching' && names2.card === 'Plan B: Leave Teaching' && same(names2.ss, ['Plan A: Stay', 'Plan B: Leave Teaching']) && names3.radio === 'Plan B: Leave Teaching'
       && names3.print === 'Plan B: Leave Teaching' && oldNames.length === 0, JSON.stringify({ names2, names3, oldNames }));

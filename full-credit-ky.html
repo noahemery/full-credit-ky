@@ -15,7 +15,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <title>Full Credit: Kentucky Teacher Pension Planner</title>
-<meta name="description" content="See what a Kentucky Teachers' Retirement System pension pays at each retirement age, what changes if you leave early, and how to cover the rest. For education only.">
+<meta name="description" content="See what a Kentucky Teachers' Retirement System pension pays at each retirement age, what changes if you leave teaching, and how to cover the rest. For education only.">
 <meta name="theme-color" content="#ffffff">
 <meta name="color-scheme" content="light">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2314171a'/%3E%3Cpath d='M9 16.5l4.5 4.5L23 11' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
@@ -1440,7 +1440,7 @@ dialog[open] { display: flex; flex-direction: column; }
     <button type="button" class="btn btn--quiet" data-close aria-label="Close About"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
   </div>
   <div class="dlg__body">
-    <p>Full Credit is a planning page for Kentucky public school teachers (K-12) in the Teachers' Retirement System (TRS). Service credit is TRS's term for the years you have worked. The page shows what those years have earned, what changes if you leave early or change careers, and how to cover whatever the pension does not.</p>
+    <p>Full Credit is a planning page for Kentucky public school teachers (K-12) in the Teachers' Retirement System (TRS). Service credit is TRS's term for the years you have worked. The page shows what those years have earned, what changes if you leave teaching or change careers, and how to cover whatever the pension does not.</p>
     <p>TRS estimates the pension and Social Security estimates its benefit. This page puts both next to your savings and shows what a career change does to all three.</p>
     <p>The math runs through more than 100 automated checks against the published TRS and Social Security rules, and the page through more than 300 browser checks.</p>
 
@@ -4066,7 +4066,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     show($('s2-empty'), !ready);
     show($('s2-main'), ready);
     if (!ready) {
-      fill($('s2-lead'), [P('result', 'This step needs four numbers from Step 1.'), P('result-note', 'This step compares staying with leaving early, once the page knows {list}.', { list: joinAnd(D ? D.missing : ['your numbers']) })]);
+      fill($('s2-lead'), [P('result', 'This step needs four numbers from Step 1.'), P('result-note', 'This step compares staying with leaving teaching, once the page knows {list}.', { list: joinAnd(D ? D.missing : ['your numbers']) })]);
       fill($('s2-empty'), emptyBox('Plan A and Plan B appear here side by side once Step 1 is filled in.', true));
       fill($('s2-aside'), []);
       fill($('s2-rules'), []);
