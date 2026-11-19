@@ -3184,12 +3184,28 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
   /* The two cards under the big number: staying until the age on the ruler, beside leaving at the age set in Step 2.
      Each leads with the monthly income once every check has started, then says what it is made of. */
   function pathBig(amount, age, word) { return el('p', { class: 'path__big' }, [el('b', { text: usd(amount) }), ' a month ' + (word || 'from') + ' ' + age]); }
-  /* When a plan's income starts: the age every check has started, and whether one of them started earlier than that.
-     none is true when the plan brings in nothing at all. */
+  /* When a plan's income starts: its checks grouped by the age each begins, earliest first. One group means the
+     whole income starts together. An empty list means the plan brings in nothing at all. */
   function incomeStart(e) {
-    var first = [e.hasPension && e.pensionMonthly >= 0.5 ? e.drawAge : null, e.ss.monthly >= 0.5 ? e.claimAge : null, e.savingsMonthly >= 0.5 ? e.stopAge : null]
-      .filter(function (a) { return a !== null; });
-    return { age: e.allAge, none: !first.length, all: first.length > 0 && Math.min.apply(null, first) < e.allAge };
+    var list = [], ages = [];
+    if (e.hasPension && e.pensionMonthly >= 0.5) list.push(['pension', e.drawAge]);
+    if (e.ss.monthly >= 0.5) list.push(['ss', e.claimAge]);
+    if (e.savingsMonthly >= 0.5) list.push(['savings', e.stopAge]);
+    list.forEach(function (x) { if (ages.indexOf(x[1]) < 0) ages.push(x[1]); });
+    return ages.sort(function (a, b) { return a - b; }).map(function (age) {
+      return { age: age, names: list.filter(function (x) { return x[1] === age; }).map(function (x) { return x[0]; }) };
+    });
+  }
+  var START_NAME = { pension: 'pension', ss: 'Social Security', savings: 'savings' };
+  /* The same, as one short line for a first-screen card: "Starts at 55." when everything starts together, and
+     "Pension from 60, the rest from 67." when one check starts first. null when there is no income to speak of. */
+  function startLine(groups) {
+    function names(g) { return joinAnd(g.names.map(function (n) { return START_NAME[n]; })); }
+    if (!groups.length) return null;
+    if (groups.length === 1) return 'Starts at ' + groups[0].age + '.';
+    var text = groups.length === 2 ? names(groups[0]) + ' from ' + groups[0].age + ', the rest from ' + groups[1].age
+      : groups.map(function (g) { return names(g) + ' from ' + g.age; }).join(', ');
+    return text.charAt(0).toUpperCase() + text.slice(1) + '.';
   }
   function pathLine(tpl, v) { return P('path__line', tpl, v); }
   function noPensionLine(e) {
@@ -3213,8 +3229,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
        only the Stay plan whole there is nothing to set it beside, so it keeps its own age. */
     var at = both ? Math.max(A.allAge, B.allAge) : A.allAge;
     function head(e) {
-      var out = [pathBig(e.at(at).total, at, both ? 'at' : 'from')], st = incomeStart(e);
-      if (both && !st.none) out.push(pathLine(st.all ? 'All of it starts at {age}.' : 'Starts at {age}.', st));
+      var out = [pathBig(e.at(at).total, at, both ? 'at' : 'from')], start = startLine(incomeStart(e));
+      if (both && start) out.push(pathLine(start));
       return out;
     }
     $('path-stay-title').textContent = 'Stay Until ' + A.sepAge;
@@ -3510,7 +3526,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     var at = Math.max(A.allAge, B.allAge), xa = A.at(at), pb = B.at(at), srcB = sourcesAt(pb), parts = [], earlier = B.hasPension && B.drawAge < at, whole = wholeParts(pb);
     var stA = incomeStart(A), stB = incomeStart(B);
     srcA = sourcesAt(xa);
-    v.at = at; v.totA = usd(xa.total); v.srcA = joinAnd(srcA); v.bring = bringVerb(srcA); v.startA = usd(A.primary.total); v.startB = usd(B.primary.total);
+    v.at = at; v.totA = usd(xa.total); v.srcA = joinAnd(srcA); v.bring = bringVerb(srcA);
     v.totB = usd(pb.total); v.srcB = joinAnd(srcB); v.bringB = bringVerb(srcB); v.allB = B.allAge;
     v.penAt = usd(whole.pension); v.ssAt = usd(whole.ss); v.savAt = usd(whole.savings);
     if (whole.pension > 0) parts.push(earlier ? 'a pension worth about {penAt} by then' : 'a pension of about {penAt}');
@@ -3519,9 +3535,18 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     t = srcA.length ? 'Stay until {ageA} and your {srcA} {bring} in about {*totA} a month at age {at}.' : 'Stay until {ageA} and no monthly income has started by age {at}.';
     tb = srcB.length ? leave + ' and your {srcB} {bringB} in about {*totB} a month at age {at}.' : leave + ' and no monthly income has started by age {at}.';
     if (parts.length > 1) tb += ' That is ' + joinAnd(parts) + '.';
-    /* When each plan's income starts. One that starts before the shared age also says what it starts at. */
-    if (!stA.none) tb += ' If you stay, ' + (stA.all ? 'all of it starts' : 'the income starts') + ' at {allA}' + (A.allAge < at ? ', at about {startA} a month' : '') + '.';
-    if (!stB.none) tb += ' If you leave, ' + (stB.all ? 'all of it starts' : 'the income starts') + ' at {allB}' + (B.allAge < at ? ', at about {startB} a month' : '') + '.';
+    /* When each plan's income starts. One that starts together, before the shared age, also says what it starts at.
+       When the Leave pension comes first, the last sentence already says so, so this one names what starts after it. */
+    function startSay(who, e, groups, pensionSaidLater) {
+      function names(g) { return joinAnd(g.names.map(function (n) { return n === 'pension' ? 'the pension' : START_NAME[n]; })); }
+      function verb(g) { return g.names.length === 1 && g.names[0] !== 'savings' ? ' starts' : ' start'; }
+      if (!groups.length) return '';
+      if (groups.length === 1) return ' If you ' + who + ', the income starts at ' + groups[0].age + (groups[0].age < at ? ', at about ' + usd(e.at(groups[0].age).total) + ' a month' : '') + '.';
+      if (pensionSaidLater && groups.length === 2 && groups[0].names.join() === 'pension') return ' If you ' + who + ', ' + names(groups[1]) + verb(groups[1]) + ' at ' + groups[1].age + '.';
+      return ' If you ' + who + ', ' + names(groups[0]) + verb(groups[0]) + ' at ' + groups[0].age + ', and ' +
+        groups.slice(1).map(function (g) { return names(g) + ' at ' + g.age; }).join(', then ') + '.';
+    }
+    tb += startSay('stay', A, stA, false) + startSay('leave', B, stB, earlier);
     if (earlier) tb += ' The pension itself starts at about {penB} a month at {drawB}.';
     if (account) tb += ' ' + account;
     return [P('result', t + ' ' + tb, v)];
@@ -3767,16 +3792,16 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     var from = usdRound(D.s.salary), to = usdRound(e.pension.payToday);
     return from === to ? from + ' a year' : from + ' to ' + to + ' a year';
   }
-  /* What starts at one age after work has stopped: a pension, Social Security, or both. `whose` is ' if you leave'
-     or ' if you stay' when a pension starts there on one path while the other path's pension is already running,
-     so the label is not read as being about both. */
+  /* What starts at one age after work has stopped: a pension, Social Security, or both. The pension is named as
+     "the Leave pension" or "the Stay pension" when it starts there on one path while the other path's pension is
+     already running, so the label is not read as being about both columns. */
   function evenStart(r, age) {
     var cols = [r.stay, r.leave], pen = cols.map(function (e) { return e.hasPension && e.drawAge === age && age > r.age; });
     var soc = cols.some(function (e) { return e.ss.monthly > 0 && e.claimAge === age && age > r.age; }), whose = '';
-    if (pen[1] && !pen[0] && r.stay.hasPension && r.stay.drawAge < age) whose = ' if you leave';
-    if (pen[0] && !pen[1] && r.leave.hasPension && r.leave.drawAge < age) whose = ' if you stay';
-    var anyPen = pen[0] || pen[1];
-    return { what: anyPen && soc ? 'the pension and Social Security start' : (anyPen ? 'the pension starts' : (soc ? 'Social Security starts' : '')), whose: whose };
+    if (pen[1] && !pen[0] && r.stay.hasPension && r.stay.drawAge < age) whose = 'Leave ';
+    if (pen[0] && !pen[1] && r.leave.hasPension && r.leave.drawAge < age) whose = 'Stay ';
+    var anyPen = pen[0] || pen[1], pension = 'the ' + whose + 'pension';
+    return anyPen && soc ? pension + ' and Social Security start' : (anyPen ? pension + ' starts' : (soc ? 'Social Security starts' : ''));
   }
   /* The rows of the table for one stop age. Every money row sets the two paths side by side at one age, and a total
      always comes with its parts at that same age, in whole dollars that add up to it.
@@ -3807,15 +3832,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       { label: 'Pay until then', stay: { text: evenTeachPay(S) }, leave: { text: (L.t >= 1 ? evenTeachPay(L) + ', then ' : '') + usdRound(L.nextPay) + ' a year' } }
     ];
     for (i = 0; i < steps.length; i++) {
-      var from = i ? steps[i - 1] : r.age, next = evenStart(r, steps[i]), until = next.what + ' at ' + steps[i] + next.whose;
+      var from = i ? steps[i - 1] : r.age, until = evenStart(r, steps[i]) + ' at ' + steps[i];
       var row = { label: 'Each month from ' + from + ' until ' + until, gap: true, stay: money(S.at(from)), leave: money(L.at(from)) };
       var a = row.stay.parts, b = row.leave.parts;
       /* Savings only, and the same on both paths: say so once, under the label, so the two equal amounts are not a puzzle. */
       if (a.savings > 0 && a.savings === b.savings && !a.pension && !a.ss && !b.pension && !b.ss) row.both = 'The same on both paths. Only savings pay until ' + until + '.';
       rows.push(row);
     }
-    var last = evenStart(r, r.at);
-    rows.push({ label: 'Each month at ' + r.at + ', when ' + (last.what || 'work stops') + last.whose, key: true, stay: all(S), leave: all(L) });
+    rows.push({ label: 'Each month at ' + r.at + ', when ' + (evenStart(r, r.at) || 'work stops'), key: true, stay: all(S), leave: all(L) });
     rows.push({ label: 'Each month at 85', stay: money(S.at(85)), leave: money(L.at(85)) });
     rows.push({ label: 'Target (' + pct + '% of pay)', stay: target(S), leave: target(L) });
     return rows;
@@ -3866,7 +3890,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     $('stop-down').disabled = age <= min;
     $('stop-up').disabled = age >= max;
     /* The box was not set by the reader, so the line beside it says why it starts where it does. */
-    $('h-stopAt').textContent = min === max ? 'Only ' + min + ' can be compared.' : 'Starts at ' + study.age + ', ' + study.why + '. Any age from ' + min + ' to ' + max + '.';
+    $('h-stopAt').textContent = min === max ? 'Only ' + min + ' can be compared.' : 'Opens on ' + study.age + ', ' + study.why + '. Any age from ' + min + ' to ' + max + '.';
     back.textContent = study.switched ? 'Back to break-even' : 'Back to ' + study.age;
     show(back, stopAt !== null);
     $('even-say').textContent = study.text;
