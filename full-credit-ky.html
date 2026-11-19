@@ -4210,7 +4210,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
         /* An empty box and a typed 0 both mean no growth, but only the 0 is something the teacher chose. */
         var payMonth = s.salary / 12, noReturn = D.d.returnPct === null, zeroReturn = D.d.returnPct === 0;
         var spread = rows.length === 3 && rows[0].returnPct === mid.returnPct - 2 && rows[2].returnPct === mid.returnPct + 2;
-        save.push(el('p', { class: 'way__big' }, [usd(mid.extra) + ' more a month', el('small', { text: 'About ' + pctText(mid.extra * 12 / s.salary * 100, 0) + '% of your pay, from now until work stops at ' + e.stopAge + '.' })]));
+        /* The share is of the pay in the plan shown: the new job's pay for Plan B when it has one, teaching pay otherwise. */
+        var newPay = which === 'B' && num(s.nextPayB) > 0, sharePay = newPay ? s.nextPayB : s.salary;
+        save.push(el('p', { class: 'way__big' }, [usd(mid.extra) + ' more a month', el('small', { text: 'About ' + pctText(mid.extra * 12 / sharePay * 100, 0) + '% of your ' + (newPay ? 'new job’s ' : '') + 'pay, from now until work stops at ' + e.stopAge + '.' })]));
         if (mid.extraWait5 === null) save.push(P(null, 'No more than 5 working years are left in this plan, so there is no room to wait.'));
         else if (mid.extraWait5 > payMonth) save.push(P(null, 'Starting 5 years from now, it becomes {*amt} a month, which is more than your pay of {pay} a month.', { amt: usd(mid.extraWait5), pay: usd(payMonth) }));
         else save.push(P(null, 'Starting 5 years from now, it becomes {*amt} a month.', { amt: usd(mid.extraWait5) }));

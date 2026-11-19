@@ -1022,6 +1022,13 @@ try {
     await stepText(page, 2);
     const wPicked = workOut(pickedB);
     check('plan B picked: the summary shows Plan B to begin with', (await stripTiles(page)).ss === usd(wPicked.B.primary.ss) && (await planPicks(page)).strip.B.checked, JSON.stringify(await stripTiles(page)));
+    // Save More gives its share of pay from the plan shown: Plan B's new job pays $62,000 a year.
+    {
+      const save = await page.evaluate(() => document.getElementById('way-save-body').textContent.replace(/\s+/g, ' ').trim());
+      const g = TG.closeGap(wPicked.s, 'B', worstOf(wPicked.B).age).find((r) => r.chosen);
+      const want = `About ${Math.round(g.extra * 12 / pickedB.nextPayB * 100)}% of your new job’s pay, from now until work stops at ${wPicked.B.stopAge}.`;
+      check('plan B picked: Save More gives the extra as a share of the new job\'s pay', save.includes(want), `${want}\n${save}`);
+    }
     await page.type('#f-nextPayB', '', { clear: true });
     await page.press('Tab');
     await settle(page);
