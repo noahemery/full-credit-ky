@@ -3240,14 +3240,17 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     });
   }
   var START_NAME = { pension: 'pension', ss: 'Social Security', savings: 'savings' };
-  /* The same, as one short line for a first-screen card: "Starts at 55." when everything starts together, and
-     "Pension from 60, the rest from 67." when one check starts first. null when there is no income to speak of. */
-  function startLine(groups) {
+  /* The same, as one short line for a first-screen card, whose amount is given at one age, `at`. A start before
+     that age reads "Paid since 55.", so the start age is not taken for the age of the amount. A start at that age
+     reads "Starts at 67." When one check starts first: "Pension paid since 60, the rest from 67." null when there
+     is no income to speak of. */
+  function startLine(groups, at) {
     function names(g) { return joinAnd(g.names.map(function (n) { return START_NAME[n]; })); }
+    function when(g, paid) { return (g.age < at ? paid + 'since ' : ' from ') + g.age; }
     if (!groups.length) return null;
-    if (groups.length === 1) return 'Starts at ' + groups[0].age + '.';
-    var text = groups.length === 2 ? names(groups[0]) + ' from ' + groups[0].age + ', the rest from ' + groups[1].age
-      : groups.map(function (g) { return names(g) + ' from ' + g.age; }).join(', ');
+    if (groups.length === 1) return (groups[0].age < at ? 'Paid since ' : 'Starts at ') + groups[0].age + '.';
+    var text = groups.length === 2 ? names(groups[0]) + when(groups[0], ' paid ') + ', the rest' + when(groups[1], ' ')
+      : groups.map(function (g) { return names(g) + when(g, ' paid '); }).join(', ');
     return text.charAt(0).toUpperCase() + text.slice(1) + '.';
   }
   function pathLine(tpl, v) { return P('path__line', tpl, v); }
@@ -3272,7 +3275,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
        only the Stay plan whole there is nothing to set it beside, so it keeps its own age. */
     var at = both ? Math.max(A.allAge, B.allAge) : A.allAge;
     function head(e) {
-      var out = [pathBig(e.at(at).total, at, both ? 'at' : 'from')], start = startLine(incomeStart(e));
+      var out = [pathBig(e.at(at).total, at, both ? 'at' : 'from')], start = startLine(incomeStart(e), at);
       if (both && start) out.push(pathLine(start));
       return out;
     }
@@ -3562,37 +3565,24 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       else tb = leave + ' with {svcB} of service credit and you take your own contributions and interest with you, about {*refund}, to roll into a retirement account. A pension starts at 5 years of service credit, so this plan does not include one.';
       return [P('result', t + ' ' + tb, v), P('result-note', 'Plan B is not finished yet. It still needs what you expect to earn after teaching, in Your Numbers.')];
     }
-    /* Both totals at one age, so they can be set side by side: the later of the two ages at which each plan's last
-       check has started. Then the Leave total's parts at that same age, so they add up to it, then when each plan's
-       income starts. A pension that started earlier is worth less by then in today's dollars, so a last sentence
-       says what it starts at. A part that is $0 is left out. */
-    var at = Math.max(A.allAge, B.allAge), xa = A.at(at), pb = B.at(at), srcB = sourcesAt(pb), parts = [], earlier = B.hasPension && B.drawAge < at, whole = wholeParts(pb);
-    var stA = incomeStart(A), stB = incomeStart(B);
-    srcA = sourcesAt(xa);
-    v.at = at; v.totA = usd(xa.total); v.srcA = joinAnd(srcA); v.bring = bringVerb(srcA);
-    v.totB = usd(pb.total); v.srcB = joinAnd(srcB); v.bringB = bringVerb(srcB); v.allB = B.allAge;
-    v.penAt = usd(whole.pension); v.ssAt = usd(whole.ss); v.savAt = usd(whole.savings);
-    if (whole.pension > 0) parts.push(earlier ? 'a pension worth about {penAt} by then' : 'a pension of about {penAt}');
-    if (whole.ss > 0) parts.push('{ssAt} of Social Security');
-    if (whole.savings > 0) parts.push('{savAt} from savings');
-    t = srcA.length ? 'Stay until {ageA} and your {srcA} {bring} in about {*totA} a month at age {at}.' : 'Stay until {ageA} and no monthly income has started by age {at}.';
-    tb = srcB.length ? leave + ' and your {srcB} {bringB} in about {*totB} a month at age {at}.' : leave + ' and no monthly income has started by age {at}.';
-    if (parts.length > 1) tb += ' That is ' + joinAnd(parts) + '.';
-    /* When each plan's income starts. One that starts together, before the shared age, also says what it starts at.
-       When the Leave pension comes first, the last sentence already says so, so this one names what starts after it. */
-    function startSay(who, e, groups, pensionSaidLater) {
+    /* Two short parts. First both totals at one age, so they can be set side by side: the later of the two ages at
+       which each plan's last check has started. Then when each path starts paying. The parts of each total are on
+       the plan cards below. */
+    var at = Math.max(A.allAge, B.allAge);
+    v.at = at; v.totA = usd(A.at(at).total); v.totB = usd(B.at(at).total);
+    t = 'At {at}, staying until {ageA} brings in about {*totA} a month and ' + (B.sepAge === D.age0 ? 'leaving now' : 'leaving at {ageB}') + ' about {*totB}.';
+    function startSay(who, groups) {
       function names(g) { return joinAnd(g.names.map(function (n) { return n === 'pension' ? 'the pension' : START_NAME[n]; })); }
       function verb(g) { return g.names.length === 1 && g.names[0] !== 'savings' ? ' starts' : ' start'; }
       if (!groups.length) return '';
-      if (groups.length === 1) return ' If you ' + who + ', the income starts at ' + groups[0].age + (groups[0].age < at ? ', at about ' + usd(e.at(groups[0].age).total) + ' a month' : '') + '.';
-      if (pensionSaidLater && groups.length === 2 && groups[0].names.join() === 'pension') return ' If you ' + who + ', ' + names(groups[1]) + verb(groups[1]) + ' at ' + groups[1].age + '.';
-      return ' If you ' + who + ', ' + names(groups[0]) + verb(groups[0]) + ' at ' + groups[0].age + ', and ' +
-        groups.slice(1).map(function (g) { return names(g) + ' at ' + g.age; }).join(', then ') + '.';
+      if (groups.length === 1) return (who === 'stay' ? ' Staying' : ' Leaving') + ' pays from ' + groups[0].age + '.';
+      var first = ' If you ' + who + ', ' + names(groups[0]) + verb(groups[0]) + ' at ' + groups[0].age;
+      if (groups.length === 2) return first + ' and the rest at ' + groups[1].age + '.';
+      return first + ', ' + joinAnd(groups.slice(1).map(function (g) { return names(g) + ' at ' + g.age; })) + '.';
     }
-    tb += startSay('stay', A, stA, false) + startSay('leave', B, stB, earlier);
-    if (earlier) tb += ' The pension itself starts at about {penB} a month at {drawB}.';
-    if (account) tb += ' ' + account;
-    return [P('result', t + ' ' + tb, v)];
+    t += startSay('stay', incomeStart(A)) + startSay('leave', incomeStart(B));
+    if (account) t += ' ' + account;
+    return [P('result', t, v)];
   }
   function planCard(which, e, scaleMax) {
     var p = e.pension, on = D.which === which, open = which === 'B' && D.bOpen, penSub, ssSub, savSub;
