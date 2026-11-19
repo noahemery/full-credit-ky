@@ -5,6 +5,7 @@
 // It writes to screenshots/, which git ignores:
 //   first-desktop.png, first-phone.png     the first screen as it opens, 1280 by 800 and 390 by 664
 //   step1-desktop.png ... step3-phone.png  each step, the whole page, at 1280 and 390 wide
+//   break-even-desktop.png, -phone.png     Step 2's comparison of staying and leaving at one stop age, close up
 //   plan.pdf                               the printed plan
 // All of them show the example. SHOTS_SCALE sets the pixel density (2 by default, 1 for smaller files).
 // On GitHub the workflow in .github/workflows/tests.yml runs this after the checks and uploads the folder.
@@ -49,6 +50,14 @@ try {
     for (const step of [1, 2, 3]) {
       const page = await openAt(browser, size, `#step-${step}`);
       made.push(await page.screenshot(path.join(OUT, `step${step}-${size.name}.png`), { fullPage: true }));
+      if (step === 2) {
+        // The comparison at the top of Step 2, with a little of the page round it.
+        const clip = await page.evaluate(() => {
+          const r = document.getElementById('s2-even').getBoundingClientRect(), wide = document.documentElement.clientWidth;
+          return { x: 0, y: Math.max(0, Math.round(r.top + window.scrollY) - 12), width: wide, height: Math.round(r.height) + 24 };
+        });
+        made.push(await page.screenshot(path.join(OUT, `break-even-${size.name}.png`), { clip }));
+      }
       problems += page.errors.length;
       for (const text of page.errors) console.log(`page error at step ${step}, ${size.name}: ${text}`);
       await page.close();
