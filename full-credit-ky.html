@@ -3687,7 +3687,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
      then the new job until that age). The two are measured by everything each path brings in from the stop age
      through 85, in today's dollars: twelve months at each age, added up, and rounded as the page shows it. The box
      starts at the age just before the lead switches from one path to the other, or at the ruler's age when it never
-     does. A second what-if sets the age Social Security starts, in this table only.
+     does. A second what-if sets the age Social Security starts, in this table only. It does not move the box.
      Neither age is one of Your Numbers: they move nothing else on the page and they are not saved. */
   var EVEN_TOP = 70;        // the last stop age compared
   var EVEN_END = 85;        // totals run from the stop age through this age
@@ -3949,10 +3949,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     $('stop-up').addEventListener('click', function () { nudge(1); });
     /* The link hides itself once the box is back, so the keyboard's place moves to the box. */
     $('even-back').addEventListener('click', function () { stopAt = null; err.textContent = ''; renderEven(true); input.value = String(evenShown); input.focus(); });
-    /* The age Social Security starts, in this table only. Picking the age in Your Numbers goes back to following it. */
+    /* The age Social Security starts, in this table only. It works everything out again for the stop age already in
+       the box, which stays where it is: only the link back picks a new age. Picking the age in Your Numbers goes
+       back to following it. */
     $('claim-seg').addEventListener('change', function (e) {
       var n = Number(e.target && e.target.value);
       if (evenShown === null || !(n >= 62 && n <= 70)) return;
+      stopAt = evenShown;
       claimAt = n === D.s.claimAge ? null : n;
       renderEven(true);
       input.value = String(evenShown);

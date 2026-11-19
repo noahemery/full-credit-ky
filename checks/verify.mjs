@@ -2398,32 +2398,47 @@ try {
     check('same-age: the picker is named Social Security Starts At, offers 62, 67 and 70, starts on the 67 in Your Numbers and has its one line',
       back.claimLabel === 'Social Security Starts At' && same(back.claims, ['62', '67', '70']) && back.claim === '67' && back.claim === String(EXAMPLE.claimAge)
       && back.claimHint === '67 pays the full amount. 62 pays less and 70 pays more.', JSON.stringify({ label: back.claimLabel, claims: back.claims, claim: back.claim, hint: back.claimHint }));
-    // With the box left alone, the starting age is worked out again for each choice.
-    const starts = {};
+    // The picker does not move the stop age. It works everything out again for the age already in the box, here the
+    // 47 the page opened on. Only Back to break-even picks a new age.
+    const pinned = {};
     for (const [age, b] of [['62', be62], ['70', be70], ['67', be]]) {
       await page.click(`#claim-seg label:has(input[value="${age}"])`);
       await settle(page);
       const seen = await evenRead(page);
-      starts[age] = { box: seen.box, want: b.age, say: seen.say, sayOk: seen.say === evenHeadline(b, b.age), where: seen.where, whereOk: seen.where === evenWhere(b), hintOk: seen.hint === startHint(b), capOk: seen.cap === evenCaption(b, b.age),
-        diffs: evenDiffs(seen, b, b.age), back: seen.back, claimHint: seen.claimHint };
+      pinned[age] = { box: seen.box, opens: b.age, say: seen.say, sayOk: seen.say === evenHeadline(b, 47), where: seen.where, whereOk: seen.where === evenWhere(b), hintOk: seen.hint === startHint(b), capOk: seen.cap === evenCaption(b, 47),
+        totalOk: same(totalRow(seen).cells.map((c) => c.amt), totalWant(b, 47)), diffs: evenDiffs(seen, b, 47), back: seen.back, claimHint: seen.claimHint };
     }
-    check('same-age: the starting age follows the picker: 45 with Social Security at 62, 48 at 70 and 47 at 67',
-      starts['62'].box === '45' && starts['70'].box === '48' && starts['67'].box === '47' && Object.values(starts).every((x) => x.box === String(x.want) && x.sayOk && x.whereOk && x.hintOk && x.capOk && x.diffs.length === 0 && !x.back),
-      JSON.stringify(starts));
+    check('same-age: the picker leaves the stop age alone: the box stays on 47 at 62, 70 and 67, and the sentences and the table are worked out again for 47',
+      Object.values(pinned).every((x) => x.box === '47' && x.sayOk && x.whereOk && x.hintOk && x.capOk && x.totalOk && x.diffs.length === 0) && pinned['62'].say !== pinned['67'].say
+      && pinned['62'].say === 'Stopping at 47, staying brings in about $57,000 more through age 85.' && pinned['67'].say === 'Stopping at 47, the two paths bring in about the same through age 85.', JSON.stringify(pinned));
+    check('same-age: the age the page would open on still follows the picker (45 at 62, 48 at 70, 47 at 67), so the link back shows at 62 and 70 and not at 67',
+      be62.age === 45 && be70.age === 48 && be.age === 47 && pinned['62'].back === 'Back to break-even' && pinned['70'].back === 'Back to break-even' && !pinned['67'].back, JSON.stringify(Object.values(pinned).map((x) => [x.opens, x.back])));
     check('same-age: the smaller line at 62 reads "From 44, the two are about the same. From 46, staying is ahead.", and at 70 "From 46" and "From 49"',
-      starts['62'].where === 'Staying is ahead at stop ages 34 to 36. From 37, leaving is ahead. From 44, the two are about the same. From 46, staying is ahead.'
-      && starts['70'].where === 'Staying is ahead at stop ages 34 to 36. From 37, leaving is ahead. From 46, the two are about the same. From 49, staying is ahead.'
-      && starts['67'].where === egWhere, JSON.stringify([starts['62'].where, starts['70'].where]));
+      pinned['62'].where === 'Staying is ahead at stop ages 34 to 36. From 37, leaving is ahead. From 44, the two are about the same. From 46, staying is ahead.'
+      && pinned['70'].where === 'Staying is ahead at stop ages 34 to 36. From 37, leaving is ahead. From 46, the two are about the same. From 49, staying is ahead.'
+      && pinned['67'].where === egWhere, JSON.stringify([pinned['62'].where, pinned['70'].where]));
+    // Back to break-even is the one thing that picks a new age: the opening age for the Social Security age picked.
+    const goBack = async (claim) => {
+      await page.click(`#claim-seg label:has(input[value="${claim}"])`);
+      await settle(page);
+      const held = await evenRead(page);
+      await page.click('#even-back');
+      await settle(page);
+      const went = await evenRead(page);
+      return { held: held.box, heldBack: held.back, box: went.box, back: went.back, claim: went.claim };
+    };
+    const back62 = await goBack('62'), back70 = await goBack('70'), back67 = await goBack('67');
+    check('same-age: only Back to break-even picks a new age: 45 with Social Security at 62, then 48 at 70, then 47 at 67, with the box held until the link is used',
+      same(back62, { held: '47', heldBack: 'Back to break-even', box: '45', back: '', claim: '62' }) && same(back70, { held: '45', heldBack: 'Back to break-even', box: '48', back: '', claim: '70' })
+      && same(back67, { held: '48', heldBack: 'Back to break-even', box: '47', back: '', claim: '67' }), JSON.stringify([back62, back70, back67]));
     check('same-age: while the picker is off the age in Your Numbers, the line under it says which age Your Numbers has',
-      starts['62'].claimHint === '67 pays the full amount. 62 pays less and 70 pays more. Your Numbers has 67.' && starts['67'].claimHint === '67 pays the full amount. 62 pays less and 70 pays more.', JSON.stringify([starts['62'].claimHint, starts['67'].claimHint]));
+      pinned['62'].claimHint === '67 pays the full amount. 62 pays less and 70 pays more. Your Numbers has 67.' && pinned['67'].claimHint === '67 pays the full amount. 62 pays less and 70 pays more.', JSON.stringify([pinned['62'].claimHint, pinned['67'].claimHint]));
     // The same stop age, 49, at each of the three: the shared row and its label follow the choice.
-    await typeStop('48');   // a typed age, so the box does not move when the picker does
     await typeStop('49');
     const rowAt = {};
     for (const [age, b] of [['62', be62], ['67', be], ['70', be70]]) {
       await page.click(`#claim-seg label:has(input[value="${age}"])`);
       await settle(page);
-      await typeStop('49');
       const seen = await evenRead(page), row = sharedRow(seen);
       rowAt[age] = { box: seen.box, label: row.label, stay: row.cells[0].amt, leave: row.cells[1].amt, ss: row.cells[1].parts.find((x) => /^Social Security/.test(x)) || '', since: row.cells[1].since, cap: seen.cap,
         gaps: seen.rows.filter((r) => r.gap).map((r) => r.label), diffs: evenDiffs(seen, b, 49), sums: sums(seen), wantStay: usd(b.at(49).stay.at(b.at(49).sameAge).total), wantLeave: usd(b.at(49).leave.at(b.at(49).sameAge).total),
@@ -2442,7 +2457,7 @@ try {
       rowAt['70'].label === 'Each month at 70, when Social Security starts' && rowAt['70'].stay === rowAt['70'].wantStay && rowAt['70'].leave === rowAt['70'].wantLeave
       && rowAt['70'].ss === `Social Security ${usd(fullSS * 1.24)}` && rowAt['70'].since === 'Pension since 60, Social Security since 70.' && be70.at(49).sameAge === 70
       && same(rowAt['70'].gaps, ['Each month from 49 until the pension starts at 60', 'Each month from 60 until Social Security starts at 70']) && rowAt['70'].diffs.length === 0 && rowAt['70'].sums.length === 0, JSON.stringify(rowAt['70']));
-    check('same-age: at each of the three, the sentence and the total row follow the choice', Object.values(rowAt).every((x) => x.sayOk && x.totalOk) && new Set(Object.values(rowAt).map((x) => x.say)).size === 3,
+    check('same-age: at each of the three, the box stays on 49 and the sentence and the total row follow the choice', Object.values(rowAt).every((x) => x.box === '49' && x.sayOk && x.totalOk) && new Set(Object.values(rowAt).map((x) => x.say)).size === 3,
       JSON.stringify(Object.values(rowAt).map((x) => [x.say, x.total])));
     // Picking the age in Your Numbers again goes back to following it.
     await page.click('#claim-seg label:has(input[value="67"])');
