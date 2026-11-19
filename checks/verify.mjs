@@ -30,6 +30,8 @@
 //      and the name people read is "Full Credit".
 //  17. The Stay and Leave cards on the first page: the example against calc.js, the ruler moving the Stay card, the
 //      one-more-year line with and without a milestone, Plan B with no pay yet, no Plan B, and a blank plan.
+//  18. Wording from the reviewer's notes: the plan cards say what comes in, the target and where the target comes from,
+//      and nothing on the page calls the target what "you want".
 
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -1648,6 +1650,39 @@ try {
     check('cards: no page errors', page.errors.length === 0, page.errors.join('\n'));
     await page.close();
   } catch (err) { check('cards: ran to the end', false, err.stack || err); }
+
+  // ------------------------------------------------------------------ 18. Wording from the reviewer's notes
+  try {
+    const page = await openPage(browser);
+    const EXAMPLE = (await snapshot(page)).data, w = workOut(EXAMPLE), source = fs.readFileSync(PAGE_FILE, 'utf8');
+    const flat = (text) => text.replace(/\s+/g, ' ');
+    // The sentence under each bar in a plan card, top to bottom, Plan A's then Plan B's.
+    const sums = async () => { await page.click('.stepbtn[data-step="2"]'); await settle(page); return page.evaluate(() => [...document.querySelectorAll('#s2-plans > section')].map((card) => [...card.querySelectorAll('.cov__sum')].map((n) => n.textContent.replace(/\s+/g, ' ').trim()))); };
+    const lastSum = (e, kind) => { const x = e.snaps[e.snaps.length - 1]; return `At ${x.age} this plan brings in ${usd(x.total)} a month. The target is ${usd(e.target)}, which is 80% of the ${usdRound(e.basePay)} ${kind} pay, so ${x.gap >= 0.5 ? usd(x.gap) + ' is left to plan for.' : 'all of it is covered.'}`; };
+    const [sumA, sumB] = await sums();
+    check('plan cards at 85: Plan A says what comes in, the target, that it is 80% of the teaching pay, and what is left',
+      sumA.length === 2 && sumA[1] === lastSum(w.A, 'teaching') && sumA[1] === 'At 85 this plan brings in $2,677 a month. The target is $3,467, which is 80% of the $52,000 teaching pay, so $789 is left to plan for.', sumA.join('\n'));
+    check('plan cards at 85: Plan B\'s target is 80% of the new pay, because the new job pays more than teaching did',
+      sumB.length === 2 && sumB[1] === lastSum(w.B, 'new') && w.B.nextPay > w.B.pension.payToday && /which is 80% of the \$62,000 new pay, so \$[\d,]+ is left to plan for\.$/.test(sumB[1]), sumB.join('\n'));
+    check('plan cards, the earlier age: the same sentence without the reason, and "all of it is covered" when it is',
+      sumA[0] === `At 55 this plan brings in ${usd(w.A.snaps[0].total)} a month. The target is ${usd(w.A.target)}, so all of it is covered.`
+      && sumB[0] === `At ${w.B.snaps[0].age} this plan brings in ${usd(w.B.snaps[0].total)} a month. The target is ${usd(w.B.target)}, so ${usd(w.B.snaps[0].gap)} is left to plan for.`, [sumA[0], sumB[0]].join('\n'));
+    // A new job that pays less than teaching: the target stays a share of the teaching pay.
+    const lowFile = path.join(tmp, 'low-pay.json'), low = { ...EXAMPLE, nextPayB: 30000 }, wLow = workOut(low);
+    fs.writeFileSync(lowFile, JSON.stringify({ app: 'full-credit-ky', version: 1, savedAt: '2026-11-01T12:00:00.000Z', isExample: false, data: low }, null, 2));
+    await openFile(page, lowFile);
+    await page.waitFor(() => window.fullCreditKY.snapshot().data.nextPayB === 30000, { timeout: 4000 }).catch(() => {});
+    const lowB = (await sums())[1];
+    check('plan cards at 85, a new job that pays less than teaching: the target is a share of the teaching pay', lowB[lowB.length - 1] === lastSum(wLow.B, 'teaching') && wLow.B.basePay === wLow.B.pension.payToday, lowB.join('\n'));
+    // "You want" is gone wherever it meant the target: in every sentence the page can write, and on the page as it stands.
+    const texts = [];
+    for (const n of [1, 2, 3]) texts.push(flat(await stepText(page, n)));
+    const hits = (source.match(/.{0,50}you want.{0,30}/gi) || []).concat(texts.join(' ').match(/.{0,50}you want.{0,30}/gi) || []);
+    check('wording: nothing on the page calls the target what "you want"', hits.length === 0, hits.join('\n'));
+    check('wording: Step 3 speaks of the target', texts[2].includes('Income Against Your Target') && /At 55, your pension and savings cover all of the \$[\d,]+ a month target\./.test(texts[2]), texts[2].slice(0, 300));
+    check('wording: no page errors', page.errors.length === 0, page.errors.join('\n'));
+    await page.close();
+  } catch (err) { check('wording: ran to the end', false, err.stack || err); }
 } finally {
   await browser.close();
   fs.rmSync(tmp, { recursive: true, force: true });

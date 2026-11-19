@@ -1022,7 +1022,7 @@ dialog[open] { display: flex; flex-direction: column; }
           <div class="stack" id="s2-main" hidden>
             <figure id="c3" aria-labelledby="c3-title">
               <h3 class="chart__title" id="c3-title">Plan A Beside Plan B</h3>
-              <p class="chart__sub">Monthly income in today's dollars, set against the income you want. Staying, leaving and changing careers are all workable plans; this shows what each one pays.</p>
+              <p class="chart__sub">Monthly income in today's dollars, set against your income target. Staying, leaving and changing careers are all workable plans; this shows what each one pays.</p>
               <ul class="legend" style="margin-bottom:16px">
                 <li><svg viewBox="0 0 14 14" aria-hidden="true"><rect class="f-pension" width="14" height="14" rx="2"/></svg>Pension</li>
                 <li><svg viewBox="0 0 14 14" aria-hidden="true"><rect class="f-ss" width="14" height="14" rx="2"/></svg>Social Security</li>
@@ -1094,7 +1094,7 @@ dialog[open] { display: flex; flex-direction: column; }
           <div class="empty" id="s3-empty" hidden></div>
           <div class="stack" id="s3-main" hidden>
             <figure class="chart" id="c4" aria-labelledby="c4-title">
-              <h3 class="chart__title" id="c4-title">Income Against What You Want</h3>
+              <h3 class="chart__title" id="c4-title">Income Against Your Target</h3>
               <p class="chart__sub" id="c4-sub">A month, in today's dollars, at each age the page checks.</p>
               <ul class="legend" style="margin-bottom:20px">
                 <li><svg viewBox="0 0 14 14" aria-hidden="true"><rect class="f-pension" width="14" height="14" rx="2"/></svg>Pension</li>
@@ -2798,11 +2798,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     if (x.ss >= 0.5) nums.push(el('li', null, [swatch('f-ss'), 'Social Security ' + usd(x.ss)]));
     if (x.savings >= 0.5) nums.push(el('li', null, [swatch('f-savings'), 'Savings ' + usd(x.savings)]));
     if (x.gap >= 0.5) nums.push(el('li', null, [swatch('f-left'), 'Left to plan for ' + usd(x.gap)]));
-    var sum = x.gap >= 0.5
-      ? rich('{*cov} of the {want} a month you want is covered. {*left} is left to plan for.', { cov: usd(x.total), want: usd(e.target), left: usd(x.gap) })
-      : (x.total - e.target >= 0.5
-        ? rich('All of the {*want} a month you want is covered, with {over} more coming in.', { want: usd(e.target), over: usd(x.total - e.target) })
-        : rich('All of the {*want} a month you want is covered.', { want: usd(e.target) }));
+    /* What comes in, the target it is set against, and what that leaves. The last age checked also says where the
+       target comes from: a share of the teaching pay, or of the new pay when that is higher. */
+    var last = x === e.snaps[e.snaps.length - 1];
+    var sum = rich('At {age} this plan brings in {*in} a month. The target is {want}' +
+      (last ? ', which is {pct}% of the {pay} {kind} pay' : '') + (x.gap >= 0.5 ? ', so {*left} is left to plan for.' : ', so all of it is covered.'),
+      { age: x.age, in: usd(x.total), want: usd(e.target), pct: pctText(D.s.targetPct, 2), pay: usdRound(e.basePay),
+        kind: e.hasNext && e.nextPay > e.pension.payToday ? 'new' : 'teaching', left: usd(x.gap) });
     return el('div', { class: 'cov__row' }, [
       el('p', { class: 'cov__title' }, [title[0], el('span', { text: ', ' + title[1] })]),
       host,
@@ -3526,7 +3528,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     var sameSrc = snaps.every(function (x) { return sourcesAt(x).join() === sourcesAt(snaps[0]).join(); });
     if (allZero && sameSrc && sourcesAt(snaps[0]).length) {
       var src0 = sourcesAt(snaps[0]);
-      return [P('result', '{when}, your {src} {cover} all of the {*want} a month you want.',
+      return [P('result', '{when}, your {src} {cover} all of the {*want} a month target.',
         { when: snaps.length > 1 ? 'At ' + joinAnd(snaps.map(function (x) { return String(x.age); })).replace(/ and /, ' and at ') : 'At ' + snaps[0].age, src: joinAnd(src0), cover: coverVerb(src0), want: want })];
     }
     var parts = [], vals = {};
@@ -3537,9 +3539,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       var they = prev !== null && src.length > 1 && src.join() === prev;
       var comma = kind === 'all' ? ',' : (i === 0 ? ',' : '');
       if (i === 0) {
-        if (!src.length) parts.push(when + ', no pension, Social Security or savings income has started. The full {*want} a month you want is left to plan for.');
-        else if (x.gap < 0.5) parts.push(when + ', your {' + k + 'src} {' + k + 'cover} all of the {*want} a month you want.');
-        else parts.push(when + ', your {' + k + 'src} {' + k + 'cover} {*' + k + 'cov} of the {want} a month you want. {*' + k + 'left} is left to plan for.');
+        if (!src.length) parts.push(when + ', no pension, Social Security or savings income has started. The full {*want} a month target is left to plan for.');
+        else if (x.gap < 0.5) parts.push(when + ', your {' + k + 'src} {' + k + 'cover} all of the {*want} a month target.');
+        else parts.push(when + ', your {' + k + 'src} {' + k + 'cover} {*' + k + 'cov} of the {want} a month target. {*' + k + 'left} is left to plan for.');
       } else if (!src.length) {
         parts.push(when + comma + ' nothing has started yet, and the full {*want} is left to plan for.');
       } else if (x.gap < 0.5) {
@@ -3584,12 +3586,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     var s = D.s, which = D.which, gap = w.gap, need = gap >= 0.5;
     $('s3-ways-sub').textContent = need
       ? 'Each one is set against the ' + usd(gap) + ' a month at ' + w.age + ' by itself. You can also mix them.'
-      : 'Your plan already covers the income you want at every age checked. These show what each choice would add.';
+      : 'Your plan already covers the income target at every age checked. These show what each choice would add.';
     /* Way 1: save more */
     var save = [];
     if (!need) {
       save.push(el('p', { class: 'way__big', text: 'Nothing more needed' }));
-      save.push(P(null, 'This plan covers the income you want at every age the page checks.'));
+      save.push(P(null, 'This plan covers the income target at every age the page checks.'));
     } else {
       var rows = TG.closeGap(s, which, w.age), mid = null;
       rows.forEach(function (r) { if (r.chosen) mid = r; });
@@ -3640,7 +3642,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       var pNext = e.sepAge + 1 <= MAX_AGE ? TG.pensionAt(s, e.sepAge + 1) : null;
       if (pNext && pNext.vested && pNext.drawAge !== null && e.pension.drawAge !== null && pNext.monthly - e.pension.monthly >= 1) {
         teach.push(P(null, 'One more year of teaching would still raise the pension by about {*amt} a month.', { amt: usd(pNext.monthly - e.pension.monthly) }));
-      } else teach.push(P(null, 'This plan covers the income you want at every age the page checks.'));
+      } else teach.push(P(null, 'This plan covers the income target at every age the page checks.'));
     } else if (!t) {
       teach.push(P(null, 'This plan already runs to age ' + TEACH_CAP + ', as far as the page looks.'));
     } else if (t.found) {
@@ -3685,7 +3687,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     var items = [], which = D.which, B = D.B, need = w.gap >= 0.5;
     items.push(['Compare these numbers with your TRS annual statement, then ask TRS for a benefit estimate: ', phone(), '.']);
     if (need) items.push('Choose how to cover the ' + usd(w.gap) + ' a month at ' + w.age + ': save more, teach longer, work after teaching, or a mix.');
-    else items.push('This plan covers the income you want at every age checked. Look again when your pay, your plans or prices change.');
+    else items.push('This plan covers the income target at every age checked. Look again when your pay, your plans or prices change.');
     if (which === 'B' && (headsUp('B') || !B.pension.vested)) items.push('Before you set a last day, ask TRS what one more year of service credit would change.');
     else if (which === 'A' && headsUp('A')) items.push('Before you set a retirement date, ask TRS what one more year of service credit would change.');
     if (which === 'A' && D.hasB && (headsUp('B') || !B.pension.vested)) items.push('If you go with Plan B instead, ask TRS what one more year of service credit would change before you set a last day.');
@@ -3707,7 +3709,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       : (D.bOpen ? 'Plan B opens once you add what you expect to earn after teaching in Step 2.' : ''));
     var th = $('h-targetPct');
     if (!ready) {
-      fill($('s3-lead'), [P('result', 'Step 1 comes first.'), P('result-note', 'This step sets your income against what you want, once the page knows {list}.', { list: joinAnd(D ? D.missing : ['your numbers']) })]);
+      fill($('s3-lead'), [P('result', 'Step 1 comes first.'), P('result-note', 'This step sets your income against your income target, once the page knows {list}.', { list: joinAnd(D ? D.missing : ['your numbers']) })]);
       fill($('s3-empty'), emptyBox('Your income at each age, and three ways to cover the rest, appear here once Step 1 is filled in.', true));
       fill($('s3-aside'), []);
       if (th) th.textContent = 'A share of your pay when you stop working.';
@@ -3715,7 +3717,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     }
     var e = D.sel, w = worstSnap(e), s = D.s;
     fill($('s3-lead'), step3Lead(e));
-    $('c4-title').textContent = 'Plan ' + D.which + ': Income Against What You Want';
+    $('c4-title').textContent = 'Plan ' + D.which + ': Income Against Your Target';
     var scaleMax = covScale([e]);
     fill($('c4-rows'), e.snaps.map(function (x) { return covRow(e, x, scaleMax, false, PRINT_W); }));
     fill($('c4-table'), covTable([e], ['']));
