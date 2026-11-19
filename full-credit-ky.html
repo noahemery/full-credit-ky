@@ -4066,7 +4066,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     show($('s2-empty'), !ready);
     show($('s2-main'), ready);
     if (!ready) {
-      fill($('s2-lead'), [P('result', 'Step 1 comes first.'), P('result-note', 'This step compares staying with leaving early, once the page knows {list}.', { list: joinAnd(D ? D.missing : ['your numbers']) })]);
+      fill($('s2-lead'), [P('result', 'This step needs four numbers from Step 1.'), P('result-note', 'This step compares staying with leaving early, once the page knows {list}.', { list: joinAnd(D ? D.missing : ['your numbers']) })]);
       fill($('s2-empty'), emptyBox('Plan A and Plan B appear here side by side once Step 1 is filled in.', true));
       fill($('s2-aside'), []);
       fill($('s2-rules'), []);
@@ -4306,7 +4306,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       : (D.bOpen ? 'Plan B opens once you add what you expect to earn after teaching in Step 2.' : ''));
     var th = $('h-targetPct');
     if (!ready) {
-      fill($('s3-lead'), [P('result', 'Step 1 comes first.'), P('result-note', 'This step sets your income against your income target, once the page knows {list}.', { list: joinAnd(D ? D.missing : ['your numbers']) })]);
+      fill($('s3-lead'), [P('result', 'This step needs four numbers from Step 1.'), P('result-note', 'This step sets your income against your income target, once the page knows {list}.', { list: joinAnd(D ? D.missing : ['your numbers']) })]);
       fill($('s3-empty'), emptyBox('Your income at each age, and three ways to cover the rest, appear here once Step 1 is filled in.', true));
       fill($('s3-aside'), []);
       if (th) th.textContent = 'A share of your pay when you stop working.';
