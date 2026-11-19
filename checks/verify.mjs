@@ -229,13 +229,17 @@ const incomeStart = (e) => {
   const list = [e.hasPension && e.pensionMonthly >= 0.5 && ['pension', e.drawAge], e.ss.monthly >= 0.5 && ['Social Security', e.claimAge], e.savingsMonthly >= 0.5 && ['savings', e.stopAge]].filter(Boolean);
   return [...new Set(list.map((x) => x[1]))].sort((a, b) => a - b).map((age) => ({ age, names: list.filter((x) => x[1] === age).map((x) => x[0]) }));
 };
-// The line on a first-screen card, whose amount is given at one age: "Paid since 55." for a start before that age,
-// "Starts at 67." for a start at it, and "Pension paid since 60, the rest from 67." when one check starts first.
+// The line on a first-screen card, whose amount is given at one age: "The pension has been paying since 55." for a
+// start before that age (naming what started then), "Starts at 67." for a start at it, and "The pension has been paying
+// since 60, the rest from 67." when one check starts first.
 const startLine = (groups, at) => {
   if (!groups.length) return null;
-  const when = (g, paid) => `${g.age < at ? `${paid}since` : ' from'} ${g.age}`;
-  if (groups.length === 1) return `${groups[0].age < at ? 'Paid since' : 'Starts at'} ${groups[0].age}.`;
-  const text = groups.length === 2 ? `${listAnd(groups[0].names)}${when(groups[0], ' paid ')}, the rest${when(groups[1], ' ')}` : groups.map((g) => `${listAnd(g.names)}${when(g, ' paid ')}`).join(', ');
+  const names = (g) => listAnd(g.names.map((n) => (n === 'pension' ? 'the pension' : n)));
+  const paying = (g) => `${g.names.length === 1 && g.names[0] !== 'savings' ? ' has' : ' have'} been paying since ${g.age}`;
+  const when = (g) => (g.age < at ? paying(g) : ` from ${g.age}`);
+  if (groups.length === 1 && groups[0].age >= at) return `Starts at ${groups[0].age}.`;
+  const text = groups.length === 1 ? `${names(groups[0])}${paying(groups[0])}`
+    : groups.length === 2 ? `${names(groups[0])}${when(groups[0])}, the rest ${groups[1].age < at ? 'since' : 'from'} ${groups[1].age}` : groups.map((g) => `${names(g)}${when(g)}`).join(', ');
   return `${text[0].toUpperCase()}${text.slice(1)}.`;
 };
 // The age the two plans as set are put side by side at: the later of the two ages at which each plan's last check has started.
@@ -1872,13 +1876,13 @@ try {
     const w = workOut(EXAMPLE), eg = await cards();
     check('cards, the example: two cards sit side by side under the ruler and its age tab, on the first page of the book',
       eg.shown && eg.underNumber && eg.underRuler && eg.inBook && eg.stay.top === eg.leave.top && eg.stay.right < eg.leave.left, JSON.stringify(eg));
-    check('cards, the example: the Stay card gives its income at 67, the age both plans have every check running, says "Paid since 55.", then the pension at 67 and what it starts at',
+    check('cards, the example: the Stay card gives its income at 67, the age both plans have every check running, says "The pension and savings have been paying since 55.", then the pension at 67 and what it starts at',
       eg.stay.title === 'Stay Until 55' && same(eg.stay.lines, cardWant(w, 'A')) && sharedAge(w) === 67 && w.A.allAge === 55
-      && same(eg.stay.lines, ['$3,158 a month at 67', 'Paid since 55.', 'Pension $2,971 a month by then.', 'The pension starts at $3,342 a month at 55.']), JSON.stringify(eg.stay));
+      && same(eg.stay.lines, ['$3,158 a month at 67', 'The pension and savings have been paying since 55.', 'Pension $2,971 a month by then.', 'The pension starts at $3,342 a month at 55.']), JSON.stringify(eg.stay));
     const next = TG.pensionAt(w.s, w.B.sepAge + 1);
-    check('cards, the example: the Leave card gives its income at the same age, 67, says the pension has been paid since 60 and the rest is from 67, then the pension as it is worth at that age and what it starts at',
+    check('cards, the example: the Leave card gives its income at the same age, 67, says "The pension has been paying since 60, the rest from 67.", then the pension as it is worth at that age and what it starts at',
       eg.leave.title === `Leave At ${w.B.sepAge}` && w.B.sepAge === new Date().getFullYear() - EXAMPLE.birthYear + 3 && same(eg.leave.lines.slice(0, 4), cardWant(w, 'B'))
-      && same(eg.leave.lines.slice(0, 4), ['$3,026 a month at 67', 'Pension paid since 60, the rest from 67.', 'Pension $328 a month by then, plus Social Security from your new work.', 'The pension starts at $351 a month at 60.'])
+      && same(eg.leave.lines.slice(0, 4), ['$3,026 a month at 67', 'The pension has been paying since 60, the rest from 67.', 'Pension $328 a month by then, plus Social Security from your new work.', 'The pension starts at $351 a month at 60.'])
       && w.B.drawAge < w.B.allAge && w.B.primary.pension < w.B.pensionMonthly && w.B.hasNext && w.B.ss.monthly > 0, JSON.stringify(eg.leave));
     check('cards, the example: both amounts are at one age, so they can be set side by side', /a month at 67$/.test(eg.stay.lines[0]) && /a month at 67$/.test(eg.leave.lines[0])
       && eg.stay.lines[0] === `${usd(w.A.at(67).total)} a month at 67` && eg.leave.lines[0] === `${usd(w.B.at(67).total)} a month at 67`, JSON.stringify([eg.stay.lines[0], eg.leave.lines[0]]));
@@ -1902,7 +1906,7 @@ try {
     await page.press('ArrowRight');
     await settle(page);
     const moved = await cards(), w56 = workOut({ ...EXAMPLE, retireAge: 56 });
-    check('cards: the Stay card follows the ruler, and the Leave card does not move', moved.stay.title === 'Stay Until 56' && same(moved.stay.lines, cardWant(w56, 'A')) && moved.stay.lines[1] === 'Paid since 56.'
+    check('cards: the Stay card follows the ruler, and the Leave card does not move', moved.stay.title === 'Stay Until 56' && same(moved.stay.lines, cardWant(w56, 'A')) && moved.stay.lines[1] === 'The pension and savings have been paying since 56.'
       && moved.stay.lines[0] !== eg.stay.lines[0] && same(moved.leave.lines, eg.leave.lines), JSON.stringify(moved));
     await page.press('ArrowLeft');
     await settle(page);

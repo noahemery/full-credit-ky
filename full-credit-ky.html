@@ -3279,16 +3279,19 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
   }
   var START_NAME = { pension: 'pension', ss: 'Social Security', savings: 'savings' };
   /* The same, as one short line for a first-screen card, whose amount is given at one age, `at`. A start before
-     that age reads "Paid since 55.", so the start age is not taken for the age of the amount. A start at that age
-     reads "Starts at 67." When one check starts first: "Pension paid since 60, the rest from 67." null when there
-     is no income to speak of. */
+     that age reads "The pension has been paying since 55.", so the start age is not taken for the age of the
+     amount. A start at that age reads "Starts at 67." When one check starts first: "The pension has been paying
+     since 60, the rest from 67." null when there is no income to speak of. */
   function startLine(groups, at) {
-    function names(g) { return joinAnd(g.names.map(function (n) { return START_NAME[n]; })); }
-    function when(g, paid) { return (g.age < at ? paid + 'since ' : ' from ') + g.age; }
+    function names(g) { return joinAnd(g.names.map(function (n) { return n === 'pension' ? 'the pension' : START_NAME[n]; })); }
+    /* "The pension has been paying since 55": a start before the card's age is said as something already running. */
+    function paying(g) { return (g.names.length === 1 && g.names[0] !== 'savings' ? ' has' : ' have') + ' been paying since ' + g.age; }
+    function when(g) { return g.age < at ? paying(g) : ' from ' + g.age; }
     if (!groups.length) return null;
-    if (groups.length === 1) return (groups[0].age < at ? 'Paid since ' : 'Starts at ') + groups[0].age + '.';
-    var text = groups.length === 2 ? names(groups[0]) + when(groups[0], ' paid ') + ', the rest' + when(groups[1], ' ')
-      : groups.map(function (g) { return names(g) + when(g, ' paid '); }).join(', ');
+    if (groups.length === 1 && groups[0].age >= at) return 'Starts at ' + groups[0].age + '.';
+    var text = groups.length === 1 ? names(groups[0]) + paying(groups[0])
+      : groups.length === 2 ? names(groups[0]) + when(groups[0]) + ', the rest' + (groups[1].age < at ? ' since ' : ' from ') + groups[1].age
+      : groups.map(function (g) { return names(g) + when(g); }).join(', ');
     return text.charAt(0).toUpperCase() + text.slice(1) + '.';
   }
   function pathLine(tpl, v) { return P('path__line', tpl, v); }
