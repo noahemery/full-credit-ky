@@ -6,6 +6,7 @@
 //   first-desktop.png, first-phone.png     the first screen as it opens, 1280 by 800 and 390 by 664
 //   step1-desktop.png ... step3-phone.png  each step, the whole page, at 1280 and 390 wide
 //   break-even-desktop.png, -phone.png     Step 2's comparison of staying and leaving at one stop age, close up
+//   break-even-table-desktop.png, -phone.png   the same with See Every Number open
 //   plan.pdf                               the printed plan
 // All of them show the example. SHOTS_SCALE sets the pixel density (2 by default, 1 for smaller files).
 // On GitHub the workflow in .github/workflows/tests.yml runs this after the checks and uploads the folder.
@@ -57,6 +58,14 @@ try {
           return { x: 0, y: Math.max(0, Math.round(r.top + window.scrollY) - 12), width: wide, height: Math.round(r.height) + 24 };
         });
         made.push(await page.screenshot(path.join(OUT, `break-even-${size.name}.png`), { clip }));
+        // The same with See Every Number open, so the whole table is in the picture.
+        await page.evaluate(() => { document.getElementById('even-all').open = true; });
+        await settle(page);
+        const open = await page.evaluate(() => {
+          const r = document.getElementById('s2-even').getBoundingClientRect(), wide = document.documentElement.clientWidth;
+          return { x: 0, y: Math.max(0, Math.round(r.top + window.scrollY) - 12), width: wide, height: Math.round(r.height) + 24 };
+        });
+        made.push(await page.screenshot(path.join(OUT, `break-even-table-${size.name}.png`), { clip: open }));
       }
       problems += page.errors.length;
       for (const text of page.errors) console.log(`page error at step ${step}, ${size.name}: ${text}`);

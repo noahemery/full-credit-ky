@@ -130,6 +130,16 @@ e = TG.evalPlan(S({ workUntilB: 49 }), 'B');  // leave at 33, new job until 49: 
 eq('B new job ends at the age given', e.stopAge, 49); eq('B still leaves at 33', e.sepAge, 33); eq('B all checks at 67', e.allAge, 67);
 eq('B 16y ss', e.ss.monthly, 0.9 * 1286 + 0.32 * (16 * 62000 / 420 - 1286), 1e-6);
 eq('B end age leaves A alone', TG.evalPlan(S({ workUntilB: 49 }), 'A').pensionMonthly, 2925);
+// The age Social Security is claimed is a plain input too: 62 pays 70% of the full amount, 67 all of it and 70 pays 124%.
+// Step 2's same-age comparison runs the engine with each. Same plan as above: 16 covered years at $62,000.
+let pia16 = 0.9 * 1286 + 0.32 * (16 * 62000 / 420 - 1286);
+e = TG.evalPlan(S({ workUntilB: 49, claimAge: 62 }), 'B');
+eq('B claim 62 pays 70%', e.ss.monthly, pia16 * 0.70, 1e-6); eq('B claim 62 all checks at 62', e.allAge, 62);
+eq('B claim 62 none at 61', e.at(61).ss, 0); eq('B claim 62 paid at 62', e.at(62).ss, pia16 * 0.70, 1e-6);
+e = TG.evalPlan(S({ workUntilB: 49, claimAge: 70 }), 'B');
+eq('B claim 70 pays 124%', e.ss.monthly, pia16 * 1.24, 1e-6); eq('B claim 70 all checks at 70', e.allAge, 70);
+eq('B claim 70 none at 69', e.at(69).ss, 0); eq('B claim 67 pays 100%', TG.evalPlan(S({ workUntilB: 49, claimAge: 67 }), 'B').ss.monthly, pia16, 1e-6);
+eq('claim age leaves the pension alone', TG.evalPlan(S({ workUntilB: 49, claimAge: 70 }), 'B').pensionMonthly, 8840 / 12, 1e-9);
 
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
