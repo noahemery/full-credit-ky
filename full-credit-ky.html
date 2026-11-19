@@ -4022,7 +4022,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     $('even-where').textContent = study.text;
     var gives = evenGives(r, list);
     [['stay', 'give-stay'], ['leave', 'give-leave']].forEach(function (g) {
-      fill($(g[1]), gives[g[0]].length ? el('ul', null, gives[g[0]].map(function (line) { return el('li', null, line); })) : el('p', { class: 'even__none', text: 'Nothing in these numbers at this stop age.' }));
+      fill($(g[1]), gives[g[0]].length ? el('ul', null, gives[g[0]].map(function (line) { return el('li', null, line); }))
+        : el('p', { class: 'even__none', text: 'At this stop age, these numbers do not favor ' + EVEN_WORD[g[0]] + '. Reasons outside the numbers are yours to weigh.' }));
     });
     var cols = [
       { name: 'Stay Teaching', how: 'Teach until ' + age },

@@ -301,7 +301,7 @@ const stepAges = (S, L, age) => [...new Set([S, L].flatMap((e) => [e.hasPension 
 // paths are fully paying, more each month from the shared age, and more each month at 85. Pay while working is the
 // headline's second line, so no box says it.
 // Monthly amounts are whole dollars. Two amounts within 5% of the larger go in neither box. A box takes its first three.
-const NOTHING = 'Nothing in these numbers at this stop age.';
+const NOTHING = { stay: 'At this stop age, these numbers do not favor staying. Reasons outside the numbers are yours to weigh.', leave: 'At this stop age, these numbers do not favor leaving. Reasons outside the numbers are yours to weigh.' };
 function givesWant(be, age) {
   const { stay: S, leave: L, sameAge } = be.at(age), out = { stay: [], leave: [] };
   const give = (a, b, text) => { const side = sideOf(a, b); if (side !== 'same') out[side].push(text); };
@@ -321,7 +321,7 @@ function boxProblems(seen, age) {
   for (const side of ['stay', 'leave']) {
     const me = side === 'stay' ? 0 : 1, other = 1 - me, bad = (line, why) => out.push(`${side}: "${line}" ${why}`);
     if (seen.gives[side].length > 3) out.push(`${side}: ${seen.gives[side].length} lines`);
-    if (!seen.gives[side].length && seen.none[side] !== NOTHING) out.push(`${side}: an empty box reads "${seen.none[side]}"`);
+    if (!seen.gives[side].length && seen.none[side] !== NOTHING[side]) out.push(`${side}: an empty box reads "${seen.none[side]}"`);
     if (seen.gives[side].length && seen.none[side]) out.push(`${side}: a box with lines also says it has nothing`);
     for (const line of seen.gives[side]) {
       let m, row;
@@ -2720,8 +2720,8 @@ try {
       && none.hint === 'Opens on 55, the age on the ruler. Any age from 34 to 70.',
       `box "${none.box}", calc.js says ranges ${JSON.stringify(beNone.ranges)}\n"${none.where}"`);
     // Here staying has more of everything, pay included, so the Leaving box has nothing to list and says so.
-    check('same-age: a box with nothing in it reads "Nothing in these numbers at this stop age.", and the other box keeps to three lines',
-      same(none.gives.leave, []) && none.none.leave === 'Nothing in these numbers at this stop age.' && none.none.leave === NOTHING && none.none.stay === ''
+    check('same-age: a box with nothing in it reads "At this stop age, these numbers do not favor leaving. Reasons outside the numbers are yours to weigh.", and the other box keeps to three lines',
+      same(none.gives.leave, []) && none.none.leave === 'At this stop age, these numbers do not favor leaving. Reasons outside the numbers are yours to weigh.' && none.none.leave === NOTHING.leave && none.none.stay === ''
       && same(none.gives.stay, ['$3,529 a month from 55 to 60, against $187', '$3,369 a month from 60 to 67, against $539', '$1,961 more a month from 67']) && same(none.gives, givesWant(beNone, 55))
       && boxProblems(none, 55).length === 0, JSON.stringify([none.gives, none.none]) + '\n' + boxProblems(none, 55).join('\n'));
     await page.evaluate(() => document.getElementById('ruler-age').focus());
