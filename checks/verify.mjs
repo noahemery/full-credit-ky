@@ -35,6 +35,8 @@
 //      line under it works that number out from the TRS start date without changing what was typed. Coming back to
 //      teaching (KRS 161.470) is said on the account cards, in What Leaving Changes, in Rules And Sources and the to-do list.
 //      When a pension waits, How This Pension Is Figured has a row for inflation over the wait, and its rows add up.
+//  19. The example stays the example while the ruler, the age buttons and the plan buttons move it about. Typing in
+//      any Your Numbers box makes the plan the teacher's own.
 
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -407,10 +409,18 @@ try {
     await settle(page);
     check('new, not saved: Escape closes the question and keeps the work', !(await confirmOpen(page)) && (await unchanged()), JSON.stringify(await snapshot(page)));
 
-    await page.click('#btn-clear-example');
-    const clearWords = await page.evaluate(() => document.getElementById('dlg-confirm-text').textContent);
-    check('clear example, not saved: the page asks first too', (await confirmOpen(page)) && /^Clearing the example replaces/.test(clearWords), clearWords);
-    await page.click('#confirm-cancel');
+    // Clear Example asks first too. Typing over the example makes the plan the teacher's own and takes that button
+    // away, so the unsaved change here is the ruler's, which leaves the example an example.
+    const moved = await openPage(browser);
+    await moved.evaluate(() => document.getElementById('ruler-age').focus());
+    await moved.press('ArrowRight');
+    await settle(moved);
+    const movedSnap = await snapshot(moved);
+    await moved.click('#btn-clear-example');
+    const clearWords = await moved.evaluate(() => document.getElementById('dlg-confirm-text').textContent);
+    check('clear example, not saved: the page asks first too', movedSnap.isExample === true && movedSnap.dirty === true && (await confirmOpen(moved)) && /^Clearing the example replaces/.test(clearWords), clearWords);
+    await moved.click('#confirm-cancel');
+    await moved.close();
 
     await page.click('#btn-new');
     await page.click('#confirm-go');
@@ -1828,6 +1838,85 @@ try {
     check('wording: no page errors', page.errors.length === 0, page.errors.join('\n'));
     await page.close();
   } catch (err) { check('wording: ran to the end', false, err.stack || err); }
+
+  // ------------------------------------------------------------------ 19. What ends the example, and what does not
+  try {
+    const page = await openPage(browser);
+    const EXAMPLE = (await snapshot(page)).data;
+    const look = (p = page) => p.evaluate(() => {
+      const shown = (n) => !!n && n.getClientRects().length > 0, snap = window.fullCreditKY.snapshot();
+      return { isExample: snap.isExample, dirty: snap.dirty, retireAge: snap.data.retireAge, plan: snap.data.plan, banner: shown(document.getElementById('example-banner')),
+        tags: [...document.querySelectorAll('[data-example-tag]')].filter(shown).length, cardTags: [...document.querySelectorAll('#paths [data-example-tag]')].filter(shown).length,
+        status: document.getElementById('file-status').textContent };
+    });
+    const start = await look();
+    check('example state: the page opens on the example, with its line and its tags', start.isExample && !start.dirty && start.banner && start.cardTags === 2 && start.tags >= 4, JSON.stringify(start));
+    // The ruler by keys and by a press of the mouse, the age buttons on the chart, and the plan buttons: none is typing.
+    await page.evaluate(() => document.getElementById('ruler-age').focus());
+    await page.press('ArrowRight');
+    await page.press('ArrowRight');
+    await settle(page);
+    const keyed = await look();
+    await page.click('#ruler-age');
+    await settle(page);
+    const pressed = await look();
+    check('example state: moving the ruler, by keys or with the mouse, leaves the example an example',
+      keyed.retireAge === 57 && keyed.isExample && keyed.banner && keyed.cardTags === 2 && pressed.retireAge !== 57 && pressed.isExample && pressed.banner && pressed.cardTags === 2 && pressed.status === '', JSON.stringify([keyed, pressed]));
+    await page.click('#age-down');
+    await settle(page);
+    const stepped = await look();
+    await showPlan(page, 'B');
+    const planned = await look();
+    await showPlan(page, 'A');
+    check('example state: the age buttons on the chart and the plan buttons leave it an example too', stepped.retireAge === pressed.retireAge - 1 && stepped.isExample && planned.plan === 'B' && planned.isExample && planned.banner, JSON.stringify([stepped, planned]));
+    // Putting back the number that is already there changes nothing, so the example stays. (Typed key by key, 52000
+    // passes through 5,200 on the way, which is a change, so this sets the box in one step, as a paste does.)
+    await page.evaluate(() => { document.getElementById('s1-numbers').open = true; });
+    await page.evaluate(() => { const n = document.getElementById('f-salary'); n.value = '52,000'; n.dispatchEvent(new Event('input', { bubbles: true })); n.dispatchEvent(new Event('change', { bubbles: true })); });
+    await settle(page);
+    check('example state: the same number put back leaves it an example', (await look()).isExample && (await snapshot(page)).data.salary === 52000);
+    // Typing a new number ends the example: the line, the buttons and every tag go, and the page says the numbers are the teacher's.
+    await typeSalary(page, '61000');
+    const typed = await look();
+    check('example state: typing a new salary makes the plan the teacher\'s own', !typed.isExample && typed.dirty && !typed.banner && typed.tags === 0 && typed.cardTags === 0
+      && typed.status === 'These numbers are now yours. Save keeps them in a file.', JSON.stringify(typed));
+    const savedOwn = await saveAndRead(page);
+    check('example state: Save then writes them as the teacher\'s own numbers', !!savedOwn.json && savedOwn.json.isExample === false && savedOwn.json.data.salary === 61000, savedOwn.text.slice(0, 200));
+
+    // Every box in every Your Numbers panel. Each starts from the example again, takes one new value, and must end it.
+    const exampleFile = path.join(tmp, 'example-again.json');
+    fs.writeFileSync(exampleFile, JSON.stringify({ app: 'full-credit-ky', version: 1, savedAt: '2026-11-01T12:00:00.000Z', isExample: true, data: EXAMPLE }, null, 2));
+    const fresh = { birthYear: 1995, service: 8, entryMonth: 9, entryYear: 2018, salary: 53000, raisePct: 3, inflPct: 3, leaveIn: 4, nextPayB: 63000, workUntilB: 66, nextPayA: 1000, workUntilA: 66,
+      pastYears: 5, pastPay: 9500, sidePay: 100, claimAge: 66, spousePIA: 100, acctBal: 100, suppBal: 100, fedBracket: 22, targetPct: 75, balance: 4100, monthly: 110, returnPct: 5, drawPct: 5 };
+    const boxes = await page.evaluate(() => [...document.querySelectorAll('details.numbers input[type="text"], details.numbers select')].map((n) => n.id.replace(/^f-/, '')));
+    const stuck = [];
+    for (const key of boxes) {
+      await openFile(page, exampleFile);
+      const back = await page.waitFor((want) => { const s = window.fullCreditKY.snapshot(); return s.isExample && JSON.stringify(s.data) === want; }, { timeout: 4000 }, JSON.stringify(EXAMPLE)).catch(() => false);
+      if (!back || !(key in fresh)) { stuck.push(`${key}: ${back ? 'no new value in this check' : 'the example did not come back'}`); continue; }
+      await page.evaluate((k, v) => { const n = document.getElementById('f-' + k); n.value = String(v); n.dispatchEvent(new Event(n.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })); }, key, fresh[key]);
+      await settle(page);
+      const s = await snapshot(page);
+      if (s.isExample || s.data[key] !== fresh[key]) stuck.push(`${key}: example flag ${s.isExample}, value ${s.data[key]}`);
+    }
+    check(`example state: a new value in any of the ${boxes.length} Your Numbers boxes ends the example`, boxes.length === Object.keys(fresh).length && stuck.length === 0, stuck.join('\n') || boxes.join(' '));
+    // A file saved from the example opens as the example again, and typing in Step 2's or Step 3's panel ends it there too.
+    for (const [step, id, text] of [[2, 'f-nextPayB', '64000'], [3, 'f-monthly', '150']]) {
+      await openFile(page, exampleFile);
+      await page.waitFor(() => window.fullCreditKY.snapshot().isExample, { timeout: 4000 }).catch(() => {});
+      await page.click(`.stepbtn[data-step="${step}"]`);
+      await settle(page);
+      await page.evaluate((n) => { document.getElementById('s' + n + '-numbers').open = true; }, step);
+      const before = await look();
+      await page.type('#' + id, text, { clear: true });
+      await page.press('Tab');
+      await settle(page);
+      const after = await look();
+      check(`example state: typing in Step ${step}'s Your Numbers ends the example`, before.isExample && before.banner && !after.isExample && !after.banner && after.tags === 0, JSON.stringify([before, after]));
+    }
+    check('example state: no page errors', page.errors.length === 0, page.errors.join('\n'));
+    await page.close();
+  } catch (err) { check('example state: ran to the end', false, err.stack || err); }
 } finally {
   await browser.close();
   fs.rmSync(tmp, { recursive: true, force: true });

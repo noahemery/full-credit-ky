@@ -2068,12 +2068,23 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     var raf = window.requestAnimationFrame || function (fn) { return setTimeout(fn, 16); };
     raf(function () { renderQueued = false; render(); });
   }
+  function leaveExample() {
+    if (!state.isExample) return;
+    state.isExample = false;
+    setStatus('These numbers are now yours. Save keeps them in a file.');
+  }
   function onField(key, rec, commit) {
     var r = parseField(key, rec.input.value);
     if (r.ok) {
       setError(rec, '');
       /* An emptied field is only taken as blank once you leave it, so the page does not jump while you retype. */
-      if (r.value !== null || commit || FIELD[key].kind === 'select') setData(key, r.value, rec.input);
+      if (r.value !== null || commit || FIELD[key].kind === 'select') {
+        var before = state.data[key];
+        setData(key, r.value, rec.input);
+        /* A number typed over the example's makes the plan the teacher's own. The ruler and the age buttons
+           do not come through here: they only move the example about. */
+        if (state.data[key] !== before) leaveExample();
+      }
       if (commit) rec.input.value = showValue(key, state.data[key]);
     } else if (commit) {
       setError(rec, r.msg);
