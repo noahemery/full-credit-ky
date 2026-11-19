@@ -426,6 +426,9 @@ p, li, dd { text-wrap: pretty; }
 .field__error:empty { display: none; }
 .field__note { grid-column: 1 / -1; margin-top: -8px; font-size: 14px; line-height: 1.45; }
 .field__note:empty { display: none; }
+/* A line the page works out to check a typed number against. It never changes the number. */
+.field__check { grid-column: 1 / -1; margin-top: -8px; font-size: 14px; color: var(--muted); line-height: 1.45; }
+.field__check:empty { display: none; }
 .pair { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 8px; }
 .more > summary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 600; cursor: pointer; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; list-style: none; border-radius: 4px; }
 .more > summary::-webkit-details-marker { display: none; }
@@ -1746,7 +1749,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
   var FIELD = {
     birthYear: { label: 'Year You Were Born', kind: 'year', min: NOW_YEAR - MAX_AGE, max: NOW_YEAR - 18, blank: true, ac: 'bday-year' },
     service: { label: 'Years Of Service Credit', kind: 'int', min: 0, max: 60, blank: true, post: 'years',
-      hint: 'So far, in whole years. Service credit is the TRS count of the years you have worked.' },
+      hint: 'Count only finished school years. If you are partway through this one, leave it out.' },
     entryMonth: { label: 'TRS Start Month', kind: 'select', blank: true, blankLabel: 'Choose',
       options: opts(range(1, 12), function (m) { return MONTHS[m - 1]; }) },
     entryYear: { label: 'TRS Start Year', kind: 'year', min: 1950, max: NOW_YEAR, blank: true,
@@ -1769,7 +1772,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       hint: 'Their Social Security at 67, if you are married. A spousal benefit is the part of it you may be able to draw.' },
     claimAge: { label: 'Age You Claim Social Security', kind: 'select', full: true, options: opts(range(62, 70)),
       hint: 'Claiming at 62 pays 70% of the full amount, 67 pays 100% and 70 pays 124%.' },
-    leaveIn: { label: 'Leave Teaching In', kind: 'int', min: 0, max: 60, blank: true, post: 'years', full: true },
+    leaveIn: { label: 'Leave Teaching In', kind: 'int', min: 0, max: 60, blank: true, post: 'years', full: true,
+      hint: '1 means you leave after finishing this school year.' },
     acctChoice: { label: 'Your TRS Account If You Leave', kind: 'enum', options: ['leave', 'rollover', 'cash'] },
     nextPayA: { label: 'Pay After Teaching', kind: 'money', min: 0, max: 1000000, blank: true, post: 'a year' },
     workUntilA: { label: 'Until Age', kind: 'int', min: 18, max: MAX_AGE },
@@ -2100,8 +2104,25 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     return wrap;
   }
   /* More service than the time since joining TRS can be right (bought service credit), so the page says so and moves on. */
-  var serviceNote = null;
+  var serviceNote = null, serviceCheck = null;
+  /* School years run July through June. The months from the start to the end of last June, as whole years. */
+  function finishedSchoolYears(startYear, startMonth, now) {
+    var endYear = now.getMonth() >= 6 ? now.getFullYear() : now.getFullYear() - 1;
+    return Math.max(0, Math.round((endYear * 12 + 6 - (startYear * 12 + startMonth - 1)) / 12));
+  }
+  /* A check line under the service box, from the TRS start date and today's date. It shows only when the start
+     date is filled, and it never changes what was typed. */
+  function renderServiceCheck() {
+    if (!serviceCheck) return;
+    var d = state.data, text = '';
+    if (d.entryMonth !== null && d.entryYear !== null) {
+      var n = finishedSchoolYears(d.entryYear, d.entryMonth, new Date()), month = monthName(d.entryMonth);
+      text = 'From ' + (/^[AO]/.test(month) ? 'an ' : 'a ') + month + ' ' + d.entryYear + ' start, that is about ' + (n === 1 ? '1 finished school year' : n + ' finished school years') + '.';
+    }
+    if (serviceCheck.textContent !== text) serviceCheck.textContent = text;
+  }
   function renderServiceNote() {
+    renderServiceCheck();
     if (!serviceNote) return;
     var d = state.data, text = '';
     if (d.service !== null && d.entryYear !== null) {
@@ -2118,9 +2139,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
         if (FIELD[key]) host.appendChild(buildField(key, dup));
         if (key === 'service' && !dup) {
           /* A note, not an error: it sits under the row, is read out politely, and never blocks the number. */
+          serviceCheck = el('p', { class: 'field__check', id: 'c-service' });
+          host.appendChild(serviceCheck);
           serviceNote = el('p', { class: 'field__note', id: 'n-service', role: 'status' });
           host.appendChild(serviceNote);
-          $('f-service').setAttribute('aria-describedby', $('f-service').getAttribute('aria-describedby') + ' n-service');
+          $('f-service').setAttribute('aria-describedby', $('f-service').getAttribute('aria-describedby') + ' c-service n-service');
         }
       });
     });
@@ -3477,7 +3500,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       fill($('s2-rules'), []);
       show($('s2-account'), false);
       $('s2-plana-note').textContent = 'If you would work somewhere else after you retire from teaching, add it here. Count only work that pays Social Security tax.';
-      if ($('h-leaveIn')) $('h-leaveIn').textContent = 'Leave it blank if you plan to stay. Add a number of years to see Plan B.';
+      if ($('h-leaveIn')) $('h-leaveIn').textContent = FIELD.leaveIn.hint + ' Leave it blank if you plan to stay. Add a number of years to see Plan B.';
       return;
     }
     var A = D.A, B = D.B, lead = step2Lead();
@@ -3506,7 +3529,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       text: 'Your teacher pension does not reduce these benefits. The Social Security Fairness Act ended those reductions for benefits after December 2023.' }));
     $('s2-plana-note').textContent = 'Plan A is teaching until ' + A.sepAge + '. Change that age in Step 1. If you would then work somewhere else, add it here. Count only work that pays Social Security tax.';
     var hint = $('h-leaveIn');
-    if (hint) hint.textContent = D.hasB ? 'That is age ' + B.sepAge + ', with ' + yrs(B.pension.service) + ' of service credit.' : 'Leave it blank if you plan to stay. Add a number of years to see Plan B.';
+    if (hint) hint.textContent = FIELD.leaveIn.hint + ' ' + (D.hasB ? 'Your number puts you at age ' + B.sepAge + ', with ' + yrs(B.pension.service) + ' of service credit.'
+      : 'Leave it blank if you plan to stay. Add a number of years to see Plan B.');
     var list = [
       'Vesting takes 5 years. Vested means you have earned the right to a pension, even if you leave.',
       'A pension left in TRS uses your salary and service on the day you leave. It gets no inflation increase while it waits.'

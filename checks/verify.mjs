@@ -31,7 +31,8 @@
 //  17. The Stay and Leave cards on the first page: the example against calc.js, the ruler moving the Stay card, the
 //      one-more-year line with and without a milestone, Plan B with no pay yet, no Plan B, and a blank plan.
 //  18. Wording from the reviewer's notes: the plan cards say what comes in, the target and where the target comes from,
-//      and nothing on the page calls the target what "you want".
+//      and nothing on the page calls the target what "you want". The service box asks for finished school years, and a
+//      line under it works that number out from the TRS start date without changing what was typed.
 
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -1670,6 +1671,7 @@ try {
     // A new job that pays less than teaching: the target stays a share of the teaching pay.
     const lowFile = path.join(tmp, 'low-pay.json'), low = { ...EXAMPLE, nextPayB: 30000 }, wLow = workOut(low);
     fs.writeFileSync(lowFile, JSON.stringify({ app: 'full-credit-ky', version: 1, savedAt: '2026-11-01T12:00:00.000Z', isExample: false, data: low }, null, 2));
+    fs.writeFileSync(path.join(tmp, 'example-own.json'), JSON.stringify({ app: 'full-credit-ky', version: 1, savedAt: '2026-11-01T12:00:00.000Z', isExample: false, data: EXAMPLE }, null, 2));
     await openFile(page, lowFile);
     await page.waitFor(() => window.fullCreditKY.snapshot().data.nextPayB === 30000, { timeout: 4000 }).catch(() => {});
     const lowB = (await sums())[1];
@@ -1680,6 +1682,69 @@ try {
     const hits = (source.match(/.{0,50}you want.{0,30}/gi) || []).concat(texts.join(' ').match(/.{0,50}you want.{0,30}/gi) || []);
     check('wording: nothing on the page calls the target what "you want"', hits.length === 0, hits.join('\n'));
     check('wording: Step 3 speaks of the target', texts[2].includes('Income Against Your Target') && /At 55, your pension and savings cover all of the \$[\d,]+ a month target\./.test(texts[2]), texts[2].slice(0, 300));
+    // ---- Years Of Service Credit: the hint, and the check line worked out from the start date and today's date.
+    // School years run July through June, so the last one finished at the end of the most recent June.
+    const today = new Date(), lastJune = today.getMonth() >= 6 ? today.getFullYear() : today.getFullYear() - 1;
+    const finished = (year, month) => Math.max(0, Math.round((lastJune * 12 + 6 - (year * 12 + month - 1)) / 12));
+    const serviceBox = () => page.evaluate(() => {
+      const c = document.getElementById('c-service'), box = document.getElementById('f-service');
+      return { hint: document.getElementById('h-service').textContent, line: c.textContent, shown: c.getClientRects().length > 0, typed: box.value, described: box.getAttribute('aria-describedby'),
+        under: c.getBoundingClientRect().top >= box.getBoundingClientRect().bottom, saved: window.fullCreditKY.snapshot().data.service };
+    });
+    const setStart = async (month, year) => {
+      await page.evaluate((m) => { const s = document.getElementById('f-entryMonth'); s.value = m; s.dispatchEvent(new Event('change', { bubbles: true })); }, month === null ? '' : String(month));
+      await settle(page); // the page redraws, and the boxes move, before the next click
+      await page.type('#f-entryYear', year === null ? '' : String(year), { clear: true });
+      await page.press('Tab');
+      await settle(page);
+    };
+    await openFile(page, path.join(tmp, 'example-own.json'));
+    await page.waitFor(() => window.fullCreditKY.snapshot().data.nextPayB === 62000, { timeout: 4000 }).catch(() => {});
+    await settle(page);
+    await page.click('.stepbtn[data-step="1"]');
+    await page.evaluate(() => { document.getElementById('s1-numbers').open = true; });
+    await settle(page);
+    const eg4 = await serviceBox();
+    check('service box: the hint asks for finished school years only', eg4.hint === 'Count only finished school years. If you are partway through this one, leave it out.', eg4.hint);
+    check('service box, the example: the check line counts finished school years from the August 2019 start, under the box',
+      eg4.line === `From an August 2019 start, that is about ${finished(2019, 8)} finished school years.` && eg4.shown && eg4.under && eg4.described.includes('c-service') && eg4.typed === '7' && eg4.saved === 7, JSON.stringify(eg4));
+    // A start three school years back, then one, then this school year: 3, 1 (said in the singular) and 0.
+    await setStart(9, lastJune - 3);
+    const three = await serviceBox();
+    await setStart(8, lastJune - 1);
+    const one = await serviceBox();
+    await setStart(8, lastJune);
+    const none = await serviceBox();
+    check('service box: three school years back reads 3, one reads "1 finished school year", and a start this school year reads 0',
+      three.line === `From a September ${lastJune - 3} start, that is about 3 finished school years.` && one.line === `From an August ${lastJune - 1} start, that is about 1 finished school year.`
+      && none.line === `From an August ${lastJune} start, that is about 0 finished school years.`, [three.line, one.line, none.line].join('\n'));
+    check('service box: the check line never changes the number typed', [three, one, none].every((s) => s.typed === '7' && s.saved === 7), JSON.stringify([three.typed, one.typed, none.typed]));
+    // "a" or "an" to suit the month.
+    const articles = [];
+    for (const m of [1, 4, 10, 12]) { await setStart(m, 2015); articles.push((await serviceBox()).line.slice(0, 22)); }
+    check('service box: the line says "a January" and "an April", "an October", "a December"', same(articles.map((a) => a.split(' ').slice(0, 3).join(' ')), ['From a January', 'From an April', 'From an October', 'From a December']), articles.join('\n'));
+    // Only when the start date is filled: a month with no year, or a year with no month, shows nothing.
+    await setStart(null, 2015);
+    const noMonth = await serviceBox();
+    await setStart(8, null);
+    const noYear = await serviceBox();
+    await setStart(8, 2019);
+    const back = await serviceBox();
+    check('service box: the check line shows only when both the start month and the start year are filled',
+      noMonth.line === '' && !noMonth.shown && noYear.line === '' && !noYear.shown && back.line === eg4.line && back.shown, JSON.stringify([noMonth, noYear, back].map((s) => s.line)));
+    // Leave Teaching In: what 1 means, then where the number typed lands.
+    const leaveHint = async () => { await page.click('.stepbtn[data-step="2"]'); await settle(page); return page.evaluate(() => document.getElementById('h-leaveIn').textContent); };
+    const hintSet = await leaveHint(), wOwn = workOut(EXAMPLE);
+    check('leave teaching in: the hint says what 1 means, then the age and service the number typed gives',
+      hintSet === `1 means you leave after finishing this school year. Your number puts you at age ${wOwn.B.sepAge}, with ${wOwn.B.pension.service} years of service credit.`, hintSet);
+    await page.evaluate(() => { document.getElementById('s2-numbers').open = true; });
+    await page.type('#f-leaveIn', '', { clear: true });
+    await page.press('Tab');
+    await settle(page);
+    const hintBlank = await page.evaluate(() => document.getElementById('h-leaveIn').textContent);
+    check('leave teaching in, left blank: the hint still says what 1 means', hintBlank === '1 means you leave after finishing this school year. Leave it blank if you plan to stay. Add a number of years to see Plan B.', hintBlank);
+    // The engine agrees with the hint: leaving in 1 year adds exactly one year of service, the school year in progress.
+    check('leave teaching in: in calc.js, 1 adds one year of service to the finished years entered', workOut({ ...EXAMPLE, leaveIn: 1 }).B.pension.service === EXAMPLE.service + 1 && workOut({ ...EXAMPLE, leaveIn: 0 }).B.pension.service === EXAMPLE.service);
     check('wording: no page errors', page.errors.length === 0, page.errors.join('\n'));
     await page.close();
   } catch (err) { check('wording: ran to the end', false, err.stack || err); }
