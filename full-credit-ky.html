@@ -568,7 +568,6 @@ p, li, dd { text-wrap: pretty; }
 .even__give ul { margin-top: 6px; }
 .even__give li { padding-block: 8px; border-top: 1px solid var(--line); font-size: 15.5px; line-height: 1.4; font-variant-numeric: tabular-nums; }
 .even__give li:first-child { border-top: 0; }
-.even__give li strong { font-weight: 600; }
 .even__none { margin-top: 14px; font-size: 15px; line-height: 1.4; color: var(--muted); }
 /* See Every Number: the whole table, closed until the reader asks for it. On paper it is open. */
 .evenall { margin-top: 16px; border-top: 1px solid var(--line); }
@@ -3805,7 +3804,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       var pick = switches[0];
       switches.forEach(function (sw) { if (Math.abs(sw.from - 1 - rulerAge) <= Math.abs(pick.from - 1 - rulerAge)) pick = sw; });
       out.age = pick.from - 1;
-      out.why = 'the year before ' + EVEN_WORD[pick.side] + ' moves ahead';
+      /* Why there, in the words of the line above: the end of a close stretch, or the last age before the other path is ahead. */
+      out.why = list[out.age - min].side === 'same' ? 'the last stop age where the two are about the same' : 'the last stop age before ' + EVEN_AHEAD[pick.side];
     } else {
       out.age = clamp(rulerAge, min, max);
       out.why = rulerAge >= min && rulerAge <= max ? 'the age on the ruler' : 'the age nearest the ruler';
@@ -3851,7 +3851,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
        d. more each month at 85
        e. higher pay while working, from the year Plan B leaves teaching to the stop age
      Monthly amounts are the whole dollars the table shows. Two amounts within 5% of the larger go in neither box.
-     A box takes the first three it is given. Every line can be checked against a row of the table below. */
+     A box takes the first three it is given. Every line can be checked against a row of the table below.
+     No figure is in bold: one line gives a whole amount and another a difference, and bold would weigh them unevenly. */
   function evenGives(r, list) {
     var S = r.stay, L = r.leave, out = { stay: [], leave: [] }, steps = evenSteps(r), i;
     function give(side, tpl, v) { if (side !== 'same') out[side].push(rich(tpl, v)); }
@@ -3864,9 +3865,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     }
     for (i = 0; i < steps.length; i++) {
       var from = i ? steps[i - 1] : r.age, a = month(S, from), b = month(L, from);
-      give(evenSide(a, b), '{*x} a month from {a} to {b}, against {y}', { x: usd(Math.max(a, b)), a: from, b: steps[i], y: usd(Math.min(a, b)) });
+      give(evenSide(a, b), '{x} a month from {a} to {b}, against {y}', { x: usd(Math.max(a, b)), a: from, b: steps[i], y: usd(Math.min(a, b)) });
     }
-    [[r.at, '{*d} more a month from {age}'], [EVEN_END, '{*d} more a month at {age}']].forEach(function (x) {
+    [[r.at, '{d} more a month from {age}'], [EVEN_END, '{d} more a month at {age}']].forEach(function (x) {
       var a = month(S, x[0]), b = month(L, x[0]);
       give(evenSide(a, b), x[1], { d: usd(Math.abs(a - b)), age: x[0] });
     });
@@ -3874,7 +3875,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
        leave. Teaching pay is the average of those years, and the line says so when it is not the same every year. */
     var years = list.filter(function (x) { return x.age <= r.age; }).map(function (x) { return x.stay.pension.payToday; });
     var teach = evenRound(years.reduce(function (sum, x) { return sum + x; }, 0) / years.length), work = evenRound(L.nextPay);
-    give(evenSide(teach, work), '{*d} more a year in pay until {age}' + (usdRound(years[0]) === usdRound(years[years.length - 1]) ? '' : ', on average'), { d: usd(Math.abs(teach - work)), age: r.age });
+    give(evenSide(teach, work), '{d} more a year in pay until {age}' + (usdRound(years[0]) === usdRound(years[years.length - 1]) ? '' : ', on average'), { d: usd(Math.abs(teach - work)), age: r.age });
     return { stay: out.stay.slice(0, 3), leave: out.leave.slice(0, 3) };
   }
   /* The rows of the table for one stop age. Every money row sets the two paths side by side at one age, and a total
@@ -3960,8 +3961,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     if (document.activeElement !== input) input.value = String(age);
     $('stop-down').disabled = age <= min;
     $('stop-up').disabled = age >= max;
-    /* The box was not set by the reader, so the line beside it says why it starts where it does. */
-    $('h-stopAt').textContent = min === max ? 'Only ' + min + ' can be compared.' : 'Opens on ' + study.age + ', ' + study.why + '. Any age from ' + min + ' to ' + max + '.';
+    /* The line beside the box says where the page opens the box and why. Once the box is somewhere else, by a typed
+       age or because the picker changed where the lead switches, it names that age as the break-even the link goes to. */
+    $('h-stopAt').textContent = min === max ? 'Only ' + min + ' can be compared.'
+      : (study.switched && stopAt !== null ? 'Break-even is ' : 'Opens on ') + study.age + ', ' + study.why + '. Any age from ' + min + ' to ' + max + '.';
     back.textContent = study.switched ? 'Back to break-even' : 'Back to ' + study.age;
     show(back, stopAt !== null);
     fill($('even-say'), evenSay(r));
@@ -3990,7 +3993,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     var raise = RULES.cola * 100, infl = num(D.s.inflPct), why = '';
     if (S.hasPension || L.hasPension) {
       why = 'The pension reads ' + (infl > raise ? 'lower at later ages' : (infl < raise ? 'higher at later ages' : 'the same at every age')) + ' because it rises ' + pctText(raise) + '% a year ' +
-        (infl === raise ? 'and prices here rise ' : 'while prices here rise ') + pctText(infl, 2) + '%.';
+        (infl === raise ? 'and prices rise ' : 'while prices rise ') + pctText(infl, 2) + '% a year, the Yearly Inflation in Your Numbers.';
     }
     $('even-why').textContent = why;
     show($('even-why'), !!why);
