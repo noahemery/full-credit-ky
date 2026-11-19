@@ -1156,6 +1156,7 @@ dialog[open] { display: flex; flex-direction: column; }
             </div>
             <p class="even__say" id="even-say"></p>
             <p class="even__where" id="even-where"></p>
+            <p class="even__where" id="even-same" hidden>About the same means within 5%.</p>
             <p class="even__where" id="even-only">Through 85 only. A longer life adds more to the path that pays more later.</p>
             <!-- What each path gives at this stop age that the other does not. Two boxes of the same size and style. -->
             <div class="even__gives">
@@ -4020,6 +4021,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     show(back, stopAt !== null);
     fill($('even-say'), evenSay(r, list));
     $('even-where').textContent = study.text;
+    /* Said once, wherever the comparison calls the two paths about the same: the headline, the range line or the line beside the box. */
+    show($('even-same'), /about the same/.test($('even-say').textContent + ' ' + study.text + ' ' + $('h-stopAt').textContent));
     var gives = evenGives(r, list);
     [['stay', 'give-stay'], ['leave', 'give-leave']].forEach(function (g) {
       fill($(g[1]), gives[g[0]].length ? el('ul', null, gives[g[0]].map(function (line) { return el('li', null, line); }))

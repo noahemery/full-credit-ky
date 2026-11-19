@@ -2326,6 +2326,8 @@ try {
     check('same-age: the smaller line says where the lead changes, every range in age order', eg.where === egWhere && eg.where === evenWhere(be), `"${eg.where}"`);
     {
       const evenText = await page.evaluate(() => document.getElementById('s2-even').textContent.replace(/\s+/g, ' '));
+      const sameNote = await page.evaluate(() => { const n = document.getElementById('even-same'); return { shown: n.getClientRects().length > 0, text: n.textContent, count: (document.getElementById('s2-even').textContent.match(/About the same means within 5%\./g) || []).length }; });
+      check('same-age: where the comparison says "about the same", one line says "About the same means within 5%."', sameNote.shown && sameNote.text === 'About the same means within 5%.' && sameNote.count === 1, JSON.stringify(sameNote));
       check('same-age: the comparison says which path "brings in more", never that one "is ahead" or "moves ahead"', !/\bahead\b/i.test(evenText) && /From 37, leaving brings in more\./.test(evenText), evenText.slice(0, 400));
     }
     check('same-age: a third line says the totals stop at 85', eg.only === ONLY, `"${eg.only}"`);
@@ -2724,6 +2726,10 @@ try {
       && none.hint === 'Opens on 55, the age on the ruler. Any age from 34 to 70.',
       `box "${none.box}", calc.js says ranges ${JSON.stringify(beNone.ranges)}\n"${none.where}"`);
     // Here staying has more of everything, pay included, so the Leaving box has nothing to list and says so.
+    {
+      const noneNote = await page.evaluate(() => document.getElementById('even-same').getClientRects().length > 0);
+      check('same-age: with no "about the same" anywhere in the comparison, the 5% line is left out', !noneNote && !/about the same/.test(none.say + none.where + none.hint), JSON.stringify({ noneNote, say: none.say, where: none.where, hint: none.hint }));
+    }
     check('same-age: a box with nothing in it reads "At this stop age, these numbers do not favor leaving. Reasons outside the numbers are yours to weigh.", and the other box keeps to three lines',
       same(none.gives.leave, []) && none.none.leave === 'At this stop age, these numbers do not favor leaving. Reasons outside the numbers are yours to weigh.' && none.none.leave === NOTHING.leave && none.none.stay === ''
       && same(none.gives.stay, ['$3,529 a month from 55 to 60, against $187', '$3,369 a month from 60 to 67, against $539', '$1,961 more a month from 67']) && same(none.gives, givesWant(beNone, 55))
