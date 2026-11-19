@@ -1,0 +1,62 @@
+# Runs the engine checks and the browser checks on every pull request and on every push to a feedback branch.
+# Nothing here is part of the entry. The page itself still makes no network requests: verify.mjs checks that.
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches:
+      - 'feedback/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Engine And Browser Checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      # checks/cdp.mjs needs Node 22 or newer.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Engine checks (node test.js)
+        run: node test.js
+
+      # The layout checks were tuned on a Windows laptop. These two free fonts have the same widths as its fonts.
+      - name: Fonts with the widths the checks were tuned on
+        run: bash checks/fonts.sh
+
+      - name: Find the runner's Chrome
+        run: |
+          chrome="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || command -v chromium-browser)"
+          "$chrome" --version
+          echo "CHROME_PATH=$chrome" >> "$GITHUB_ENV"
+
+      - name: Browser checks (node checks/verify.mjs)
+        env:
+          FONTCONFIG_FILE: ${{ github.workspace }}/checks/fonts.conf
+        run: node checks/verify.mjs
+
+      - name: Screenshots
+        if: always()
+        env:
+          FONTCONFIG_FILE: ${{ github.workspace }}/checks/fonts.conf
+        run: node checks/shots.mjs
+
+      - name: Upload the screenshots folder
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: screenshots/
+          if-no-files-found: warn
+          retention-days: 30
