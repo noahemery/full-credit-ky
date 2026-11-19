@@ -19,7 +19,7 @@
 //  13. Nothing scrolls sideways at 320 or 390 wide, in any step, for the example, a blank page and four other teachers.
 //  14. The first screen: at 1366 by 650 the name, the Built For line, the for-education line, the big number, the sentence,
 //      the ruler, the Stay and Leave cards and the link under them are all on screen without scrolling. At 390 by 664
-//      everything through the ruler is, and the cards start just under the bottom edge. A blank page shows its prompt in
+//      everything through the ruler is, and so are the Stay and Leave amounts at the top of the two cards. A blank page shows its prompt in
 //      place of the number and hides the ruler and the cards, and on the laptop its summary strip and step buttons are
 //      on screen too. More works on a phone.
 //  15. The ruler: it and Step 1's chart, buttons and table stay in step both ways, and arrow keys move it one year.
@@ -1298,7 +1298,8 @@ try {
   // each with the browser's own bars taken off. "On screen" means wholly inside the window and not covered by anything.
   // The order is the big number, its sentence, the ruler, then the Stay and Leave cards. With the example, on the
   // laptop everything through the cards and the link under them is on screen, and the summary strip starts at the
-  // bottom edge. On the phone it is everything through the ruler; the cards follow just below. A blank page has neither.
+  // bottom edge. On the phone it is everything through the ruler and the Stay and Leave amounts, which open the two
+  // cards; their detail lines follow below the edge. A blank page has neither.
   try {
     const sizes = [['a 1366 by 650 laptop screen', 1366, 650, false], ['a 390 by 664 phone screen', 390, 664, true]];
     for (const [label, width, height, mobile] of sizes) {
@@ -1331,6 +1332,7 @@ try {
             parts.push(['the big number', q('#hero-num')], ['its unit', q('#hero-unit')], ['the sentence', q('#hero-say')],
               ['the ruler\'s label', q('.pick label')], ['the ruler', q('.ruler'), 8], ['the age tab under the marker', q('#ruler-tab')]);
             if (wide) parts.push(['the Stay card', q('#path-stay')], ['the Leave card', q('#path-leave')], ['the link to Step 2', q('.paths__go button')]);
+            else parts.push(['the Stay amount', q('#path-stay .path__big b')], ['the Leave amount', q('#path-leave .path__big b')]);
           }
           if (wide && blank) parts.push(['the summary strip', q('#strip')], ['the step buttons', q('nav.steps')]);
           const text = (s) => (q(s) ? q(s).textContent.replace(/\s+/g, ' ').trim() : null), shown = (s) => !!q(s) && q(s).getClientRects().length > 0;
@@ -1340,7 +1342,8 @@ try {
             vh, scrollY: window.scrollY, sideways: document.documentElement.scrollWidth - vw,
             problems: parts.map(([name, el, below]) => [name, onScreen(el, below)]).filter(([, why]) => why).map(([name, why]) => `${name} ${why}`),
             room: Math.round(vh - (blank ? (wide ? q('nav.steps') : q('#hero-say')).getBoundingClientRect().bottom : wide ? q('.paths__go button').getBoundingClientRect().bottom
-              : Math.max(ruler.bottom + 8, q('#ruler-tab').getBoundingClientRect().bottom))),
+              : Math.max(ruler.bottom + 8, q('#ruler-tab').getBoundingClientRect().bottom, q('#path-stay .path__big b').getBoundingClientRect().bottom, q('#path-leave .path__big b').getBoundingClientRect().bottom))),
+            amounts: wide ? null : ['#path-stay', '#path-leave'].map((s) => Math.round(q(`${s} .path__big b`).getBoundingClientRect().bottom)),
             cardsShown: shown('#paths'), stripTop: Math.round(q('#strip').getBoundingClientRect().top), cardsTop: Math.round(q('#paths').getBoundingClientRect().top),
             // the order down the page: the sentence, the ruler with its tab, then the cards
             order: blank || (q('#hero-say').getBoundingClientRect().bottom <= q('.pick label').getBoundingClientRect().top && q('#ruler-tab').getBoundingClientRect().bottom <= q('#paths').getBoundingClientRect().top),
@@ -1354,10 +1357,10 @@ try {
             wideShown: [...document.querySelectorAll('.bar__wide')].filter((b) => b.getClientRects().length).map((b) => b.textContent), moreShown: shown('#btn-more'),
           };
         }, state === 'a blank page', !mobile);
-        const through = mobile ? 'everything through the ruler' : 'everything through the ruler and the Stay and Leave cards';
+        const through = mobile ? 'everything through the ruler, and the Stay and Leave amounts' : 'everything through the ruler and the Stay and Leave cards';
         check(`first screen, ${state} on ${label}: ${state === 'the example' ? through : mobile ? 'the label and the blank-state prompt' : 'the label, the blank-state prompt, the summary and the step buttons'} is on screen`,
           seen.scrollY === 0 && seen.problems.length === 0 && seen.sideways <= 0 && seen.order, seen.problems.join('\n') || JSON.stringify(seen));
-        console.log(`      the last piece ends ${Math.abs(seen.room)}px ${seen.room >= 0 ? 'above' : 'below'} the bottom edge${state === 'the example' ? `; the cards start at ${seen.cardsTop} and the summary at ${seen.stripTop}, on a screen ${seen.vh} tall` : ''}`);
+        console.log(`      the last piece ends ${Math.abs(seen.room)}px ${seen.room >= 0 ? 'above' : 'below'} the bottom edge${state === 'the example' ? `; the cards start at ${seen.cardsTop}${seen.amounts ? `, the two amounts end at ${seen.amounts.join(' and ')}` : ''} and the summary at ${seen.stripTop}, on a screen ${seen.vh} tall` : ''}`);
         check(`first screen, ${state} on ${label}: the label holds the name, the two sentences and the Built For line`,
           seen.name === 'Full Credit' && /^Built for .+\.$/.test(seen.builtFor || '') && seen.notice === 'For education only.' && seen.marble
           && seen.lede === 'Kentucky teachers earn a pension instead of Social Security. See what yours is worth, what changes if you leave, and how to cover the rest.', JSON.stringify(seen));

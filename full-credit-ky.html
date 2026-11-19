@@ -332,6 +332,33 @@ p, li, dd { text-wrap: pretty; }
   .tile__value { margin-top: auto; padding-top: 2px; }
 }
 
+/* A phone first screen: the Stay and Leave amounts sit above the fold, under the whole ruler. Below 480 wide the
+   spacing from the top line to the cards is trimmed (no text gets smaller), and each card opens on its title alone,
+   with the amount under it and the detail lines below. The example banner just above already says these are
+   example numbers, so the cards' own Example tags are left out here. The laptop layout does not change. */
+@media (max-width: 479px) {
+  .bar .wrap { padding-top: 3px; padding-bottom: 0; }
+  .book { margin-top: 4px; }
+  .cover { padding-top: 8px; padding-bottom: 8px; }
+  .plate { padding: 9px 15px 8px; }
+  .plate h1 { margin-bottom: 4px; }
+  .plate__lede { line-height: 1.3; }
+  .plate__for { margin-top: 6px; padding-top: 5px; line-height: 1.3; }
+  .page { padding-top: 6px; }
+  .example { gap: 4px 10px; margin-bottom: 4px; }
+  .say { margin-top: 2px; line-height: 1.35; }
+  .pick { padding-top: 4px; padding-bottom: 0; }
+  .pick label { margin-bottom: 30px; line-height: 1.3; }
+  .ruler { height: 48px; }
+  .ruler input::-webkit-slider-thumb { height: 64px; }
+  .ruler input::-moz-range-thumb { height: 60px; }
+  .ruler__ticks i span { top: 19px; }
+  .paths { margin-top: 30px; }
+  .path { padding: 6px 10px 8px; }
+  .path__head .tag { display: none; }
+  .path__big { margin-top: 0; }
+}
+
 /* ===== Step panels ===== */
 .step { padding-block: 16px; }
 .step__head { margin-bottom: 8px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
