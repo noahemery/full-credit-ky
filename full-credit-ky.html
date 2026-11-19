@@ -3698,16 +3698,16 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
         if (k1 === min && k2 < max) text += ' ' + moves({ side: runs[0].side, from: k2 + 1 });
         runs.slice(1).forEach(function (run) { text += ' ' + moves(run); });
       }
-      return { kind: 'near', min: min, max: max, age: best.age, text: text };
+      return { kind: 'near', min: min, max: max, age: best.age, text: text, why: 'where the two come closest' };
     }
     runs = evenRuns(list);
     if (runs.length > 1) {
       text = runs.slice(1).map(function (run) { return 'Between ' + (run.from - 1) + ' and ' + run.from + ', ' + W[run.side] + ' moves ahead' + why(run) + '.'; }).join(' ');
-      return { kind: 'flip', min: min, max: max, age: runs[1].from - 1, text: text };
+      return { kind: 'flip', min: min, max: max, age: runs[1].from - 1, text: text, why: 'just before the order changes' };
     }
     var ahead = W[best.diff > 0 ? 'stay' : 'leave'];
     text = ahead.charAt(0).toUpperCase() + ahead.slice(1) + ' brings in more ' + (min === max ? 'when work stops at ' + min + '.' : 'at every stop age from ' + min + ' to ' + max + '.');
-    return { kind: 'none', min: min, max: max, age: clamp(rulerAge, min, max), text: text };
+    return { kind: 'none', min: min, max: max, age: clamp(rulerAge, min, max), text: text, why: rulerAge >= min && rulerAge <= max ? 'the age on the ruler' : 'the age nearest the ruler' };
   }
   /* Teaching pay from this school year to the last one taught, in today's dollars. One figure when raises keep pace with prices. */
   function evenTeachPay(e) {
@@ -3724,10 +3724,20 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       return c;
     }
     function target(e) { return { big: usd(e.target), note: pct + '% of ' + usdRound(e.basePay) + ' a year' }; }
+    /* Right after work stops some checks have not started. The amount then is small, so the cell says what is
+       still to come and when. The row under it has the amounts. */
+    function first(e) {
+      var c = money(e.snaps[0]), pen = e.hasPension && e.drawAge > e.stopAge, soc = e.ss.monthly >= 0.5 && e.claimAge > e.stopAge, later = '';
+      if (pen && soc) later = 'The pension starts at ' + e.drawAge + ' and Social Security at ' + e.claimAge + '.';
+      else if (pen) later = 'The pension starts at ' + e.drawAge + '.';
+      else if (soc) later = 'Social Security starts at ' + e.claimAge + '.';
+      c.note = (c.note && later ? c.note + ' ' : c.note) + later;
+      return c;
+    }
     return [
       { label: 'Your working years', stay: { text: S.pension.service + ' teaching' }, leave: { text: L.pension.service + ' teaching + ' + (r.age - L.sepAge) + ' new job' } },
       { label: 'Pay until then', stay: { text: evenTeachPay(S) }, leave: { text: (L.t >= 1 ? evenTeachPay(L) + ', then ' : '') + usdRound(L.nextPay) + ' a year' } },
-      { label: 'Each month right after you stop', stay: money(S.snaps[0]), leave: money(L.snaps[0]) },
+      { label: 'Each month right after you stop', stay: first(S), leave: first(L) },
       { label: 'Each month once every check starts', key: true, stay: all(S), leave: all(L) },
       { label: 'Each month at 85', stay: money(S.at(85)), leave: money(L.at(85)) },
       { label: 'Target (' + pct + '% of pay)', stay: target(S), leave: target(L) }
@@ -3768,7 +3778,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     if (document.activeElement !== input) input.value = String(age);
     $('stop-down').disabled = age <= min;
     $('stop-up').disabled = age >= max;
-    $('h-stopAt').textContent = min === max ? 'Only ' + min + ' can be compared.' : 'Any age from ' + min + ' to ' + max + '.';
+    /* The box was not set by the reader, so the line beside it says why it starts where it does. */
+    $('h-stopAt').textContent = min === max ? 'Only ' + min + ' can be compared.' : 'Starts at ' + study.age + ', ' + study.why + '. Any age from ' + min + ' to ' + max + '.';
     back.textContent = study.kind === 'none' ? 'Back to ' + study.age : 'Back to break-even';
     show(back, stopAt !== null);
     $('even-say').textContent = study.text;
