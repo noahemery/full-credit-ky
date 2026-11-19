@@ -3829,9 +3829,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
      same have no leader, so a switch can run across them. The box starts at the age just before a switch. With
      several switches it is the one whose starting age is nearest the ruler's age, and the later one on a tie. When
      the lead never switches the box starts at the ruler's age.
-     The line says only what the totals say. It walks every range in age order: who is ahead first, then each age
+     The line says only what the totals say. It walks every range in age order: which path brings in more first, then each age
      at which that changes. */
-  var EVEN_AHEAD = { stay: 'staying is ahead', leave: 'leaving is ahead', same: 'the two are about the same' };
+  var EVEN_AHEAD = { stay: 'staying brings in more', leave: 'leaving brings in more', same: 'the two are about the same' };
   function evenStudy(list, rulerAge) {
     var min = list[0].age, max = list[list.length - 1].age, runs = evenRuns(list), parts = [], switches = [], leader = null;
     runs.forEach(function (run, i) {
@@ -3849,7 +3849,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       var pick = switches[0];
       switches.forEach(function (sw) { if (Math.abs(sw.from - 1 - rulerAge) <= Math.abs(pick.from - 1 - rulerAge)) pick = sw; });
       out.age = pick.from - 1;
-      /* Why there, in the words of the line above: the end of a close stretch, or the last age before the other path is ahead. */
+      /* Why there, in the words of the line above: the end of a close stretch, or the last age before the other path brings in more. */
       out.why = list[out.age - min].side === 'same' ? 'the last stop age where the two are about the same' : 'the last stop age before ' + EVEN_AHEAD[pick.side];
     } else {
       out.age = clamp(rulerAge, min, max);

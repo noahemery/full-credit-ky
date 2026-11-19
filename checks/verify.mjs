@@ -181,7 +181,7 @@ function breakEven(data, claim) {
   return { w, min, list, at, ranges, switches, ruler, age, claimAge, mine: w.s.claimAge };
 }
 const WORD = { stay: 'staying', leave: 'leaving' };
-const AHEAD = { stay: 'staying is ahead', leave: 'leaving is ahead', same: 'the two are about the same' };
+const AHEAD = { stay: 'staying brings in more', leave: 'leaving brings in more', same: 'the two are about the same' };
 // The line beside the box: where the page opens the box and why, then the range. With a lead switch the reason is the
 // end of a close stretch or the last age before the other path is ahead. Once the box is on another age (box), the
 // line names the opening age as the break-even that the link goes back to.
@@ -2318,12 +2318,16 @@ try {
       `box "${eg.box}", calc.js says switches at ${be.switches.join(', ')} and a start at ${be.age} with the ruler at ${be.ruler}; link "${eg.back}"`);
     check('same-age: calc.js has four ranges for the example: staying 34 to 36, leaving 37 to 44, about the same 45 to 47, staying from 48',
       same(be.ranges, [{ side: 'stay', from: 34, to: 36 }, { side: 'leave', from: 37, to: 44 }, { side: 'same', from: 45, to: 47 }, { side: 'stay', from: 48, to: 70 }]) && be.min === 34, JSON.stringify(be.ranges));
-    const egWhere = 'Staying is ahead at stop ages 34 to 36. From 37, leaving is ahead. From 45, the two are about the same. From 48, staying is ahead.';
+    const egWhere = 'Staying brings in more at stop ages 34 to 36. From 37, leaving brings in more. From 45, the two are about the same. From 48, staying brings in more.';
     // The headline is two lines: the totals through 85, then the pay until the stop age, never added together.
     // Stopping at 47, 14 years of teaching at $52,000 beside 14 years of the new job at $62,000.
     check('same-age: the headline for the age in the box says the two paths bring in about the same through 85, and on a second line that leaving pays more until then',
       eg.say === 'After work stops at 47, the two paths bring in about the same through age 85. Until then, leaving pays about $140,000 more in paychecks.' && eg.say === evenHeadline(be, 47), `"${eg.say}"`);
     check('same-age: the smaller line says where the lead changes, every range in age order', eg.where === egWhere && eg.where === evenWhere(be), `"${eg.where}"`);
+    {
+      const evenText = await page.evaluate(() => document.getElementById('s2-even').textContent.replace(/\s+/g, ' '));
+      check('same-age: the comparison says which path "brings in more", never that one "is ahead" or "moves ahead"', !/\bahead\b/i.test(evenText) && /From 37, leaving brings in more\./.test(evenText), evenText.slice(0, 400));
+    }
     check('same-age: a third line says the totals stop at 85', eg.only === ONLY, `"${eg.only}"`);
     // "About the same" is within 5% of the larger total. For the example 45, 46 and 47 are, and 44 and 48 are just outside.
     const share = (b, a) => { const [x, y] = b.at(a).totals; return Math.abs(x - y) / Math.max(x, y); };
@@ -2353,7 +2357,7 @@ try {
     check('same-age: the box takes ages from 34, the year after Plan B leaves, to 70, and says so',
       eg.min === String(be.w.B.sepAge + 1) && eg.min === '34' && eg.max === '70' && eg.hint === 'Opens on 47, the last stop age where the two are about the same. Any age from 34 to 70.' && eg.hint === startHint(be), JSON.stringify({ min: eg.min, max: eg.max, hint: eg.hint }));
 
-    // -- Stopping at 49: staying is ahead through 85, and the table sets the two paths side by side at 67, when the
+    // -- Stopping at 49: staying brings in more through 85, and the table sets the two paths side by side at 67, when the
     // pension has started on both and Social Security has started if you leave.
     await typeStop('49');
     const at49 = await evenRead(page), egShared = sharedRow(at49), tot49 = totalRow(at49);
@@ -2549,9 +2553,9 @@ try {
     check('same-age: with the box held on 47 and Social Security at 62, the line beside it reads "Break-even is 45, ...", and at 67 it reads "Opens on 47, ..." again',
       pinned['62'].hint === 'Break-even is 45, the last stop age where the two are about the same. Any age from 34 to 70.' && pinned['70'].hint === 'Break-even is 48, the last stop age where the two are about the same. Any age from 34 to 70.'
       && pinned['67'].hint === 'Opens on 47, the last stop age where the two are about the same. Any age from 34 to 70.', JSON.stringify(Object.values(pinned).map((x) => x.hint)));
-    check('same-age: the smaller line at 62 reads "From 44, the two are about the same. From 46, staying is ahead.", and at 70 "From 46" and "From 49"',
-      pinned['62'].where === 'Staying is ahead at stop ages 34 to 36. From 37, leaving is ahead. From 44, the two are about the same. From 46, staying is ahead.'
-      && pinned['70'].where === 'Staying is ahead at stop ages 34 to 36. From 37, leaving is ahead. From 46, the two are about the same. From 49, staying is ahead.'
+    check('same-age: the smaller line at 62 reads "From 44, the two are about the same. From 46, staying brings in more.", and at 70 "From 46" and "From 49"',
+      pinned['62'].where === 'Staying brings in more at stop ages 34 to 36. From 37, leaving brings in more. From 44, the two are about the same. From 46, staying brings in more.'
+      && pinned['70'].where === 'Staying brings in more at stop ages 34 to 36. From 37, leaving brings in more. From 46, the two are about the same. From 49, staying brings in more.'
       && pinned['67'].where === egWhere, JSON.stringify([pinned['62'].where, pinned['70'].where]));
     // Back to break-even is the one thing that picks a new age: the opening age for the Social Security age picked.
     const goBack = async (claim) => {
@@ -2645,7 +2649,7 @@ try {
       JSON.stringify({ min: shifted.min, hint: shifted.hint, box: shifted.box, want: beLater.age, back: shifted.back }));
     check('same-age: when the two come close and the same path is ahead again, there is no switch and the box starts at the ruler\'s age',
       same(beLater.ranges, [{ side: 'stay', from: 41, to: 43 }, { side: 'same', from: 44, to: 49 }, { side: 'stay', from: 50, to: 70 }]) && beLater.switches.length === 0 && shifted.box === '55' && beLater.age === 55
-      && shifted.where === 'Staying is ahead at stop ages 41 to 43. From 44, the two are about the same. From 50, staying is ahead.' && shifted.where === evenWhere(beLater)
+      && shifted.where === 'Staying brings in more at stop ages 41 to 43. From 44, the two are about the same. From 50, staying brings in more.' && shifted.where === evenWhere(beLater)
       && shifted.hint === 'Opens on 55, the age on the ruler. Any age from 41 to 70.', `box "${shifted.box}", calc.js says ranges ${JSON.stringify(beLater.ranges)} and a start at ${beLater.age}\n"${shifted.where}"`);
 
     // -- Several switches: the box starts just before the one nearest the ruler's age.
@@ -2656,7 +2660,7 @@ try {
     const near = await evenRead(page);
     check('same-age: with two switches and the ruler at 40 the box starts at 36, just before the nearer one',
       same(beNear.switches, [37, 48]) && beNear.age === 36 && near.box === '36' && near.where === egWhere && near.say === evenHeadline(beNear, 36)
-      && near.hint === 'Opens on 36, the last stop age before leaving is ahead. Any age from 34 to 70.' && !near.back && evenDiffs(near, beNear, 36).length === 0,
+      && near.hint === 'Opens on 36, the last stop age before leaving brings in more. Any age from 34 to 70.' && !near.back && evenDiffs(near, beNear, 36).length === 0,
       `box "${near.box}", calc.js says switches at ${beNear.switches.join(', ')} and a start at ${beNear.age}; hint "${near.hint}"`);
     // Three years along the ruler, at 43, the switch at 48 is the nearer (47 is 4 away, 36 is 7), and the box follows.
     await page.evaluate(() => document.getElementById('ruler-age').focus());
@@ -2673,16 +2677,16 @@ try {
     check('same-age: one close age before a switch is named with "At", and the box starts on it',
       same(beFlip.ranges, [{ side: 'stay', from: 34, to: 36 }, { side: 'leave', from: 37, to: 48 }, { side: 'same', from: 49, to: 49 }, { side: 'stay', from: 50, to: 70 }]) && same(beFlip.switches, [37, 50])
       && flip.box === '49' && beFlip.age === 49 && flip.say.startsWith('After work stops at 49, the two paths bring in about the same through age 85.') && flip.say === evenHeadline(beFlip, 49)
-      && flip.where === 'Staying is ahead at stop ages 34 to 36. From 37, leaving is ahead. At 49, the two are about the same. From 50, staying is ahead.' && flip.where === evenWhere(beFlip)
+      && flip.where === 'Staying brings in more at stop ages 34 to 36. From 37, leaving brings in more. At 49, the two are about the same. From 50, staying brings in more.' && flip.where === evenWhere(beFlip)
       && flip.hint === startHint(beFlip) && !flip.back && evenDiffs(flip, beFlip, 49).length === 0,
       `box "${flip.box}", calc.js says ranges ${JSON.stringify(beFlip.ranges)} and a start at ${beFlip.age}\n"${flip.where}"`);
     // One switch. A close age at the start has no leader before it, so the first path to be ahead after it is not a switch.
     const oneData = { ...EXAMPLE, pastYears: 12, pastPay: 30000, leaveIn: 4 }, beOne = breakEven(oneData);
     await loadPlan('even-one-switch', oneData);
     const one = await evenRead(page);
-    check('same-age: one switch, and a close age at the start is not one: "The two are about the same at stop age 35. From 36, leaving is ahead. …"',
+    check('same-age: one switch, and a close age at the start is not one: "The two are about the same at stop age 35. From 36, leaving brings in more. …"',
       same(beOne.ranges.map((g) => g.side), ['same', 'leave', 'same', 'stay']) && same(beOne.switches, [44]) && beOne.age === 43 && one.box === '43'
-      && one.where === 'The two are about the same at stop age 35. From 36, leaving is ahead. From 40, the two are about the same. From 44, staying is ahead.'
+      && one.where === 'The two are about the same at stop age 35. From 36, leaving brings in more. From 40, the two are about the same. From 44, staying brings in more.'
       && one.where === evenWhere(beOne) && one.hint === 'Opens on 43, the last stop age where the two are about the same. Any age from 35 to 70.' && evenDiffs(one, beOne, 43).length === 0,
       `box "${one.box}", calc.js says ranges ${JSON.stringify(beOne.ranges)} and a start at ${beOne.age}\n"${one.where}"`);
     const onceData = { ...EXAMPLE, pastYears: 10 }, beOnce = breakEven(onceData);
@@ -2690,7 +2694,7 @@ try {
     const once = await evenRead(page);
     check('same-age: a second plan with a close age at the start and two close ages before its one switch',
       same(beOnce.ranges, [{ side: 'same', from: 34, to: 34 }, { side: 'leave', from: 35, to: 43 }, { side: 'same', from: 44, to: 45 }, { side: 'stay', from: 46, to: 70 }]) && same(beOnce.switches, [46]) && once.box === '45' && beOnce.age === 45
-      && once.where === 'The two are about the same at stop age 34. From 35, leaving is ahead. From 44, the two are about the same. From 46, staying is ahead.'
+      && once.where === 'The two are about the same at stop age 34. From 35, leaving brings in more. From 44, the two are about the same. From 46, staying brings in more.'
       && once.where === evenWhere(beOnce) && evenDiffs(once, beOnce, 45).length === 0,
       `box "${once.box}", calc.js says ranges ${JSON.stringify(beOnce.ranges)} and a start at ${beOnce.age}\n"${once.where}"`);
 
@@ -2703,7 +2707,7 @@ try {
     check('same-age: the teacher reviewer\'s plan (year 9, hired 2017, $54,000) opens on 46, not on 32',
       rev.box === '46' && rev.box !== '32' && beRev.age === 46 && beRev.min === 32 && beRev.at(32).side === 'stay' && same(beRev.switches, [37, 47])
       && rev.say.startsWith('After work stops at 46, the two paths bring in about the same through age 85.') && rev.say === evenHeadline(beRev, 46)
-      && rev.where === 'Staying is ahead at stop ages 32 to 36. From 37, leaving is ahead. From 44, the two are about the same. From 47, staying is ahead.' && rev.where === evenWhere(beRev)
+      && rev.where === 'Staying brings in more at stop ages 32 to 36. From 37, leaving brings in more. From 44, the two are about the same. From 47, staying brings in more.' && rev.where === evenWhere(beRev)
       && rev.hint === 'Opens on 46, the last stop age where the two are about the same. Any age from 32 to 70.' && rev.cols[1].how === 'Leave now, then new work until 46' && evenDiffs(rev, beRev, 46).length === 0,
       `box "${rev.box}", calc.js says switches at ${beRev.switches.join(', ')} and a start at ${beRev.age}; at 32 ${beRev.at(32).side} by ${beRev.at(32).diff}\n"${rev.where}"\n${evenDiffs(rev, beRev, 46).join('\n')}`);
     const revTotal = totalRow(rev);
@@ -2714,9 +2718,9 @@ try {
     const noneData = { ...EXAMPLE, nextPayB: 12000 }, beNone = breakEven(noneData);
     await loadPlan('even-none', noneData);
     const none = await evenRead(page);
-    check('same-age: a plan with no switch opens on the ruler\'s age, 55, and the smaller line says staying is ahead at every stop age',
+    check('same-age: a plan with no switch opens on the ruler\'s age, 55, and the smaller line says staying brings in more at every stop age',
       beNone.switches.length === 0 && same(beNone.ranges, [{ side: 'stay', from: 34, to: 70 }]) && none.box === '55' && none.box === String(noneData.retireAge) && beNone.age === 55
-      && none.where === 'Staying is ahead at every stop age from 34 to 70.' && none.where === evenWhere(beNone) && none.say === evenHeadline(beNone, 55) && !none.back && evenDiffs(none, beNone, 55).length === 0
+      && none.where === 'Staying brings in more at every stop age from 34 to 70.' && none.where === evenWhere(beNone) && none.say === evenHeadline(beNone, 55) && !none.back && evenDiffs(none, beNone, 55).length === 0
       && none.hint === 'Opens on 55, the age on the ruler. Any age from 34 to 70.',
       `box "${none.box}", calc.js says ranges ${JSON.stringify(beNone.ranges)}\n"${none.where}"`);
     // Here staying has more of everything, pay included, so the Leaving box has nothing to list and says so.
@@ -2739,12 +2743,12 @@ try {
     check('same-age: a ruler age outside the range starts the box at the nearest end, 70 or 34, and the line beside it says so',
       high.box === '70' && lowRuler.box === '34' && high.hint === 'Opens on 70, the age nearest the ruler. Any age from 34 to 70.' && lowRuler.hint === 'Opens on 34, the age nearest the ruler. Any age from 34 to 70.',
       JSON.stringify({ rulerAt75: high.box, rulerAt31: lowRuler.box, hint75: high.hint, hint31: lowRuler.hint }));
-    // Leaving is ahead at every age: the same line, the other way round.
+    // Leaving brings in more at every age: the same line, the other way round.
     const leaveData = { ...EXAMPLE, birthYear: new Date().getFullYear() - 58, entryYear: 2021, service: 5, salary: 30000, leaveIn: 1, nextPayB: 184000, pastYears: 12, pastPay: 20000, retireAge: 66 }, beLeave = breakEven(leaveData);
     await loadPlan('even-leave', leaveData);
     const leaveAll = await evenRead(page);
-    check('same-age: when leaving is ahead at every age the smaller line says that, the sentence names leaving, and the box is at the ruler\'s age',
-      same(beLeave.ranges, [{ side: 'leave', from: beLeave.min, to: 70 }]) && leaveAll.where === `Leaving is ahead at every stop age from ${beLeave.min} to 70.` && leaveAll.box === '66' && beLeave.age === 66
+    check('same-age: when leaving brings in more at every age the smaller line says that, the sentence names leaving, and the box is at the ruler\'s age',
+      same(beLeave.ranges, [{ side: 'leave', from: beLeave.min, to: 70 }]) && leaveAll.where === `Leaving brings in more at every stop age from ${beLeave.min} to 70.` && leaveAll.box === '66' && beLeave.age === 66
       && /^After work stops at 66, leaving brings in about \$[\d,]+ more through age 85\. Until then, leaving pays about \$[\d,]+ more in paychecks\.$/.test(leaveAll.say) && leaveAll.say === evenHeadline(beLeave, 66) && evenDiffs(leaveAll, beLeave, 66).length === 0,
       `calc.js says ranges ${JSON.stringify(beLeave.ranges)}\n"${leaveAll.say}"\n"${leaveAll.where}"\n${evenDiffs(leaveAll, beLeave, beLeave.age).join('\n')}`);
 
