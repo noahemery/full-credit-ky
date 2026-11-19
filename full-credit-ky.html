@@ -3612,16 +3612,23 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     var at = Math.max(A.allAge, B.allAge);
     v.at = at; v.totA = usd(A.at(at).total); v.totB = usd(B.at(at).total);
     t = 'At {at}, staying until {ageA} brings in about {*totA} a month and ' + (B.sepAge === D.age0 ? 'leaving now' : 'leaving at {ageB}') + ' about {*totB}.';
-    function startSay(who, groups) {
+    /* job is the age the new job ends when leaving has one: the Leave path is on a paycheck until then, and the
+       sentence says so before it says when the checks start. */
+    function startSay(who, groups, job) {
       function names(g) { return joinAnd(g.names.map(function (n) { return n === 'pension' ? 'the pension' : START_NAME[n]; })); }
       function verb(g) { return g.names.length === 1 && g.names[0] !== 'savings' ? ' starts' : ' start'; }
-      if (!groups.length) return '';
-      if (groups.length === 1) return (who === 'stay' ? ' Staying' : ' Leaving') + ' pays from ' + groups[0].age + '.';
-      var first = ' If you ' + who + ', ' + names(groups[0]) + verb(groups[0]) + ' at ' + groups[0].age;
-      if (groups.length === 2) return first + ' and the rest at ' + groups[1].age + '.';
-      return first + ', ' + joinAnd(groups.slice(1).map(function (g) { return names(g) + ' at ' + g.age; })) + '.';
+      if (!groups.length) return job ? ' If you leave, you work your new job until ' + job + '.' : '';
+      if (groups.length === 1 && !job) return (who === 'stay' ? ' Staying' : ' Leaving') + ' pays from ' + groups[0].age + '.';
+      var parts = job ? ['you work your new job until ' + job] : [];
+      if (groups.length === 1) parts.push('your retirement income starts at ' + groups[0].age);
+      else {
+        parts.push(names(groups[0]) + verb(groups[0]) + ' at ' + groups[0].age);
+        if (groups.length === 2) parts.push('the rest at ' + groups[1].age);
+        else groups.slice(1).forEach(function (g) { parts.push(names(g) + ' at ' + g.age); });
+      }
+      return ' If you ' + who + ', ' + (parts.length > 2 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts.join(job && groups.length === 1 ? ', and ' : ' and ')) + '.';
     }
-    t += startSay('stay', incomeStart(A)) + startSay('leave', incomeStart(B));
+    t += startSay('stay', incomeStart(A)) + startSay('leave', incomeStart(B), B.hasNext && B.stopAge > B.sepAge ? B.stopAge : null);
     if (account) t += ' ' + account;
     return [P('result', t, v)];
   }

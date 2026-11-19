@@ -246,13 +246,18 @@ const listAnd = (a) => (a.length <= 1 ? a.join('') : a.length === 2 ? `${a[0]} a
 function leadWant(w) {
   const { A, B } = w, at = sharedAge(w);
   const the = (g) => listAnd(g.names.map((n) => (n === 'pension' ? 'the pension' : n))), verb1 = (g) => (g.names.length === 1 && g.names[0] !== 'savings' ? 'starts' : 'start');
-  const start = (who, groups) => {
-    if (!groups.length) return '';
-    if (groups.length === 1) return ` ${who === 'stay' ? 'Staying' : 'Leaving'} pays from ${groups[0].age}.`;
-    const first = ` If you ${who}, ${the(groups[0])} ${verb1(groups[0])} at ${groups[0].age}`;
-    return groups.length === 2 ? `${first} and the rest at ${groups[1].age}.` : `${first}, ${listAnd(groups.slice(1).map((g) => `${the(g)} at ${g.age}`))}.`;
+  // With a new job, the Leave path is on a paycheck until it ends, and the sentence says so first.
+  const start = (who, groups, job) => {
+    if (!groups.length) return job ? ` If you leave, you work your new job until ${job}.` : '';
+    if (groups.length === 1 && !job) return ` ${who === 'stay' ? 'Staying' : 'Leaving'} pays from ${groups[0].age}.`;
+    const parts = job ? [`you work your new job until ${job}`] : [];
+    if (groups.length === 1) return ` If you ${who}, ${parts[0]}, and your retirement income starts at ${groups[0].age}.`;
+    parts.push(`${the(groups[0])} ${verb1(groups[0])} at ${groups[0].age}`);
+    if (groups.length === 2) parts.push(`the rest at ${groups[1].age}`); else parts.push(...groups.slice(1).map((g) => `${the(g)} at ${g.age}`));
+    return ` If you ${who}, ${listAnd(parts)}.`;
   };
-  return `At ${at}, staying until ${A.sepAge} brings in about ${usd(A.at(at).total)} a month and ${B.sepAge === A.age0 ? 'leaving now' : `leaving at ${B.sepAge}`} about ${usd(B.at(at).total)}.${start('stay', incomeStart(A))}${start('leave', incomeStart(B))}`;
+  const job = B.hasNext && B.stopAge > B.sepAge ? B.stopAge : null;
+  return `At ${at}, staying until ${A.sepAge} brings in about ${usd(A.at(at).total)} a month and ${B.sepAge === A.age0 ? 'leaving now' : `leaving at ${B.sepAge}`} about ${usd(B.at(at).total)}.${start('stay', incomeStart(A))}${start('leave', incomeStart(B), job)}`;
 }
 // The lines on a first-screen card when both plans are whole: the amount at the shared age, when the income starts,
 // then the pension lines. The Leave card's one-more-year line, when it has one, comes after these.
@@ -1884,7 +1889,7 @@ try {
     const leadOnly = () => page.evaluate(() => document.querySelector('#s2-lead .result').textContent.replace(/\s+/g, ' ').trim());
     const wantLead = leadWant(w), leadSeen = await leadOnly();
     check('step 2 lead, the example: both totals at 67 in one sentence, then when each path starts paying, and nothing more', leadSeen === wantLead
-      && wantLead === 'At 67, staying until 55 brings in about $3,158 a month and leaving at 33 about $3,026. Staying pays from 55. If you leave, the pension starts at 60 and the rest at 67.', leadSeen);
+      && wantLead === 'At 67, staying until 55 brings in about $3,158 a month and leaving at 33 about $3,026. Staying pays from 55. If you leave, you work your new job until 67, the pension starts at 60 and the rest at 67.', leadSeen);
     check('step 2 lead, the example: three short sentences, with no list of parts and no second pension figure', leadSeen.split('. ').length === 3 && !/That is |The pension itself|by then/.test(leadSeen) && (leadSeen.match(/\$/g) || []).length === 2, leadSeen);
     check('step 2 lead, the example: its totals are the ones on the two cards, at the same age', eg.stay.lines[0] === `${usd(w.A.at(67).total)} a month at 67` && eg.leave.lines[0] === `${usd(w.B.at(67).total)} a month at 67`
       && lead2.includes(`At 67, staying until 55 brings in about ${usd(w.A.at(67).total)} a month and leaving at 33 about ${usd(w.B.at(67).total)}.`), JSON.stringify([eg.stay.lines[0], eg.leave.lines[0]]));
