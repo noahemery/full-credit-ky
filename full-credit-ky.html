@@ -555,8 +555,10 @@ p, li, dd { text-wrap: pretty; }
 /* Staying beside leaving, with work stopping at the same age: a what-if at the top of Step 2. Three columns on a
    laptop. On a phone each row's label takes a line of its own and the two amounts sit side by side under it. */
 .evenneed { padding: 14px 24px; font-size: 15px; line-height: 1.5; }
-.evenpick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-top: 14px; }
-.evenpick .field__error { flex: 1 1 100%; }
+.evenpick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 24px; align-items: start; margin-top: 14px; }
+.evenpick__one { display: grid; gap: 6px; min-width: 0; }
+.evenpick .agepick .label { font-weight: 600; }
+.evenpick .seg label { min-height: 44px; padding: 0 16px; font-size: 16px; font-variant-numeric: tabular-nums; }
 .even__say { margin-top: 14px; font-size: 17px; line-height: 1.45; max-width: 44em; }
 .even__grid { margin-top: 16px; }
 .even__row { display: grid; grid-template-columns: minmax(0, 1.1fr) repeat(2, minmax(0, 1fr)); gap: 4px 20px; padding-block: 12px; border-top: 1px solid var(--line); }
@@ -572,6 +574,8 @@ p, li, dd { text-wrap: pretty; }
 .even__parts li { display: flex; align-items: flex-start; gap: 6px; }
 .even__parts svg { width: 11px; height: 11px; flex: none; margin-top: 4px; }
 .even__note { margin-top: 4px; font-size: 13.5px; line-height: 1.4; color: var(--muted); }
+/* Under a row's label: a line that is true of both columns. */
+.even__both { display: block; margin-top: 4px; font-size: 13.5px; font-weight: 400; line-height: 1.4; color: var(--muted); }
 /* The row the sentence above is about: income once every check is running. */
 .even__row.is-key { border-top-color: var(--ink); }
 .even__row.is-key .even__label { font-weight: 600; }
@@ -580,6 +584,7 @@ p, li, dd { text-wrap: pretty; }
 .even__cap { margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.45; color: var(--muted); }
 @media (max-width: 639px) {
   .evenneed { padding: 12px 16px; }
+  .evenpick { grid-template-columns: minmax(0, 1fr); }
   .even__say { font-size: 16px; }
   .even__row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; }
   /* The corner cell has words for screen readers only. It leaves the row here and stays in the table they hear. */
@@ -1072,16 +1077,26 @@ dialog[open] { display: flex; flex-direction: column; }
             <h3 class="chart__title" id="even-title">Stay Or Leave, Stopping Work At The Same Age</h3>
             <p class="chart__sub">What each path brings in when work stops at the same age. This is a what-if. It does not change your plans or the file you save.</p>
             <div class="evenpick">
-              <div class="agepick">
-                <label for="f-stopAt">Stop Working At</label>
-                <div class="stepper">
-                  <button type="button" id="stop-down" aria-label="One Year Earlier">&minus;</button>
-                  <input type="number" id="f-stopAt" inputmode="numeric" step="1" aria-describedby="h-stopAt e-stopAt">
-                  <button type="button" id="stop-up" aria-label="One Year Later">+</button>
+              <div class="evenpick__one">
+                <div class="agepick">
+                  <label for="f-stopAt">Stop Working At</label>
+                  <div class="stepper">
+                    <button type="button" id="stop-down" aria-label="One Year Earlier">&minus;</button>
+                    <input type="number" id="f-stopAt" inputmode="numeric" step="1" aria-describedby="h-stopAt e-stopAt">
+                    <button type="button" id="stop-up" aria-label="One Year Later">+</button>
+                  </div>
                 </div>
+                <p class="hint"><span id="h-stopAt"></span> <button type="button" class="linkbtn" id="even-back" hidden></button></p>
+                <p class="field__error" id="e-stopAt" aria-live="polite"></p>
               </div>
-              <p class="hint"><span id="h-stopAt"></span> <button type="button" class="linkbtn" id="even-back" hidden></button></p>
-              <p class="field__error" id="e-stopAt" aria-live="polite"></p>
+              <!-- A second what-if: the age Social Security starts in this table. It starts on the age in Your Numbers. -->
+              <div class="evenpick__one">
+                <div class="agepick">
+                  <span class="label" id="l-claimAt">Social Security Starts At</span>
+                  <div class="seg" role="radiogroup" aria-labelledby="l-claimAt" aria-describedby="h-claimAt" id="claim-seg"></div>
+                </div>
+                <p class="hint" id="h-claimAt"></p>
+              </div>
             </div>
             <p class="even__say" id="even-say"></p>
             <div class="even__grid" id="even-grid" role="table" aria-labelledby="even-title" aria-describedby="even-cap"></div>
@@ -2379,7 +2394,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     state.data = r.data;
     state.isExample = r.isExample;
     state.dirty = false;
-    stopAt = null;   // the what-if age belongs to the plan that was on the page, not to the file
+    stopAt = null; claimAt = null;   // the what-if ages belong to the plan that was on the page, not to the file
     setStatus('Opened ' + (name || 'your file') + '.');
     setNumbersOpen(true);
     render();
@@ -2400,7 +2415,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     state.data = clone(BLANK);
     state.isExample = false;
     state.dirty = false;
-    stopAt = null;
+    stopAt = null; claimAt = null;
     setStatus(message);
     setNumbersOpen(true);
     goStep(1, false);
@@ -3618,14 +3633,17 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
   /* ---------- Step 2: staying beside leaving, with work stopping at the same age ----------
      A what-if at the top of the step. For every stop age, from the year after Plan B leaves teaching up to 70, the
      engine runs twice: staying (teach until that age, then stop) and leaving (teach until Plan B's leaving age,
-     then the new job until that age). The measure is monthly income once every check is running, in today's
-     dollars, in whole dollars as the table shows them. The box starts at the age just before the lead switches
-     from one path to the other, or at the ruler's age when it never does.
-     The age in the box is not one of Your Numbers: it moves nothing else on the page and it is not saved. */
+     then the new job until that age). The two are measured at one age: the first age at which both paths have every
+     check running. That is monthly income in today's dollars, in whole dollars as the table shows them. The box
+     starts at the age just before the lead switches from one path to the other, or at the ruler's age when it never
+     does. A second what-if sets the age Social Security starts, in this table only.
+     Neither age is one of Your Numbers: they move nothing else on the page and they are not saved. */
   var EVEN_TOP = 70;        // the last stop age compared
   var EVEN_SAME = 0.05;     // within this share of the larger amount, the two read as "about the same"
   var EVEN_WORD = { stay: 'staying', leave: 'leaving' };
   var stopAt = null;        // the age typed in Stop Working At. null means the box follows the page's own starting age.
+  var claimAt = null;       // the age picked in Social Security Starts At. null means it follows the age in Your Numbers.
+  var EVEN_CLAIMS = [62, 67, 70];
   var evenShown = null;     // the age the table is showing now
   var evenMemo = { key: '', list: null };
 
@@ -3639,19 +3657,24 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     if (D.B.sepAge + 1 > EVEN_TOP) return what + 'looks at stop ages up to ' + EVEN_TOP + '. Plan B leaves teaching at ' + D.B.sepAge + ', so there is no stop age to compare.';
     return '';
   }
-  /* Both paths at one stop age. Staying has no work after teaching here, so the two stop work in the same year. */
-  function evenAt(age) {
-    var stay = TG.evalPlan(withData(D.s, { retireAge: age, nextPayA: 0 }), 'A'), leave = TG.evalPlan(withData(D.s, { workUntilB: age }), 'B');
-    var a = Math.round(stay.primary.total), b = Math.round(leave.primary.total);
-    /* Which path brings in more at this age, or 'same' when they are within 5% of the larger amount. */
-    return { age: age, stay: stay, leave: leave, diff: a - b, side: Math.abs(a - b) <= EVEN_SAME * Math.max(a, b) ? 'same' : (a > b ? 'stay' : 'leave') };
+  /* The age Social Security starts in this table: the one picked here, or else the one in Your Numbers. */
+  function evenClaim() { return claimAt === null ? D.s.claimAge : claimAt; }
+  /* Both paths at one stop age. Staying has no work after teaching here, so the two stop work in the same year.
+     They are set side by side at one age, `at`: the later of the two ages at which each path's last check has
+     started. Comparing each path at its own age would set, say, 60 beside 67. */
+  function evenAt(age, claim) {
+    var stay = TG.evalPlan(withData(D.s, { retireAge: age, nextPayA: 0, claimAge: claim }), 'A'), leave = TG.evalPlan(withData(D.s, { workUntilB: age, claimAge: claim }), 'B');
+    var at = Math.max(stay.allAge, leave.allAge), a = Math.round(stay.at(at).total), b = Math.round(leave.at(at).total);
+    /* Which path brings in more at that age, or 'same' when they are within 5% of the larger amount. */
+    return { age: age, stay: stay, leave: leave, at: at, diff: a - b, side: Math.abs(a - b) <= EVEN_SAME * Math.max(a, b) ? 'same' : (a > b ? 'stay' : 'leave') };
   }
-  /* Every stop age in range, worked out once for each change to Your Numbers. Moving the ruler does not change it. */
+  /* Every stop age in range, worked out once for each change to Your Numbers or to the age Social Security starts.
+     Moving the ruler does not change it. */
   function evenList() {
-    var key = JSON.stringify(withData(D.s, { retireAge: 0, nextPayA: 0, workUntilA: 0, workUntilB: 0, plan: '' }));
+    var claim = evenClaim(), key = JSON.stringify(withData(D.s, { retireAge: 0, nextPayA: 0, workUntilA: 0, workUntilB: 0, plan: '', claimAge: claim }));
     if (evenMemo.key !== key) {
       var list = [];
-      for (var a = D.B.sepAge + 1; a <= EVEN_TOP; a++) list.push(evenAt(a));
+      for (var a = D.B.sepAge + 1; a <= EVEN_TOP; a++) list.push(evenAt(a, claim));
       evenMemo = { key: key, list: list };
     }
     return evenMemo.list;
@@ -3721,34 +3744,58 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     var from = usdRound(D.s.salary), to = usdRound(e.pension.payToday);
     return from === to ? from + ' a year' : from + ' to ' + to + ' a year';
   }
-  /* The rows of the table for one stop age. A total always comes with its parts at that same age, in whole dollars that add up to it. */
+  /* What starts at one age after work has stopped: a pension, Social Security, or both. `whose` is ' if you leave'
+     or ' if you stay' when a pension starts there on one path while the other path's pension is already running,
+     so the label is not read as being about both. */
+  function evenStart(r, age) {
+    var cols = [r.stay, r.leave], pen = cols.map(function (e) { return e.hasPension && e.drawAge === age && age > r.age; });
+    var soc = cols.some(function (e) { return e.ss.monthly > 0 && e.claimAge === age && age > r.age; }), whose = '';
+    if (pen[1] && !pen[0] && r.stay.hasPension && r.stay.drawAge < age) whose = ' if you leave';
+    if (pen[0] && !pen[1] && r.leave.hasPension && r.leave.drawAge < age) whose = ' if you stay';
+    var anyPen = pen[0] || pen[1];
+    return { what: anyPen && soc ? 'the pension and Social Security start' : (anyPen ? 'the pension starts' : (soc ? 'Social Security starts' : '')), whose: whose };
+  }
+  /* The rows of the table for one stop age. Every money row sets the two paths side by side at one age, and a total
+     always comes with its parts at that same age, in whole dollars that add up to it.
+     After the stop age come the years before every check has started: one row for each step, from the age it starts
+     until the next pension or Social Security check begins. Then the row the sentence is about, at the first age
+     both paths have every check running, which says when each check began. */
   function evenRows(r) {
-    var S = r.stay, L = r.leave, pct = pctText(D.s.targetPct, 2);
-    function money(x, when) { return { big: usd(x.total), when: when || '', parts: wholeParts(x), note: x.total < 0.5 ? 'No check has started yet.' : '' }; }
+    var S = r.stay, L = r.leave, pct = pctText(D.s.targetPct, 2), steps = [], rows, i;
+    function money(x) { return { big: usd(x.total), parts: wholeParts(x), note: x.total < 0.5 ? 'No check has started yet.' : '' }; }
+    function target(e) { return { big: usd(e.target), note: pct + '% of ' + usdRound(e.basePay) + ' a year' }; }
+    /* At the shared age: the amount, its parts, when each check began, and why there is no pension when there is none. */
     function all(e) {
-      var c = money(e.primary, 'from ' + e.allAge);
+      var c = money(e.at(r.at)), since = [];
+      if (e.hasPension) since.push('Pension since ' + e.drawAge);
+      if (e.ss.monthly >= 0.5) since.push('Social Security since ' + e.claimAge);
+      if (since.length) c.since = since.join(', ') + '.';
       if (!e.hasPension) c.note = noPensionLine(e);
       return c;
     }
-    function target(e) { return { big: usd(e.target), note: pct + '% of ' + usdRound(e.basePay) + ' a year' }; }
-    /* Right after work stops some checks have not started. The amount then is small, so the cell says what is
-       still to come and when. The row under it has the amounts. */
-    function first(e) {
-      var c = money(e.snaps[0]), pen = e.hasPension && e.drawAge > e.stopAge, soc = e.ss.monthly >= 0.5 && e.claimAge > e.stopAge, later = '';
-      if (pen && soc) later = 'The pension starts at ' + e.drawAge + ' and Social Security at ' + e.claimAge + '.';
-      else if (pen) later = 'The pension starts at ' + e.drawAge + '.';
-      else if (soc) later = 'Social Security starts at ' + e.claimAge + '.';
-      c.note = (c.note && later ? c.note + ' ' : c.note) + later;
-      return c;
-    }
-    return [
+    /* The ages after the stop age at which a check starts on either path, in order. The last one is the shared age. */
+    [S, L].forEach(function (e) {
+      if (e.hasPension && e.drawAge > r.age) steps.push(e.drawAge);
+      if (e.ss.monthly > 0 && e.claimAge > r.age) steps.push(e.claimAge);
+    });
+    steps = steps.filter(function (a, k) { return steps.indexOf(a) === k; }).sort(function (a, b) { return a - b; });
+    rows = [
       { label: 'Your working years', stay: { text: S.pension.service + ' teaching' }, leave: { text: L.pension.service + ' teaching + ' + (r.age - L.sepAge) + ' new job' } },
-      { label: 'Pay until then', stay: { text: evenTeachPay(S) }, leave: { text: (L.t >= 1 ? evenTeachPay(L) + ', then ' : '') + usdRound(L.nextPay) + ' a year' } },
-      { label: 'Each month right after you stop', stay: first(S), leave: first(L) },
-      { label: 'Each month once every check starts', key: true, stay: all(S), leave: all(L) },
-      { label: 'Each month at 85', stay: money(S.at(85)), leave: money(L.at(85)) },
-      { label: 'Target (' + pct + '% of pay)', stay: target(S), leave: target(L) }
+      { label: 'Pay until then', stay: { text: evenTeachPay(S) }, leave: { text: (L.t >= 1 ? evenTeachPay(L) + ', then ' : '') + usdRound(L.nextPay) + ' a year' } }
     ];
+    for (i = 0; i < steps.length; i++) {
+      var from = i ? steps[i - 1] : r.age, next = evenStart(r, steps[i]), until = next.what + ' at ' + steps[i] + next.whose;
+      var row = { label: 'Each month from ' + from + ' until ' + until, gap: true, stay: money(S.at(from)), leave: money(L.at(from)) };
+      var a = row.stay.parts, b = row.leave.parts;
+      /* Savings only, and the same on both paths: say so once, under the label, so the two equal amounts are not a puzzle. */
+      if (a.savings > 0 && a.savings === b.savings && !a.pension && !a.ss && !b.pension && !b.ss) row.both = 'The same on both paths. Only savings pay until ' + until + '.';
+      rows.push(row);
+    }
+    var last = evenStart(r, r.at);
+    rows.push({ label: 'Each month at ' + r.at + ', when ' + (last.what || 'work stops') + last.whose, key: true, stay: all(S), leave: all(L) });
+    rows.push({ label: 'Each month at 85', stay: money(S.at(85)), leave: money(L.at(85)) });
+    rows.push({ label: 'Target (' + pct + '% of pay)', stay: target(S), leave: target(L) });
+    return rows;
   }
   function evenParts(w) {
     return [['pension', 'f-pension', 'Pension'], ['ss', 'f-ss', 'Social Security'], ['savings', 'f-savings', 'Savings']].filter(function (p) { return w[p[0]] > 0; });
@@ -3757,15 +3804,16 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     var parts = c.parts ? evenParts(c.parts) : [];
     return el('div', { class: 'even__cell', role: 'cell' }, [
       c.text ? el('p', { class: 'even__text', text: c.text }) : null,
-      c.big ? el('p', { class: 'even__amt' }, [el('b', { text: c.big }), c.when ? ' ' + c.when : null]) : null,
+      c.big ? el('p', { class: 'even__amt' }, el('b', { text: c.big })) : null,
       parts.length ? el('ul', { class: 'even__parts' }, parts.map(function (p) { return el('li', null, [swatch(p[1]), p[2] + ' ' + usd(c.parts[p[0]])]); })) : null,
+      c.since ? el('p', { class: 'even__note even__since', text: c.since }) : null,
       c.note ? el('p', { class: 'even__note', text: c.note }) : null
     ]);
   }
   /* The same cell as one line of words, for the table view. */
   function evenCellText(c) {
     var parts = c.parts ? evenParts(c.parts).map(function (p) { return (p[0] === 'ss' ? p[2] : p[2].toLowerCase()) + ' ' + usd(c.parts[p[0]]); }).join(', ') : '';
-    return (c.text || c.big + (c.when ? ' ' + c.when : '')) + (parts ? ': ' + parts : '') + (c.note ? '. ' + c.note : '');
+    return (c.text || c.big) + (parts ? ': ' + parts : '') + (c.since ? '. ' + c.since : '') + (c.note ? (c.since ? ' ' : '. ') + c.note : '');
   }
   /* spoken is true when the reader has just moved the box: a screen reader then hears the two amounts. */
   function renderEven(spoken) {
@@ -3776,10 +3824,19 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     if (need) { evenShown = null; return; }
     var list = evenList(), study = evenStudy(list, D.s.retireAge, D.fullAge), min = study.min, max = study.max;
     /* A typed age is kept while it is in range. One equal to the page's own starting age goes back to following it. */
+    if (claimAt !== null && claimAt === D.s.claimAge) claimAt = null;
     if (stopAt !== null && (stopAt < min || stopAt > max || stopAt === study.age)) stopAt = null;
     var age = stopAt === null ? study.age : stopAt, r = list[age - min], S = r.stay, L = r.leave, rows = evenRows(r);
-    var input = $('f-stopAt'), back = $('even-back');
+    var input = $('f-stopAt'), back = $('even-back'), claim = evenClaim(), mine = D.s.claimAge;
     evenShown = age;
+    /* The choices are 62, 67 and 70, and the age in Your Numbers when it is none of those, so the picker can start on it. */
+    var seg = $('claim-seg'), ages = EVEN_CLAIMS.concat(EVEN_CLAIMS.indexOf(mine) < 0 ? [mine] : []).sort(function (x, y) { return x - y; });
+    if (seg.getAttribute('data-ages') !== ages.join(' ')) {
+      seg.setAttribute('data-ages', ages.join(' '));
+      fill(seg, ages.map(function (a) { return el('label', null, [el('input', { type: 'radio', name: 'claim-even', value: String(a) }), el('span', { text: String(a) })]); }));
+    }
+    Array.prototype.forEach.call(seg.querySelectorAll('input'), function (radio) { radio.checked = Number(radio.value) === claim; });
+    $('h-claimAt').textContent = '67 pays the full amount. 62 pays less and 70 pays more.' + (claim === mine ? '' : ' Your Numbers has ' + mine + '.');
     input.min = String(min);
     input.max = String(max);
     if (document.activeElement !== input) input.value = String(age);
@@ -3797,24 +3854,30 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     fill($('even-grid'), [el('div', { class: 'even__row even__row--head', role: 'row' }, [
       el('div', { class: 'even__corner', role: 'columnheader' }, el('span', { class: 'sr', text: 'What Is Compared' }))
     ].concat(cols.map(function (c) { return el('div', { class: 'even__col', role: 'columnheader' }, [el('b', { text: c.name }), el('span', { text: c.how })]); })))].concat(rows.map(function (row) {
-      return el('div', { class: 'even__row' + (row.key ? ' is-key' : ''), role: 'row' }, [el('div', { class: 'even__label', role: 'rowheader', text: row.label }), evenCell(row.stay), evenCell(row.leave)]);
+      return el('div', { class: 'even__row' + (row.key ? ' is-key' : '') + (row.gap ? ' is-gap' : ''), role: 'row' }, [
+        el('div', { class: 'even__label', role: 'rowheader' }, [row.label, row.both ? el('span', { class: 'even__both', text: row.both }) : null]), evenCell(row.stay), evenCell(row.leave)]);
     })));
-    var cap = 'Today’s dollars.' + (S.ss.monthly >= 0.5 || L.ss.monthly >= 0.5 ? ' Social Security starts at ' + L.claimAge + '.' : '') + ' The plans below use the ages you set in Your Numbers and Step 2.';
+    /* The caption follows the picker. When the age here is not the one in Your Numbers, it says which the plans below use. */
+    var cap = 'Today’s dollars. ' + (S.ss.monthly >= 0.5 || L.ss.monthly >= 0.5
+      ? 'Social Security starts at ' + claim + (claim === mine ? ', the age in Your Numbers.' : ' here.')
+      : 'No Social Security is owed on either path at this stop age.') +
+      ' The plans below use the ages you set in Your Numbers and Step 2' + (claim === mine ? '.' : ', with Social Security at ' + mine + '.');
     $('even-cap').textContent = cap;
     fill($('even-table'), el('table', { class: 'table table--words' }, [
       el('caption', { text: 'Work stops at ' + age + ' in both columns. ' + cap }),
       el('thead', null, el('tr', null, [el('th', { scope: 'col', text: 'What Is Compared' })].concat(cols.map(function (c) { return el('th', { scope: 'col', text: c.name }); })))),
       el('tbody', null, [el('tr', null, [el('th', { scope: 'row', text: 'The path' })].concat(cols.map(function (c) { return el('td', { text: c.how }); })))].concat(rows.map(function (row) {
-        return el('tr', { class: row.key ? 'is-total' : null }, [el('th', { scope: 'row', text: row.label }), el('td', { text: evenCellText(row.stay) }), el('td', { text: evenCellText(row.leave) })]);
+        return el('tr', { class: row.key ? 'is-total' : null }, [el('th', { scope: 'row', text: row.label + (row.both ? '. ' + row.both : '') }), el('td', { text: evenCellText(row.stay) }), el('td', { text: evenCellText(row.leave) })]);
       })))
     ]));
     if (spoken) {
-      $('even-live').textContent = 'Work stops at ' + age + '. Staying brings in ' + usd(S.primary.total) + ' a month from ' + S.allAge +
-        '. Leaving brings in ' + usd(L.primary.total) + ' a month from ' + L.allAge + '.';
+      $('even-live').textContent = 'Work stops at ' + age + ', and Social Security starts at ' + claim + '. At ' + r.at + ', staying brings in ' + usd(S.at(r.at).total) +
+        ' a month and leaving brings in ' + usd(L.at(r.at).total) + '.';
     }
   }
-  /* The Stop Working At box, its one-year buttons and the link back. None of them goes through setData: the age is
-     a what-if, so it does not mark the plan as changed, end the example or reach the saved file. */
+  /* The Stop Working At box, its one-year buttons, the link back and the Social Security picker. None of them goes
+     through setData: both ages are what-ifs, so they do not mark the plan as changed, end the example or reach the
+     saved file. */
   function wireEven() {
     var input = $('f-stopAt'), err = $('e-stopAt');
     function take(n) {
@@ -3836,6 +3899,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     $('stop-up').addEventListener('click', function () { nudge(1); });
     /* The link hides itself once the box is back, so the keyboard's place moves to the box. */
     $('even-back').addEventListener('click', function () { stopAt = null; err.textContent = ''; renderEven(true); input.value = String(evenShown); input.focus(); });
+    /* The age Social Security starts, in this table only. Picking the age in Your Numbers goes back to following it. */
+    $('claim-seg').addEventListener('change', function (e) {
+      var n = Number(e.target && e.target.value);
+      if (evenShown === null || !(n >= 62 && n <= 70)) return;
+      claimAt = n === D.s.claimAge ? null : n;
+      renderEven(true);
+      input.value = String(evenShown);
+    });
   }
   function renderStep2() {
     var ready = D && D.ready;
@@ -4176,7 +4247,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       if (!t) return;
       if (t.closest('[data-show-example]')) {
         guard('Showing the example', function () {
-          state.data = clone(EXAMPLE); state.isExample = true; state.dirty = false; stopAt = null;
+          state.data = clone(EXAMPLE); state.isExample = true; state.dirty = false; stopAt = null; claimAt = null;
           setStatus('The example is showing again.');
           render(); syncAllInputs();
         });

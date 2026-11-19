@@ -39,7 +39,10 @@
 //      Plan B is named "Plan B: Leave Teaching" wherever it is named, on screen and in print.
 //  19. The example stays the example while the ruler, the age buttons and the plan buttons move it about. Typing in
 //      any Your Numbers box makes the plan the teacher's own.
-//  20. The break-even comparison at the top of Step 2: staying beside leaving, with work stopping at the same age.
+//  20. The same-age comparison at the top of Step 2: staying beside leaving, with work stopping at the same age, set
+//      side by side at one age: the first age both paths have every check running. A second what-if picks the age
+//      Social Security starts (62, 67 or 70) for this table only. The rows before the shared age show each step of
+//      the years before, and the shared row says when each check began.
 //      The box starts at the age just before the lead switches from one path to the other (49 for the example). With
 //      several switches it is the one nearest the ruler's age, and when the lead never switches it is the ruler's age.
 //      "About the same" is within 5% of the larger amount. The sentence above the table walks every range in age
@@ -136,17 +139,19 @@ function notFinite(value, name, out = [], seen = new Set()) {
   else if (value && typeof value === 'object' && !seen.has(value)) { seen.add(value); for (const [k, v] of Object.entries(value)) notFinite(v, `${name}.${k}`, out, seen); }
   return out;
 }
-// ---- helpers for the break-even comparison ----
+// ---- helpers for the same-age comparison (it began as the break-even comparison) ----
 // The page's rule, worked out here from calc.js and not from the page's own copy. For every stop age from the year
 // after Plan B leaves teaching to 70: staying (teach until then, with no work after) beside leaving (the new job
 // until then), by monthly income once every check is running, in whole dollars as the page shows them.
-// At each age one path brings in more, or the two are "about the same": within 5% of the larger amount.
-function breakEven(data) {
-  const w = workOut(data), min = w.B.sepAge + 1, list = [];
+// The two are set side by side at one age: the later of the two ages at which each path's last check has started.
+// At each stop age one path brings in more there, or the two are "about the same": within 5% of the larger amount.
+// claim is the age Social Security starts, when the picker in the comparison is not on the age in Your Numbers.
+function breakEven(data, claim) {
+  const w = workOut(data), min = w.B.sepAge + 1, list = [], claimAge = claim || w.s.claimAge;
   for (let age = min; age <= 70; age++) {
-    const stay = TG.evalPlan({ ...w.s, retireAge: age, nextPayA: 0 }, 'A'), leave = TG.evalPlan({ ...w.s, workUntilB: age }, 'B');
-    const a = Math.round(stay.primary.total), b = Math.round(leave.primary.total);
-    list.push({ age, stay, leave, diff: a - b, side: Math.abs(a - b) <= 0.05 * Math.max(a, b) ? 'same' : (a > b ? 'stay' : 'leave') });
+    const stay = TG.evalPlan({ ...w.s, retireAge: age, nextPayA: 0, claimAge }, 'A'), leave = TG.evalPlan({ ...w.s, workUntilB: age, claimAge }, 'B');
+    const sameAge = Math.max(stay.allAge, leave.allAge), a = Math.round(stay.at(sameAge).total), b = Math.round(leave.at(sameAge).total);
+    list.push({ age, stay, leave, sameAge, diff: a - b, side: Math.abs(a - b) <= 0.05 * Math.max(a, b) ? 'same' : (a > b ? 'stay' : 'leave') });
   }
   const at = (age) => list[age - min];
   // The stop ages as ranges in age order.
@@ -162,7 +167,7 @@ function breakEven(data) {
   // The first age with a full pension, which the page names when staying moves ahead there.
   let full = null;
   for (let a = TG.basics(w.s).age0; a <= 80 && full === null; a++) { const e = TG.elig(w.tier, a, w.s.service + a - TG.basics(w.s).age0); if (e.ok && e.cut === 0) full = a; }
-  return { w, min, list, at, ranges, switches, ruler, full, age };
+  return { w, min, list, at, ranges, switches, ruler, full, age, claimAge, mine: w.s.claimAge };
 }
 const WORD = { stay: 'staying', leave: 'leaving' };
 // The line beside the box: why it starts where it does, then the range.
@@ -206,7 +211,9 @@ const partLines = (x) => { const p = wholeParts(x); return [p.pension && `Pensio
 const evenRead = (page) => page.evaluate(() => {
   const shown = (n) => !!n && n.getClientRects().length > 0, flat = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
   const fig = document.getElementById('s2-even'), need = document.getElementById('s2-even-need'), input = document.getElementById('f-stopAt'), back = document.getElementById('even-back');
-  const cell = (c) => ({ text: flat(c.querySelector('.even__text')), big: flat(c.querySelector('.even__amt b')), amt: flat(c.querySelector('.even__amt')), parts: [...c.querySelectorAll('.even__parts li')].map(flat), note: flat(c.querySelector('.even__note')) });
+  const cell = (c) => ({ text: flat(c.querySelector('.even__text')), big: flat(c.querySelector('.even__amt b')), amt: flat(c.querySelector('.even__amt')), parts: [...c.querySelectorAll('.even__parts li')].map(flat),
+    since: flat(c.querySelector('.even__since')), note: flat(c.querySelector('.even__note:not(.even__since)')) });
+  const radios = [...document.querySelectorAll('#claim-seg input')];
   const plans = document.getElementById('s2-plans');
   return {
     shown: shown(fig), need: shown(need) ? flat(need) : '', title: flat(document.getElementById('even-title')),
@@ -214,47 +221,71 @@ const evenRead = (page) => page.evaluate(() => {
     box: input.value, min: input.min, max: input.max, hint: flat(document.getElementById('h-stopAt')), back: shown(back) ? flat(back) : '', error: flat(document.getElementById('e-stopAt')),
     down: document.getElementById('stop-down').disabled, up: document.getElementById('stop-up').disabled, say: flat(document.getElementById('even-say')),
     cols: [...fig.querySelectorAll('.even__col')].map((c) => ({ name: flat(c.querySelector('b')), how: flat(c.querySelector('span')) })),
-    rows: [...fig.querySelectorAll('.even__row:not(.even__row--head)')].map((r) => ({ label: flat(r.querySelector('.even__label')), key: r.classList.contains('is-key'), cells: [...r.querySelectorAll('.even__cell')].map(cell) })),
+    rows: [...fig.querySelectorAll('.even__row:not(.even__row--head)')].map((r) => ({ label: r.querySelector('.even__label').firstChild.textContent.replace(/\s+/g, ' ').trim(), both: flat(r.querySelector('.even__both')),
+      key: r.classList.contains('is-key'), gap: r.classList.contains('is-gap'), cells: [...r.querySelectorAll('.even__cell')].map(cell) })),
+    claimLabel: flat(document.getElementById('l-claimAt')), claims: radios.map((n) => n.value), claim: (radios.find((n) => n.checked) || {}).value || '', claimHint: flat(document.getElementById('h-claimAt')),
     cap: flat(document.getElementById('even-cap')), focusOnBox: document.activeElement === input,
   };
 });
-// What the comparison's six rows should say for one stop age, from calc.js.
+// What the comparison's rows should say for one stop age, from calc.js: working years, pay, a row for each step of the
+// years before every check has started, the row at the shared age, the row at 85 and the target.
 function evenWant(be, age) {
-  const { stay: S, leave: L } = be.at(age), s = be.w.s, pay = (e) => { const a = usdRound(s.salary), b = usdRound(e.pension.payToday); return a === b ? `${a} a year` : `${a} to ${b} a year`; };
-  const money = (x, when) => ({ amt: usd(x.total) + (when ? ` ${when}` : ''), parts: partLines(x) });
-  // Right after work stops: what has not started yet, and when it does.
-  const first = (e) => {
-    const pen = e.hasPension && e.drawAge > e.stopAge, soc = e.ss.monthly >= 0.5 && e.claimAge > e.stopAge;
-    const later = pen && soc ? `The pension starts at ${e.drawAge} and Social Security at ${e.claimAge}.` : pen ? `The pension starts at ${e.drawAge}.` : soc ? `Social Security starts at ${e.claimAge}.` : '';
-    return { ...money(e.at(age)), note: [e.at(age).total < 0.5 ? 'No check has started yet.' : '', later].filter(Boolean).join(' ') };
+  const { stay: S, leave: L, sameAge } = be.at(age), s = be.w.s, pay = (e) => { const a = usdRound(s.salary), b = usdRound(e.pension.payToday); return a === b ? `${a} a year` : `${a} to ${b} a year`; };
+  const money = (x) => ({ amt: usd(x.total), parts: partLines(x), since: '', note: x.total < 0.5 ? 'No check has started yet.' : '' });
+  // What starts at one age after work has stopped, as the labels say it.
+  const starts = (T) => {
+    const pen = [S, L].map((e) => e.hasPension && e.drawAge === T && T > age), soc = [S, L].some((e) => e.ss.monthly > 0 && e.claimAge === T && T > age);
+    const whose = pen[1] && !pen[0] && S.hasPension && S.drawAge < T ? ' if you leave' : (pen[0] && !pen[1] && L.hasPension && L.drawAge < T ? ' if you stay' : '');
+    const what = (pen[0] || pen[1]) && soc ? 'the pension and Social Security start' : (pen[0] || pen[1]) ? 'the pension starts' : soc ? 'Social Security starts' : '';
+    return { what, whose };
   };
-  return [
-    ['Your working years', { text: `${S.pension.service} teaching` }, { text: `${L.pension.service} teaching + ${age - L.sepAge} new job` }],
-    ['Pay until then', { text: pay(S) }, { text: (L.t >= 1 ? `${pay(L)}, then ` : '') + `${usdRound(L.nextPay)} a year` }],
-    ['Each month right after you stop', first(S), first(L)],
-    ['Each month once every check starts', money(S.primary, `from ${S.allAge}`), money(L.primary, `from ${L.allAge}`)],
-    ['Each month at 85', money(S.at(85)), money(L.at(85))],
-    [`Target (${s.targetPct}% of pay)`, { amt: usd(S.target), note: `${s.targetPct}% of ${usdRound(S.basePay)} a year` }, { amt: usd(L.target), note: `${s.targetPct}% of ${usdRound(L.basePay)} a year` }],
+  const steps = [...new Set([S, L].flatMap((e) => [e.hasPension && e.drawAge > age ? e.drawAge : null, e.ss.monthly > 0 && e.claimAge > age ? e.claimAge : null]).filter(Boolean))].sort((a, b) => a - b);
+  const rows = [
+    { label: 'Your working years', cells: [{ text: `${S.pension.service} teaching` }, { text: `${L.pension.service} teaching + ${age - L.sepAge} new job` }] },
+    { label: 'Pay until then', cells: [{ text: pay(S) }, { text: (L.t >= 1 ? `${pay(L)}, then ` : '') + `${usdRound(L.nextPay)} a year` }] },
   ];
+  steps.forEach((T, i) => {
+    const from = i ? steps[i - 1] : age, next = starts(T), until = `${next.what} at ${T}${next.whose}`, cells = [money(S.at(from)), money(L.at(from))];
+    const savingsOnly = (x) => x.savings >= 0.5 && x.pension < 0.5 && x.ss < 0.5, a = S.at(from), b = L.at(from);
+    rows.push({ label: `Each month from ${from} until ${until}`, gap: true, cells, both: savingsOnly(a) && savingsOnly(b) && usd(a.total) === usd(b.total) ? `The same on both paths. Only savings pay until ${until}.` : '' });
+  });
+  const last = starts(sameAge);
+  const shared = (e) => ({ ...money(e.at(sameAge)), since: [e.hasPension ? `Pension since ${e.drawAge}` : '', e.ss.monthly >= 0.5 ? `Social Security since ${e.claimAge}` : ''].filter(Boolean).join(', ').replace(/(.)$/, '$1.'),
+    ...(e.hasPension ? {} : { note: undefined }) });
+  rows.push({ label: `Each month at ${sameAge}, when ${last.what || 'work stops'}${last.whose}`, key: true, cells: [shared(S), shared(L)] });
+  rows.push({ label: 'Each month at 85', cells: [money(S.at(85)), money(L.at(85))] });
+  rows.push({ label: `Target (${s.targetPct}% of pay)`, cells: [{ amt: usd(S.target), note: `${s.targetPct}% of ${usdRound(S.basePay)} a year` }, { amt: usd(L.target), note: `${s.targetPct}% of ${usdRound(L.basePay)} a year` }] });
+  return rows;
 }
 // Every place a comparison's rows differ from what calc.js says for that stop age. Empty when they agree.
 function evenDiffs(seen, be, age) {
   const out = [], want = evenWant(be, age);
-  if (seen.rows.length !== want.length) out.push(`${seen.rows.length} rows, not ${want.length}`);
-  want.forEach(([label, stay, leave], i) => {
+  if (seen.rows.length !== want.length) out.push(`${seen.rows.length} rows, not ${want.length}: ${JSON.stringify(seen.rows.map((r) => r.label))}`);
+  want.forEach((w, i) => {
     const row = seen.rows[i];
     if (!row) return;
-    if (row.label !== label) out.push(`row ${i + 1} is "${row.label}", not "${label}"`);
-    [stay, leave].forEach((w, c) => {
-      const got = row.cells[c] || {}, who = `${label}, ${c ? 'leave' : 'stay'}`;
-      if (w.text !== undefined && got.text !== w.text) out.push(`${who}: "${got.text}", not "${w.text}"`);
-      if (w.amt !== undefined && got.amt !== w.amt) out.push(`${who}: "${got.amt}", not "${w.amt}"`);
-      if (w.parts !== undefined && !same(got.parts, w.parts)) out.push(`${who}: parts ${JSON.stringify(got.parts)}, not ${JSON.stringify(w.parts)}`);
-      if (w.note !== undefined && got.note !== w.note) out.push(`${who}: note "${got.note}", not "${w.note}"`);
+    if (row.label !== w.label) out.push(`row ${i + 1} is "${row.label}", not "${w.label}"`);
+    if (!!row.key !== !!w.key || !!row.gap !== !!w.gap) out.push(`row ${i + 1} ("${w.label}") is marked key ${row.key}, gap ${row.gap}`);
+    if ((row.both || '') !== (w.both || '')) out.push(`${w.label}: under the label "${row.both}", not "${w.both || ''}"`);
+    w.cells.forEach((c, k) => {
+      const got = row.cells[k] || {}, who = `${w.label}, ${k ? 'leave' : 'stay'}`;
+      if (c.text !== undefined && got.text !== c.text) out.push(`${who}: "${got.text}", not "${c.text}"`);
+      if (c.amt !== undefined && got.amt !== c.amt) out.push(`${who}: "${got.amt}", not "${c.amt}"`);
+      if (c.parts !== undefined && !same(got.parts, c.parts)) out.push(`${who}: parts ${JSON.stringify(got.parts)}, not ${JSON.stringify(c.parts)}`);
+      if (c.since !== undefined && got.since !== c.since) out.push(`${who}: "${got.since}", not "${c.since}"`);
+      if (c.note !== undefined && got.note !== c.note) out.push(`${who}: note "${got.note}", not "${c.note}"`);
     });
   });
   return out;
 }
+// The row at the shared age, and the two amounts in it.
+const sharedRow = (seen) => seen.rows.find((r) => r.key) || { label: '', cells: [{ amt: '', parts: [] }, { amt: '', parts: [] }] };
+// The caption under the table, which follows the picker.
+const evenCaption = (be, age) => {
+  const { stay: S, leave: L } = be.at(age), own = be.claimAge === be.mine;
+  return 'Today’s dollars. ' + (S.ss.monthly >= 0.5 || L.ss.monthly >= 0.5 ? `Social Security starts at ${be.claimAge}${own ? ', the age in Your Numbers.' : ' here.'}` : 'No Social Security is owed on either path at this stop age.')
+    + ` The plans below use the ages you set in Your Numbers and Step 2${own ? '.' : `, with Social Security at ${be.mine}.`}`;
+};
 const dollars = (text) => Number((text.match(/\$([\d,]+)/) || ['', 'NaN'])[1].replace(/,/g, ''));
 const stripTiles = (page) => page.evaluate(() => {
   const t = (id) => document.getElementById(id).textContent.trim();
@@ -2112,7 +2143,7 @@ try {
     await page.close();
   } catch (err) { check('example state: ran to the end', false, err.stack || err); }
 
-  // ------------------------------------------------------------------ 20. The break-even comparison at the top of Step 2
+  // ------------------------------------------------------------------ 20. The same-age comparison at the top of Step 2
   try {
     const page = await openPage(browser);
     const EXAMPLE = (await snapshot(page)).data;
@@ -2136,66 +2167,108 @@ try {
 
     // -- The example: the box starts at the break-even age.
     const be = breakEven(EXAMPLE), eg = await evenRead(page);
-    check('break-even: the comparison is at the top of Step 2, above the plan cards, with its title',
+    check('same-age: the comparison is at the top of Step 2, above the plan cards, with its title',
       eg.shown && eg.inStep2 && eg.abovePlans && !eg.need && eg.title === 'Stay Or Leave, Stopping Work At The Same Age', JSON.stringify({ shown: eg.shown, inStep2: eg.inStep2, abovePlans: eg.abovePlans, need: eg.need, title: eg.title }));
     // The example's lead switches twice: to leaving at 37, once the new job has earned Social Security, and to staying
     // at 50 with the 27-year full pension. The ruler is at 55, so the switch at 50 is the nearer and the box starts at 49.
-    check('break-even: for the example the box starts at 49, the age just before the lead switch nearest the ruler',
-      eg.box === '49' && be.age === 49 && same(be.switches, [37, 50]) && be.ruler === 55 && !eg.back && dollars(eg.rows[3].cells[0].amt) - dollars(eg.rows[3].cells[1].amt) === be.at(49).diff,
-      `box "${eg.box}", calc.js says switches at ${be.switches.join(', ')} and a start at ${be.age} with the ruler at ${be.ruler}; link "${eg.back}"; shown ${eg.rows[3] && eg.rows[3].cells.map((c) => c.amt).join(' and ')}`);
-    check('break-even: calc.js has four ranges for the example: staying 34 to 36, leaving 37 to 48, about the same at 49, staying from 50, the first age with a full pension',
-      same(be.ranges, [{ side: 'stay', from: 34, to: 36 }, { side: 'leave', from: 37, to: 48 }, { side: 'same', from: 49, to: 49 }, { side: 'stay', from: 50, to: 70 }]) && be.full === 50 && be.min === 34
-      && be.at(50).diff - be.at(49).diff > 500 && be.at(50).stay.pension.immediate && !be.at(49).stay.pension.immediate, JSON.stringify(be.ranges) + `; first full pension at ${be.full}; 49: ${be.at(49).diff}, 50: ${be.at(50).diff}`);
-    // "About the same" is within 5% of the larger amount, not a set number of dollars.
-    const pair = (a) => [Math.round(be.at(a).stay.primary.total), Math.round(be.at(a).leave.primary.total)];
-    check('break-even: about the same means within 5% of the larger amount: 49 is ($36 on $2,002) and 48 is not ($102 on $1,947)',
-      same(pair(49), [1966, 2002]) && 36 <= 0.05 * 2002 && be.at(49).side === 'same' && same(pair(48), [1845, 1947]) && 102 > 0.05 * 1947 && be.at(48).side === 'leave', JSON.stringify({ 49: pair(49), 48: pair(48) }));
-    const egSay = 'Stop between 34 and 36 and staying brings in more. From 37, leaving moves ahead. Around 49 the two are about the same, and at 50 staying moves ahead with a full pension.';
-    check('break-even: the sentence for the example describes every range in age order', eg.say === egSay && eg.say === evenSentence(be), `"${eg.say}"`);
-    check('break-even: the columns are Stay Teaching and Leave For New Work, each with its path, and the six rows are in order',
+    // Both paths are measured at one age. Stopping at 49 that age is 67: the pension starts at 60 on both, and Social
+    // Security at 67 if you leave.
+    const egShared = sharedRow(eg);
+    check('same-age: for the example the box starts at 49, the age just before the lead switch nearest the ruler',
+      eg.box === '49' && be.age === 49 && same(be.switches, [37, 50]) && be.ruler === 55 && !eg.back && be.at(49).sameAge === 67
+      && dollars(egShared.cells[0].amt) - dollars(egShared.cells[1].amt) === be.at(49).diff,
+      `box "${eg.box}", calc.js says switches at ${be.switches.join(', ')} and a start at ${be.age} with the ruler at ${be.ruler}; link "${eg.back}"; shown ${egShared.cells.map((c) => c.amt).join(' and ')}`);
+    check('same-age: calc.js has three ranges for the example: staying 34 to 36, leaving 37 to 49, staying from 50, the first age with a full pension',
+      same(be.ranges, [{ side: 'stay', from: 34, to: 36 }, { side: 'leave', from: 37, to: 49 }, { side: 'stay', from: 50, to: 70 }]) && be.full === 50 && be.min === 34
+      && be.at(50).stay.pension.immediate && !be.at(49).stay.pension.immediate, JSON.stringify(be.ranges) + `; first full pension at ${be.full}; 49: ${be.at(49).diff}, 50: ${be.at(50).diff}`);
+    const egSay = 'Stop between 34 and 36 and staying brings in more. From 37, leaving moves ahead. At 50, staying moves ahead with a full pension.';
+    check('same-age: the sentence for the example describes every range in age order', eg.say === egSay && eg.say === evenSentence(be), `"${eg.say}"`);
+    // "About the same" is within 5% of the larger amount, measured at the shared age. With Social Security at 62 the
+    // example has one such age, 44, and 43 is just outside it.
+    const be62 = breakEven(EXAMPLE, 62), be70 = breakEven(EXAMPLE, 70);
+    const pair = (b, a) => { const r = b.at(a); return [Math.round(r.stay.at(r.sameAge).total), Math.round(r.leave.at(r.sameAge).total)]; };
+    const share = (b, a) => { const [x, y] = pair(b, a); return Math.abs(x - y) / Math.max(x, y); };
+    check('same-age: about the same means within 5% of the larger amount at the shared age: 44 is and 43 is not, with Social Security at 62',
+      be62.at(44).side === 'same' && share(be62, 44) <= 0.05 && be62.at(43).side === 'leave' && share(be62, 43) > 0.05 && be.at(49).side === 'leave' && share(be, 49) > 0.05,
+      JSON.stringify({ at44: pair(be62, 44), at43: pair(be62, 43), example49: pair(be, 49) }));
+    check('same-age: the columns are Stay Teaching and Leave For New Work, each with its path, and the seven rows are in order',
       same(eg.cols, [{ name: 'Stay Teaching', how: 'Teach until 49' }, { name: 'Leave For New Work', how: 'Teach until 33, then new work until 49' }])
-      && same(eg.rows.map((r) => r.label), ['Your working years', 'Pay until then', 'Each month right after you stop', 'Each month once every check starts', 'Each month at 85', 'Target (80% of pay)'])
-      && same(eg.rows.map((r) => r.key), [false, false, false, true, false, false]), JSON.stringify([eg.cols, eg.rows.map((r) => r.label)]));
-    check('break-even: the example at 49 reads 26 teaching beside 10 teaching + 16 new job, and $1,966 from 60 beside $2,002 from 67',
+      && same(eg.rows.map((r) => r.label), ['Your working years', 'Pay until then', 'Each month from 49 until the pension starts at 60', 'Each month from 60 until Social Security starts at 67',
+        'Each month at 67, when Social Security starts', 'Each month at 85', 'Target (80% of pay)'])
+      && same(eg.rows.map((r) => r.key), [false, false, false, false, true, false, false]) && same(eg.rows.map((r) => r.gap), [false, false, true, true, false, false, false]),
+      JSON.stringify([eg.cols, eg.rows.map((r) => r.label)]));
+    // One age for both columns: 67, with the reason in the label. Before this the row set $1,966 from 60 beside $2,002 from 67.
+    check('same-age: stopping at 49, both columns are shown at 67, when Social Security starts: $1,845 beside $2,002',
+      egShared.label === 'Each month at 67, when Social Security starts' && egShared.cells[0].amt === '$1,845' && egShared.cells[1].amt === '$2,002'
+      && same(egShared.cells[0].parts, ['Pension $1,713', 'Savings $132']) && same(egShared.cells[1].parts, ['Pension $328', 'Social Security $1,543', 'Savings $131'])
+      && egShared.cells[0].amt === usd(be.at(49).stay.at(67).total) && egShared.cells[1].amt === usd(be.at(49).leave.at(67).total), JSON.stringify(egShared));
+    check('same-age: under the parts, each column says when each check began', egShared.cells[0].since === 'Pension since 60.' && egShared.cells[1].since === 'Pension since 60, Social Security since 67.',
+      JSON.stringify(egShared.cells.map((c) => c.since)));
+    // The years before: one row for each step, from the age it starts until the next check begins.
+    check('same-age: the years before are two rows for the example: savings only from 49, then the pension from 60',
+      eg.rows[2].cells[0].amt === '$131' && eg.rows[2].cells[1].amt === '$131' && same(eg.rows[2].cells[0].parts, ['Savings $131']) && same(eg.rows[2].cells[1].parts, ['Savings $131'])
+      && eg.rows[3].cells[0].amt === '$1,966' && same(eg.rows[3].cells[0].parts, ['Pension $1,835', 'Savings $131']) && eg.rows[3].cells[1].amt === '$483' && same(eg.rows[3].cells[1].parts, ['Pension $351', 'Savings $132'])
+      && eg.rows[3].cells[0].amt === usd(be.at(49).stay.at(60).total) && eg.rows[3].cells[1].amt === usd(be.at(49).leave.at(60).total), JSON.stringify(eg.rows.slice(2, 4)));
+    check('same-age: when both columns show the same savings-only amount, a line under the label says so',
+      eg.rows[2].both === 'The same on both paths. Only savings pay until the pension starts at 60.' && eg.rows[3].both === '' && egShared.both === '', JSON.stringify(eg.rows.map((r) => r.both)));
+    check('same-age: the example at 49 reads 26 teaching beside 10 teaching + 16 new job, with the pay and the two targets',
       eg.rows[0].cells[0].text === '26 teaching' && eg.rows[0].cells[1].text === '10 teaching + 16 new job' && eg.rows[1].cells[0].text === '$52,000 a year' && eg.rows[1].cells[1].text === '$52,000 a year, then $62,000 a year'
-      && eg.rows[3].cells[0].amt === '$1,966 from 60' && eg.rows[3].cells[1].amt === '$2,002 from 67' && eg.rows[5].cells[0].amt === '$3,467' && eg.rows[5].cells[1].amt === '$4,133',
-      JSON.stringify(eg.rows.map((r) => r.cells.map((c) => c.text || c.amt))));
+      && eg.rows[6].cells[0].amt === '$3,467' && eg.rows[6].cells[1].amt === '$4,133', JSON.stringify(eg.rows.map((r) => r.cells.map((c) => c.text || c.amt))));
     const egDiffs = evenDiffs(eg, be, 49);
-    check('break-even: every cell for the example matches calc.js run for that stop age', egDiffs.length === 0, egDiffs.join('\n'));
+    check('same-age: every cell for the example matches calc.js run for that stop age', egDiffs.length === 0, egDiffs.join('\n'));
     // A total and its parts: the parts are the amounts at that same age, and they add up to the total.
     const sums = (seen) => seen.rows.flatMap((r) => r.cells.filter((c) => c.parts.length).map((c) => ({ row: r.label, total: dollars(c.amt), sum: c.parts.reduce((n, p) => n + dollars(p), 0) }))).filter((c) => c.total !== c.sum);
     const L49 = be.at(49).leave;
-    check('break-even: parts add up to their total, and sit at the same age as it (the pension is $328 at 67, not the $351 it starts at)',
-      sums(eg).length === 0 && eg.rows[3].cells[1].parts[0] === `Pension ${usd(L49.at(67).pension)}` && eg.rows[3].cells[1].parts[0] === 'Pension $328' && usd(L49.pensionMonthly) === '$351'
-      && eg.rows[4].cells[1].parts[0] === `Pension ${usd(L49.at(85).pension)}`, JSON.stringify([sums(eg), eg.rows[3].cells[1].parts, eg.rows[4].cells[1].parts]));
-    check('break-even: the caption', eg.cap === 'Today’s dollars. Social Security starts at 67. The plans below use the ages you set in Your Numbers and Step 2.', eg.cap);
+    check('same-age: parts add up to their total, and sit at the same age as it (the pension is $351 at 60, $328 at 67 and $275 at 85)',
+      sums(eg).length === 0 && egShared.cells[1].parts[0] === `Pension ${usd(L49.at(67).pension)}` && usd(L49.pensionMonthly) === '$351' && eg.rows[3].cells[1].parts[0] === 'Pension $351'
+      && eg.rows[5].cells[1].parts[0] === `Pension ${usd(L49.at(85).pension)}` && eg.rows[5].cells[1].parts[0] === 'Pension $275', JSON.stringify([sums(eg), egShared.cells[1].parts, eg.rows[5].cells[1].parts]));
+    check('same-age: the caption follows the picker, which starts on the age in Your Numbers',
+      eg.cap === 'Today’s dollars. Social Security starts at 67, the age in Your Numbers. The plans below use the ages you set in Your Numbers and Step 2.' && eg.cap === evenCaption(be, 49), eg.cap);
 
     // -- The range: whole ages from the year after Plan B leaves teaching to 70.
-    check('break-even: the box takes ages from 34, the year after Plan B leaves, to 70, and says so',
+    check('same-age: the box takes ages from 34, the year after Plan B leaves, to 70, and says so',
       eg.min === String(be.w.B.sepAge + 1) && eg.min === '34' && eg.max === '70' && eg.hint === 'Starts at 49, the year before staying moves ahead. Any age from 34 to 70.' && eg.hint === startHint(be), JSON.stringify({ min: eg.min, max: eg.max, hint: eg.hint }));
-    // At 49 neither pension nor Social Security has started, so the small amount says what is still to come.
-    check('break-even: right after stopping at 49 each column shows its $131 of savings and says when the pension and Social Security start',
-      eg.rows[2].cells[0].amt === '$131' && eg.rows[2].cells[0].note === 'The pension starts at 60.' && eg.rows[2].cells[1].amt === '$131' && eg.rows[2].cells[1].note === 'The pension starts at 60 and Social Security at 67.',
-      JSON.stringify(eg.rows[2].cells));
+    // -- The years before, for other stop ages.
+    // Stopping at 55 the stay pension starts at once, so the step at 60 is named as the leaving path's.
+    await typeStop('55');
+    const at55 = await evenRead(page);
+    check('same-age: stopping at 55, the step at 60 reads "until the pension starts at 60 if you leave", and staying says "Pension since 55."',
+      same(at55.rows.filter((r) => r.gap).map((r) => r.label), ['Each month from 55 until the pension starts at 60 if you leave', 'Each month from 60 until Social Security starts at 67'])
+      && sharedRow(at55).label === 'Each month at 67, when Social Security starts' && sharedRow(at55).cells[0].since === 'Pension since 55.' && at55.rows[2].both === ''
+      && at55.rows[2].cells[0].amt === '$3,529' && at55.rows[2].cells[1].amt === '$187' && evenDiffs(at55, be, 55).length === 0, JSON.stringify(at55.rows.map((r) => r.label)) + '\n' + evenDiffs(at55, be, 55).join('\n'));
+    // Stopping at 67 every check has started on both paths, so there are no years before to show.
+    await typeStop('67');
+    const at67 = await evenRead(page);
+    check('same-age: stopping at 67 there are no rows for the years before, and the shared row reads "Each month at 67, when work stops"',
+      at67.rows.filter((r) => r.gap).length === 0 && at67.rows.length === 5 && sharedRow(at67).label === 'Each month at 67, when work stops' && evenDiffs(at67, be, 67).length === 0,
+      JSON.stringify(at67.rows.map((r) => r.label)) + '\n' + evenDiffs(at67, be, 67).join('\n'));
+    // Stopping at 35 the new job has not earned Social Security, so neither path has any. The shared age is 60, and the label gives the real reason.
+    await typeStop('35');
+    const at35 = await evenRead(page);
+    check('same-age: stopping at 35 neither path has Social Security, so the shared row reads "Each month at 60, when the pension starts" and the caption says none is owed',
+      be.at(35).stay.ss.monthly === 0 && be.at(35).leave.ss.monthly === 0 && be.at(35).sameAge === 60 && sharedRow(at35).label === 'Each month at 60, when the pension starts'
+      && same(sharedRow(at35).cells.map((c) => c.since), ['Pension since 60.', 'Pension since 60.']) && at35.rows.filter((r) => r.gap).length === 1 && at35.rows[2].label === 'Each month from 35 until the pension starts at 60'
+      && at35.cap === 'Today’s dollars. No Social Security is owed on either path at this stop age. The plans below use the ages you set in Your Numbers and Step 2.' && evenDiffs(at35, be, 35).length === 0,
+      JSON.stringify({ label: sharedRow(at35).label, cap: at35.cap }) + '\n' + evenDiffs(at35, be, 35).join('\n'));
     await typeStop('70');
     const top = await evenRead(page);
-    check('break-even: 70 is taken, the table follows it, and One Year Later stops there', top.box === '70' && top.up && !top.down && top.cols[0].how === 'Teach until 70' && evenDiffs(top, be, 70).length === 0,
+    check('same-age: 70 is taken, the table follows it, and One Year Later stops there', top.box === '70' && top.up && !top.down && top.cols[0].how === 'Teach until 70' && evenDiffs(top, be, 70).length === 0,
       JSON.stringify({ box: top.box, up: top.up, how: top.cols[0].how }) + '\n' + evenDiffs(top, be, 70).join('\n'));
     await typeStop('71');
     const over = await evenRead(page);
-    check('break-even: 71 is not taken: the box goes back to 70, a line gives the range, and the table has not moved',
+    check('same-age: 71 is not taken: the box goes back to 70, a line gives the range, and the table has not moved',
       over.box === '70' && over.error === 'Enter a whole number from 34 to 70.' && same(over.rows, top.rows), JSON.stringify({ box: over.box, error: over.error }));
     await typeStop('34');
     const low = await evenRead(page);
-    check('break-even: 34 is taken, the line clears, and One Year Earlier stops there', low.box === '34' && low.down && !low.up && low.error === '' && evenDiffs(low, be, 34).length === 0,
+    check('same-age: 34 is taken, the line clears, and One Year Earlier stops there', low.box === '34' && low.down && !low.up && low.error === '' && evenDiffs(low, be, 34).length === 0,
       JSON.stringify({ box: low.box, down: low.down, error: low.error }) + '\n' + evenDiffs(low, be, 34).join('\n'));
     await typeStop('33');
     const under = await evenRead(page);
-    check('break-even: 33, the age Plan B leaves teaching, is not taken', under.box === '34' && under.error === 'Enter a whole number from 34 to 70.' && same(under.rows, low.rows), JSON.stringify({ box: under.box, error: under.error }));
+    check('same-age: 33, the age Plan B leaves teaching, is not taken', under.box === '34' && under.error === 'Enter a whole number from 34 to 70.' && same(under.rows, low.rows), JSON.stringify({ box: under.box, error: under.error }));
     // The table follows a whole age as it is typed, so "51.5" passes through 51 and stops there: the half is never taken.
     await typeStop('51.5');
     const half = await evenRead(page);
-    check('break-even: a half year is not taken: 51.5 leaves the box and the table on 51, with the line about whole numbers',
+    check('same-age: a half year is not taken: 51.5 leaves the box and the table on 51, with the line about whole numbers',
       half.box === '51' && half.error === 'Enter a whole number from 34 to 70.' && half.cols[0].how === 'Teach until 51' && evenDiffs(half, be, 51).length === 0, JSON.stringify({ box: half.box, error: half.error, how: half.cols[0].how }));
     await page.click('#stop-up');
     await settle(page);
@@ -2204,7 +2277,7 @@ try {
     await page.click('#stop-down');
     await settle(page);
     const down1 = await evenRead(page);
-    check('break-even: the one-year buttons move the box and the table a year at a time', up1.box === '52' && up1.cols[0].how === 'Teach until 52' && up1.error === '' && down1.box === '50' && evenDiffs(down1, be, 50).length === 0,
+    check('same-age: the one-year buttons move the box and the table a year at a time', up1.box === '52' && up1.cols[0].how === 'Teach until 52' && up1.error === '' && down1.box === '50' && evenDiffs(down1, be, 50).length === 0,
       JSON.stringify({ up: up1.box, down: down1.box }));
 
     // -- A what-if: nothing else moves, nothing is marked as changed, and nothing reaches the saved file.
@@ -2214,30 +2287,107 @@ try {
     await settle(page);
     const before = await around();
     await typeStop('60');
-    const moved = await evenRead(page), after = await around();
-    check('break-even: at 60 the table shows 60 and a Back to break-even link, and the sentence and the line beside the box stay as they were',
+    const moved = await evenRead(page);
+    check('same-age: at 60 the table shows 60 and a Back to break-even link, and the sentence and the line beside the box stay as they were',
       moved.box === '60' && moved.back === 'Back to break-even' && moved.say === egSay && moved.hint === startHint(be) && evenDiffs(moved, be, 60).length === 0 && sums(moved).length === 0, JSON.stringify({ box: moved.box, back: moved.back }) + '\n' + evenDiffs(moved, be, 60).join('\n'));
-    check('break-even: the what-if leaves the ruler, the first-page cards, the summary, Step 2\'s lead and the plan cards as they were', same(before, after),
+    // The second what-if: Social Security at 62 in this table. The typed stop age stays, and the sentence is worked out again.
+    await page.click('#claim-seg label:has(input[value="62"])');
+    await settle(page);
+    const picked = await evenRead(page), after = await around();
+    check('same-age: picking 62 moves the table to Social Security at 62 and works the sentence out again, with the typed stop age kept',
+      picked.claim === '62' && picked.box === '60' && picked.say === evenSentence(be62) && picked.say !== egSay && picked.hint === startHint(be62) && evenDiffs(picked, be62, 60).length === 0 && sums(picked).length === 0,
+      JSON.stringify({ claim: picked.claim, box: picked.box, say: picked.say }) + '\n' + evenDiffs(picked, be62, 60).join('\n'));
+    check('same-age: the two what-ifs leave the ruler, the first-page cards, the summary, Step 2\'s lead and the plan cards as they were', same(before, after),
       `before: ${JSON.stringify(before)}\nafter:  ${JSON.stringify(after)}`);
-    check('break-even: the what-if does not mark the plan as changed or end the example', after.snap.dirty === false && after.snap.isExample === true && after.save === 'Save' && after.banner,
+    check('same-age: the what-ifs do not mark the plan as changed or end the example', after.snap.dirty === false && after.snap.isExample === true && after.save === 'Save' && after.banner,
       JSON.stringify({ dirty: after.snap.dirty, isExample: after.snap.isExample, save: after.save }));
     const saved = await saveAndRead(page);
-    check('break-even: the saved file holds the same numbers as before and nothing for the what-if',
+    check('same-age: the saved file holds the same numbers as before, with Social Security still at 67 and nothing for either what-if',
       !!saved.json && same(Object.keys(saved.json), ['app', 'version', 'savedAt', 'isExample', 'data']) && same(saved.json.data, before.snap.data) && same(Object.keys(saved.json.data), Object.keys(BLANK))
-      && !/stop|even|whatIf/i.test(Object.keys(saved.json.data).join(' ')), saved.text.slice(0, 400));
+      && saved.json.data.claimAge === 67 && !/stop|even|whatIf|claimAt/i.test(Object.keys(saved.json.data).join(' ')), saved.text.slice(0, 400));
     const savedPath = path.join(tmp, 'what-if.json');
     fs.writeFileSync(savedPath, saved.text);
     await openFile(page, savedPath);
     await page.waitFor(() => /^Opened/.test(document.getElementById('file-status').textContent), { timeout: 4000 }).catch(() => {});
     await settle(page);
     const reopened = await evenRead(page);
-    check('break-even: opening that file brings the box back to 49, with no link', reopened.box === '49' && !reopened.back && evenDiffs(reopened, be, 49).length === 0, JSON.stringify({ box: reopened.box, back: reopened.back }));
+    check('same-age: opening that file brings the box back to 49 and the picker back to 67, with no link', reopened.box === '49' && reopened.claim === '67' && !reopened.back && evenDiffs(reopened, be, 49).length === 0,
+      JSON.stringify({ box: reopened.box, claim: reopened.claim, back: reopened.back }));
     await typeStop('58');
     await page.click('#even-back');
     await settle(page);
     const back = await evenRead(page);
-    check('break-even: Back to break-even returns the box to 49, hides itself and leaves the keyboard on the box', back.box === '49' && !back.back && back.focusOnBox && evenDiffs(back, be, 49).length === 0,
+    check('same-age: Back to break-even returns the box to 49, hides itself and leaves the keyboard on the box', back.box === '49' && !back.back && back.focusOnBox && evenDiffs(back, be, 49).length === 0,
       JSON.stringify({ box: back.box, back: back.back, focusOnBox: back.focusOnBox }));
+
+    // -- Social Security Starts At: 62, 67 or 70, for this table only.
+    check('same-age: the picker is named Social Security Starts At, offers 62, 67 and 70, starts on the 67 in Your Numbers and has its one line',
+      back.claimLabel === 'Social Security Starts At' && same(back.claims, ['62', '67', '70']) && back.claim === '67' && back.claim === String(EXAMPLE.claimAge)
+      && back.claimHint === '67 pays the full amount. 62 pays less and 70 pays more.', JSON.stringify({ label: back.claimLabel, claims: back.claims, claim: back.claim, hint: back.claimHint }));
+    // With the box left alone, the starting age is worked out again for each choice.
+    const starts = {};
+    for (const [age, b] of [['62', be62], ['70', be70], ['67', be]]) {
+      await page.click(`#claim-seg label:has(input[value="${age}"])`);
+      await settle(page);
+      const seen = await evenRead(page);
+      starts[age] = { box: seen.box, want: b.age, say: seen.say, sayOk: seen.say === evenSentence(b), hintOk: seen.hint === startHint(b), capOk: seen.cap === evenCaption(b, b.age), diffs: evenDiffs(seen, b, b.age), back: seen.back, claimHint: seen.claimHint };
+    }
+    check('same-age: the starting age follows the picker: 44 with Social Security at 62, 53 at 70 and 49 at 67',
+      starts['62'].box === '44' && starts['70'].box === '53' && starts['67'].box === '49' && Object.values(starts).every((x) => x.box === String(x.want) && x.sayOk && x.hintOk && x.capOk && x.diffs.length === 0 && !x.back),
+      JSON.stringify(starts));
+    check('same-age: the sentence at 62 reads "Around 44 the two are about the same, and from 45 staying moves ahead", and at 70 "Between 50 and 53"',
+      starts['62'].say === 'Stop between 34 and 36 and staying brings in more. From 37, leaving moves ahead. Around 44 the two are about the same, and from 45 staying moves ahead.'
+      && starts['70'].say === 'Stop between 34 and 36 and staying brings in more. From 37, leaving moves ahead. Between 50 and 53 the two are about the same, and from 54 staying moves ahead.'
+      && starts['67'].say === egSay, JSON.stringify([starts['62'].say, starts['70'].say]));
+    check('same-age: while the picker is off the age in Your Numbers, the line under it says which age Your Numbers has',
+      starts['62'].claimHint === '67 pays the full amount. 62 pays less and 70 pays more. Your Numbers has 67.' && starts['67'].claimHint === '67 pays the full amount. 62 pays less and 70 pays more.', JSON.stringify([starts['62'].claimHint, starts['67'].claimHint]));
+    // The same stop age, 49, at each of the three: the shared row and its label follow the choice.
+    await typeStop('48');   // a typed age, so the box does not move when the picker does
+    await typeStop('49');
+    const rowAt = {};
+    for (const [age, b] of [['62', be62], ['67', be], ['70', be70]]) {
+      await page.click(`#claim-seg label:has(input[value="${age}"])`);
+      await settle(page);
+      await typeStop('49');
+      const seen = await evenRead(page), row = sharedRow(seen);
+      rowAt[age] = { box: seen.box, label: row.label, stay: row.cells[0].amt, leave: row.cells[1].amt, ss: row.cells[1].parts.find((x) => /^Social Security/.test(x)) || '', since: row.cells[1].since, cap: seen.cap,
+        gaps: seen.rows.filter((r) => r.gap).map((r) => r.label), diffs: evenDiffs(seen, b, 49), sums: sums(seen), wantStay: usd(b.at(49).stay.at(b.at(49).sameAge).total), wantLeave: usd(b.at(49).leave.at(b.at(49).sameAge).total) };
+    }
+    const fullSS = be.at(49).leave.ss.monthly;
+    check('same-age: stopping at 49 with Social Security at 62, both columns are shown at 62, and Social Security is 70% of the full amount',
+      rowAt['62'].box === '49' && rowAt['62'].label === 'Each month at 62, when Social Security starts' && rowAt['62'].stay === rowAt['62'].wantStay && rowAt['62'].leave === rowAt['62'].wantLeave
+      && rowAt['62'].ss === `Social Security ${usd(fullSS * 0.70)}` && rowAt['62'].since === 'Pension since 60, Social Security since 62.' && be62.at(49).sameAge === 62
+      && same(rowAt['62'].gaps, ['Each month from 49 until the pension starts at 60', 'Each month from 60 until Social Security starts at 62']) && rowAt['62'].diffs.length === 0 && rowAt['62'].sums.length === 0
+      && rowAt['62'].cap === 'Today’s dollars. Social Security starts at 62 here. The plans below use the ages you set in Your Numbers and Step 2, with Social Security at 67.', JSON.stringify(rowAt['62']));
+    check('same-age: stopping at 49 with Social Security at 67, both columns are shown at 67: $1,845 beside $2,002, with the full $1,543',
+      rowAt['67'].label === 'Each month at 67, when Social Security starts' && rowAt['67'].stay === '$1,845' && rowAt['67'].leave === '$2,002' && rowAt['67'].ss === 'Social Security $1,543' && rowAt['67'].ss === `Social Security ${usd(fullSS)}`
+      && rowAt['67'].since === 'Pension since 60, Social Security since 67.' && rowAt['67'].diffs.length === 0 && rowAt['67'].sums.length === 0, JSON.stringify(rowAt['67']));
+    check('same-age: stopping at 49 with Social Security at 70, both columns are shown at 70, and Social Security is 124% of the full amount',
+      rowAt['70'].label === 'Each month at 70, when Social Security starts' && rowAt['70'].stay === rowAt['70'].wantStay && rowAt['70'].leave === rowAt['70'].wantLeave
+      && rowAt['70'].ss === `Social Security ${usd(fullSS * 1.24)}` && rowAt['70'].since === 'Pension since 60, Social Security since 70.' && be70.at(49).sameAge === 70
+      && same(rowAt['70'].gaps, ['Each month from 49 until the pension starts at 60', 'Each month from 60 until Social Security starts at 70']) && rowAt['70'].diffs.length === 0 && rowAt['70'].sums.length === 0, JSON.stringify(rowAt['70']));
+    // Picking the age in Your Numbers again goes back to following it, and the typed 49 is the start again, so no link.
+    await page.click('#claim-seg label:has(input[value="67"])');
+    await settle(page);
+    // An age in Your Numbers that is not 62, 67 or 70 is offered too, so the picker can start on it.
+    const at65 = { ...EXAMPLE, claimAge: 65 }, be65 = breakEven(at65);
+    await loadPlan('even-claim-65', at65);
+    const own65 = await evenRead(page);
+    check('same-age: with 65 in Your Numbers the picker offers 62, 65, 67 and 70 and starts on 65', same(own65.claims, ['62', '65', '67', '70']) && own65.claim === '65' && own65.box === String(be65.age)
+      && own65.cap === evenCaption(be65, be65.age) && /Social Security starts at 65, the age in Your Numbers\./.test(own65.cap) && evenDiffs(own65, be65, be65.age).length === 0, JSON.stringify({ claims: own65.claims, claim: own65.claim, cap: own65.cap }));
+    // A plan with no Social Security on either path at any stop age: no other work so far, and new work too small to earn a credit.
+    const noSS = { ...EXAMPLE, pastYears: 0, pastPay: 0, nextPayB: 1500 }, beNoSS = breakEven(noSS);
+    await loadPlan('even-no-ss', noSS);
+    const dry = await evenRead(page);
+    await page.click('#claim-seg label:has(input[value="62"])');
+    await settle(page);
+    const dry62 = await evenRead(page);
+    check('same-age: a plan with no Social Security on either path is labelled by the real reason, the pension, and the picker changes no amount',
+      beNoSS.list.every((r) => r.stay.ss.monthly === 0 && r.leave.ss.monthly === 0) && dry.box === String(beNoSS.age) && sharedRow(dry).label === 'Each month at 60, when the pension starts if you leave'
+      && same(sharedRow(dry).cells.map((c) => c.since), ['Pension since 55.', 'Pension since 60.']) && !dry.rows.some((r) => /Social Security/.test(r.label + JSON.stringify(r.cells)))
+      && dry.cap === 'Today’s dollars. No Social Security is owed on either path at this stop age. The plans below use the ages you set in Your Numbers and Step 2.'
+      && evenDiffs(dry, beNoSS, beNoSS.age).length === 0 && same(dry62.rows, dry.rows) && dry62.claim === '62', JSON.stringify({ box: dry.box, label: sharedRow(dry).label, cap: dry.cap }) + '\n' + evenDiffs(dry, beNoSS, beNoSS.age).join('\n'));
+    await loadPlan('even-example-again', EXAMPLE, true);
     // A new leaving date moves the range, and a what-if age that falls outside it is dropped.
     await typeStop('36');
     const later = { ...EXAMPLE, leaveIn: 10 }, beLater = breakEven(later);
@@ -2246,7 +2396,7 @@ try {
     await page.press('Tab');
     await settle(page);
     const shifted = await evenRead(page);
-    check('break-even: leaving in 10 years moves the range to 41 through 70 and drops a what-if of 36',
+    check('same-age: leaving in 10 years moves the range to 41 through 70 and drops a what-if of 36',
       shifted.min === '41' && shifted.hint === startHint(beLater) && /Any age from 41 to 70\.$/.test(shifted.hint) && shifted.box === String(beLater.age) && !shifted.back && evenDiffs(shifted, beLater, beLater.age).length === 0,
       JSON.stringify({ min: shifted.min, hint: shifted.hint, box: shifted.box, want: beLater.age, back: shifted.back }));
 
@@ -2256,7 +2406,7 @@ try {
     const nearData = { ...EXAMPLE, retireAge: 40 }, beNear = breakEven(nearData);
     await loadPlan('even-ruler-40', nearData);
     const near = await evenRead(page);
-    check('break-even: with two switches and the ruler at 40 the box starts at 36, just before the nearer one',
+    check('same-age: with two switches and the ruler at 40 the box starts at 36, just before the nearer one',
       same(beNear.switches, [37, 50]) && beNear.age === 36 && near.box === '36' && near.say === egSay && near.hint === 'Starts at 36, the year before leaving moves ahead. Any age from 34 to 70.' && !near.back && evenDiffs(near, beNear, 36).length === 0,
       `box "${near.box}", calc.js says switches at ${beNear.switches.join(', ')} and a start at ${beNear.age}; hint "${near.hint}"`);
     // Three years along the ruler, at 43, the switch at 50 is the nearer (49 is 6 away, 36 is 7), and the box follows.
@@ -2264,23 +2414,23 @@ try {
     for (let i = 0; i < 3; i++) await page.press('ArrowRight');
     await settle(page);
     const swung = await evenRead(page), beSwung = breakEven({ ...EXAMPLE, retireAge: 43 });
-    check('break-even: moving the ruler to 43 moves the start to 49, the switch now nearer', beSwung.age === 49 && swung.box === '49' && swung.hint === startHint(beSwung) && !swung.back && evenDiffs(swung, beSwung, 49).length === 0,
+    check('same-age: moving the ruler to 43 moves the start to 49, the switch now nearer', beSwung.age === 49 && swung.box === '49' && swung.hint === startHint(beSwung) && !swung.back && evenDiffs(swung, beSwung, 49).length === 0,
       `box "${swung.box}", calc.js says ${beSwung.age}; hint "${swung.hint}"`);
 
-    // -- A switch with no close age in between: straight from one leader to the other.
+    // -- A close stretch of several ages before a switch.
     const flipData = { ...EXAMPLE, nextPayB: 90000 }, beFlip = breakEven(flipData);
     await loadPlan('even-flip', flipData);
     const flip = await evenRead(page);
-    check('break-even: with no close age at a switch the sentence goes straight from one leader to the other, and the box starts just before the switch',
-      same(beFlip.ranges.map((g) => g.side), ['stay', 'leave', 'stay']) && same(beFlip.switches, [37, 50]) && flip.box === '49' && beFlip.age === 49 && beFlip.at(49).side === 'leave'
-      && flip.say === 'Stop between 34 and 36 and staying brings in more. From 37, leaving moves ahead. At 50, staying moves ahead with a full pension.' && flip.say === evenSentence(beFlip)
-      && flip.hint === startHint(beFlip) && !flip.back && evenDiffs(flip, beFlip, 49).length === 0,
+    check('same-age: a close stretch of several ages before a switch is named as one stretch, and the box starts on its last age',
+      same(beFlip.ranges.map((g) => g.side), ['stay', 'leave', 'same', 'stay']) && same(beFlip.switches, [37, 53]) && flip.box === '52' && beFlip.age === 52 && beFlip.at(52).side === 'same'
+      && flip.say === 'Stop between 34 and 36 and staying brings in more. From 37, leaving moves ahead. Between 50 and 52 the two are about the same, and from 53 staying moves ahead.' && flip.say === evenSentence(beFlip)
+      && flip.hint === startHint(beFlip) && !flip.back && evenDiffs(flip, beFlip, 52).length === 0,
       `box "${flip.box}", calc.js says ranges ${JSON.stringify(beFlip.ranges)} and a start at ${beFlip.age}\n"${flip.say}"`);
     // One switch, with a close age just before it.
     const oneData = { ...EXAMPLE, pastYears: 12, pastPay: 30000, leaveIn: 4 }, beOne = breakEven(oneData);
     await loadPlan('even-one-switch', oneData);
     const one = await evenRead(page);
-    check('break-even: one switch: "Stop between 35 and 43 and leaving brings in more. Around 44 the two are about the same, and from 45 staying moves ahead."',
+    check('same-age: one switch: "Stop between 35 and 43 and leaving brings in more. Around 44 the two are about the same, and from 45 staying moves ahead."',
       same(beOne.switches, [45]) && beOne.age === 44 && one.box === '44' && one.say === 'Stop between 35 and 43 and leaving brings in more. Around 44 the two are about the same, and from 45 staying moves ahead.'
       && one.say === evenSentence(beOne) && one.hint === 'Starts at 44, the year before staying moves ahead. Any age from 35 to 70.' && evenDiffs(one, beOne, 44).length === 0,
       `box "${one.box}", calc.js says ranges ${JSON.stringify(beOne.ranges)} and a start at ${beOne.age}\n"${one.say}"`);
@@ -2288,7 +2438,7 @@ try {
     const onceData = { ...EXAMPLE, pastYears: 10 }, beOnce = breakEven(onceData);
     await loadPlan('even-once', onceData);
     const once = await evenRead(page);
-    check('break-even: a close stretch at the start is not a switch, and two close ages are named as one stretch',
+    check('same-age: a close stretch at the start is not a switch, and two close ages are named as one stretch',
       same(beOnce.ranges.map((g) => g.side), ['same', 'leave', 'same', 'stay']) && same(beOnce.switches, [50]) && once.box === '49' && beOnce.age === 49
       && once.say === 'Around 34 the two are about the same, and from 35 leaving moves ahead. Between 48 and 49 the two are about the same, and at 50 staying moves ahead with a full pension.'
       && once.say === evenSentence(beOnce) && evenDiffs(once, beOnce, 49).length === 0,
@@ -2300,17 +2450,17 @@ try {
     const reviewerData = { ...EXAMPLE, birthYear: 1995, entryYear: 2017, entryMonth: 8, service: 9, salary: 54000, leaveIn: 0, nextPayB: 65000, pastYears: 4, pastPay: 9000 }, beRev = breakEven(reviewerData);
     await loadPlan('even-reviewer', reviewerData);
     const rev = await evenRead(page);
-    check('break-even: the teacher reviewer\'s plan (year 9, hired 2017, $54,000) opens on 48, not on 32',
-      rev.box === '48' && rev.box !== '32' && beRev.age === 48 && beRev.min === 32 && beRev.at(32).side === 'stay' && beRev.at(32).diff === 44 && beRev.at(48).side === 'same' && same(beRev.switches, [37, 49])
-      && rev.say === 'Stop between 32 and 36 and staying brings in more. From 37, leaving moves ahead. Around 48 the two are about the same, and at 49 staying moves ahead with a full pension.' && rev.say === evenSentence(beRev)
+    check('same-age: the teacher reviewer\'s plan (year 9, hired 2017, $54,000) opens on 48, not on 32',
+      rev.box === '48' && rev.box !== '32' && beRev.age === 48 && beRev.min === 32 && beRev.at(32).side === 'stay' && beRev.at(32).diff === 44 && same(beRev.switches, [37, 49])
+      && rev.say === 'Stop between 32 and 36 and staying brings in more. From 37, leaving moves ahead. At 49, staying moves ahead with a full pension.' && rev.say === evenSentence(beRev)
       && rev.hint === 'Starts at 48, the year before staying moves ahead. Any age from 32 to 70.' && rev.cols[1].how === 'Leave now, then new work until 48' && evenDiffs(rev, beRev, 48).length === 0,
-      `box "${rev.box}", calc.js says switches at ${beRev.switches.join(', ')} and a start at ${beRev.age}; at 32 ${beRev.at(32).side} by ${beRev.at(32).diff}\n"${rev.say}"`);
+      `box "${rev.box}", calc.js says switches at ${beRev.switches.join(', ')} and a start at ${beRev.age}; at 32 ${beRev.at(32).side} by ${beRev.at(32).diff}\n"${rev.say}"\n${evenDiffs(rev, beRev, 48).join('\n')}`);
 
     // -- The lead never switches: the box starts at the ruler's age and follows the ruler.
     const noneData = { ...EXAMPLE, nextPayB: 12000 }, beNone = breakEven(noneData);
     await loadPlan('even-none', noneData);
     const none = await evenRead(page);
-    check('break-even: a plan with no switch opens on the ruler\'s age, 55, and the sentence says staying brings in more at every age',
+    check('same-age: a plan with no switch opens on the ruler\'s age, 55, and the sentence says staying brings in more at every age',
       beNone.switches.length === 0 && same(beNone.ranges, [{ side: 'stay', from: 34, to: 70 }]) && none.box === '55' && none.box === String(noneData.retireAge) && beNone.age === 55
       && none.say === 'Staying brings in more at every stop age from 34 to 70.' && none.say === evenSentence(beNone) && !none.back && evenDiffs(none, beNone, 55).length === 0
       && none.hint === 'Starts at 55, the age on the ruler. Any age from 34 to 70.',
@@ -2321,20 +2471,20 @@ try {
     const follows = await evenRead(page);
     await typeStop('40');
     const own = await evenRead(page);
-    check('break-even: with no switch the box follows the ruler to 56, and a typed age shows a link back to that age', follows.box === '56' && !follows.back && own.box === '40' && own.back === 'Back to 56',
+    check('same-age: with no switch the box follows the ruler to 56, and a typed age shows a link back to that age', follows.box === '56' && !follows.back && own.box === '40' && own.back === 'Back to 56',
       JSON.stringify({ afterRuler: follows.box, typed: own.box, back: own.back }));
     await loadPlan('even-none-high', { ...noneData, retireAge: 75 });
     const high = await evenRead(page);
     await loadPlan('even-none-low', { ...noneData, retireAge: 31 });
     const lowRuler = await evenRead(page);
-    check('break-even: a ruler age outside the range starts the box at the nearest end, 70 or 34, and the line beside it says so',
+    check('same-age: a ruler age outside the range starts the box at the nearest end, 70 or 34, and the line beside it says so',
       high.box === '70' && lowRuler.box === '34' && high.hint === 'Starts at 70, the age nearest the ruler. Any age from 34 to 70.' && lowRuler.hint === 'Starts at 34, the age nearest the ruler. Any age from 34 to 70.',
       JSON.stringify({ rulerAt75: high.box, rulerAt31: lowRuler.box, hint75: high.hint, hint31: lowRuler.hint }));
     // The two come within 5% without the lead changing hands: that is not a switch, so the box is still at the ruler's age.
-    const touchData = { ...EXAMPLE, birthYear: new Date().getFullYear() - 45, entryYear: 2006, service: 20, salary: 65000, retireAge: 57, leaveIn: 2, nextPayB: 70000 }, beTouch = breakEven(touchData);
+    const touchData = { ...EXAMPLE, birthYear: new Date().getFullYear() - 45, entryYear: 2006, service: 20, salary: 65000, retireAge: 57, leaveIn: 2, nextPayB: 50000 }, beTouch = breakEven(touchData);
     await loadPlan('even-touch', touchData);
     const touch = await evenRead(page);
-    check('break-even: when the two come close and the same path brings in more again, there is no switch and the box starts at the ruler\'s age',
+    check('same-age: when the two come close and the same path brings in more again, there is no switch and the box starts at the ruler\'s age',
       same(beTouch.ranges.map((g) => g.side), ['stay', 'same', 'stay']) && beTouch.switches.length === 0 && touch.box === '57' && beTouch.age === 57
       && touch.say === 'Stop between 48 and 50 and staying brings in more. Around 51 the two are about the same, and from 52 staying brings in more again.' && touch.say === evenSentence(beTouch)
       && touch.hint === 'Starts at 57, the age on the ruler. Any age from 48 to 70.' && evenDiffs(touch, beTouch, 57).length === 0,
@@ -2343,7 +2493,7 @@ try {
     const leaveData = { ...EXAMPLE, birthYear: new Date().getFullYear() - 58, entryYear: 2021, service: 5, salary: 30000, leaveIn: 1, nextPayB: 184000, pastYears: 12, pastPay: 20000, retireAge: 66 }, beLeave = breakEven(leaveData);
     await loadPlan('even-leave', leaveData);
     const leaveAll = await evenRead(page);
-    check('break-even: when leaving brings in more at every age the sentence says that, and the box is at the ruler\'s age',
+    check('same-age: when leaving brings in more at every age the sentence says that, and the box is at the ruler\'s age',
       same(beLeave.ranges, [{ side: 'leave', from: beLeave.min, to: 70 }]) && leaveAll.say === `Leaving brings in more at every stop age from ${beLeave.min} to 70.` && leaveAll.box === '66' && beLeave.age === 66 && evenDiffs(leaveAll, beLeave, 66).length === 0,
       `calc.js says ranges ${JSON.stringify(beLeave.ranges)}\n"${leaveAll.say}"\n${evenDiffs(leaveAll, beLeave, beLeave.age).join('\n')}`);
 
@@ -2369,12 +2519,12 @@ try {
       if (/NaN|undefined|Infinity|\$-|null/.test(text)) bad.push('a broken amount in the text');
       if (bad.length) otherBad.push(`${name}: ${bad.join('; ')}\n   "${seen.say}"`);
     }
-    check('break-even: five other teachers, where the box, the range and every cell match calc.js and the parts add up', otherBad.length === 0, otherBad.join('\n'));
+    check('same-age: five other teachers, where the box, the range and every cell match calc.js and the parts add up', otherBad.length === 0, otherBad.join('\n'));
     // Staying means teaching until the stop age and then stopping, even when Plan A has work after teaching.
     const workA = { ...EXAMPLE, nextPayA: 30000, workUntilA: 62 }, beA = breakEven(workA);
     await loadPlan('even-work-a', workA);
     const stayOnly = await evenRead(page);
-    check('break-even: the Stay column stops work at the stop age, even when Plan A has work after teaching',
+    check('same-age: the Stay column stops work at the stop age, even when Plan A has work after teaching',
       stayOnly.rows[0].cells[0].text === `${beA.at(beA.age).stay.pension.service} teaching` && beA.at(beA.age).stay.hasNext === false && beA.at(beA.age).stay.stopAge === beA.age && evenDiffs(stayOnly, beA, beA.age).length === 0,
       JSON.stringify(stayOnly.rows[0].cells) + '\n' + evenDiffs(stayOnly, beA, beA.age).join('\n'));
 
@@ -2392,17 +2542,17 @@ try {
       const seen = await evenRead(page);
       if (seen.shown || seen.need !== line) needBad.push(`${name}: comparison shown ${seen.shown}, line "${seen.need}"`);
     }
-    check('break-even: with no new-job pay, no leaving date, $0 of new work or a leaving age past 69, it is hidden and one line says what it needs', needBad.length === 0, needBad.join('\n'));
+    check('same-age: with no new-job pay, no leaving date, $0 of new work or a leaving age past 69, it is hidden and one line says what it needs', needBad.length === 0, needBad.join('\n'));
     await page.click('#btn-new');
     await settle(page);
     if (await confirmOpen(page)) { await page.click('#confirm-go'); await settle(page); }
     await page.click('.stepbtn[data-step="2"]');
     await settle(page);
     const blank = await evenRead(page);
-    check('break-even: on a blank plan it is hidden and the line asks for Step 1', !blank.shown && blank.need === what + 'appears here once Step 1 is filled in.', JSON.stringify({ shown: blank.shown, need: blank.need }));
-    check('break-even: no page errors', page.errors.length === 0, page.errors.join('\n'));
+    check('same-age: on a blank plan it is hidden and the line asks for Step 1', !blank.shown && blank.need === what + 'appears here once Step 1 is filled in.', JSON.stringify({ shown: blank.shown, need: blank.need }));
+    check('same-age: no page errors', page.errors.length === 0, page.errors.join('\n'));
     const online = page.requests.filter((r) => /^(https?|wss?|ftp):/i.test(r.url));
-    check('break-even: the page made no network requests', online.length === 0, online.map((r) => r.url).join('\n'));
+    check('same-age: the page made no network requests', online.length === 0, online.map((r) => r.url).join('\n'));
     await page.close();
 
     // -- A phone: the label takes its own line, the two amounts sit side by side, and nothing scrolls sideways.
@@ -2422,11 +2572,12 @@ try {
           return label.bottom <= a.top + 0.5 && Math.abs(a.top - b.top) < 1 && a.right <= b.left && Math.abs(a.width - b.width) < 1;
         });
         const table = document.getElementById('even-table'), stepper = document.querySelector('#s2-even .stepper').getBoundingClientRect();
-        return { extra: root.scrollWidth - root.clientWidth, out, stacked: rows.every(Boolean), rows: rows.length, tableScrolls: table.scrollWidth - table.clientWidth, tapHeight: Math.round(stepper.height) };
+        return { extra: root.scrollWidth - root.clientWidth, out, stacked: rows.every(Boolean), rows: rows.length, tableScrolls: table.scrollWidth - table.clientWidth, tapHeight: Math.round(stepper.height),
+          pickHeight: Math.round(document.querySelector('#claim-seg label').getBoundingClientRect().height) };
       });
-      check(`break-even at ${width} wide: nothing scrolls sideways, each label sits over two amounts side by side, and the buttons are 44px tall`,
-        fit.extra <= 0 && fit.out.length === 0 && fit.stacked && fit.rows === 6 && fit.tapHeight >= 44, JSON.stringify(fit));
-      if (phone.errors.length) check(`break-even at ${width} wide: no page errors`, false, phone.errors.join('\n'));
+      check(`same-age at ${width} wide: nothing scrolls sideways, each label sits over two amounts side by side, and the buttons and the picker are 44px tall`,
+        fit.extra <= 0 && fit.out.length === 0 && fit.stacked && fit.rows === 7 && fit.tapHeight >= 44 && fit.pickHeight >= 44, JSON.stringify(fit));
+      if (phone.errors.length) check(`same-age at ${width} wide: no page errors`, false, phone.errors.join('\n'));
       await phone.close();
     }
 
@@ -2441,15 +2592,17 @@ try {
       const tds = [...table.querySelectorAll('tbody td')].map(flat);
       return { gridRole: grid.getAttribute('role'), named: !!document.getElementById(grid.getAttribute('aria-labelledby')), rows: roles('row'), colHeads: roles('columnheader'), rowHeads: roles('rowheader'), cellCount: roles('cell'),
         closed: !fig.querySelector('details').open, summary: flat(fig.querySelector('summary')), caption: flat(table.querySelector('caption')), heads: [...table.querySelectorAll('thead th')].map(flat),
-        rowNames: [...table.querySelectorAll('tbody th')].map(flat), labels: [...grid.querySelectorAll('.even__label')].map(flat),
+        rowNames: [...table.querySelectorAll('tbody th')].map(flat),
+        labels: [...grid.querySelectorAll('.even__label')].map((n) => { const both = n.querySelector('.even__both'); return n.firstChild.textContent.trim() + (both ? '. ' + flat(both) : ''); }),
         // Every figure and phrase in a cell of the comparison must be in the matching cell of the table view.
         lost: cells.map((bits, i) => bits.filter((b) => !tds[i + 2].toLowerCase().includes(b.replace(/\.$/, '').toLowerCase()))).flat() };
     });
-    check('break-even: the comparison is marked up as a table for screen readers: 7 rows, 3 column heads, 6 row heads and 12 cells',
-      tv.gridRole === 'table' && tv.named && tv.rows === 7 && tv.colHeads === 3 && tv.rowHeads === 6 && tv.cellCount === 12, JSON.stringify(tv));
-    check('break-even: Table View holds the same rows and every amount, with the stop age in its caption',
+    check('same-age: the comparison is marked up as a table for screen readers: 8 rows, 3 column heads, 7 row heads and 14 cells',
+      tv.gridRole === 'table' && tv.named && tv.rows === 8 && tv.colHeads === 3 && tv.rowHeads === 7 && tv.cellCount === 14, JSON.stringify(tv));
+    check('same-age: Table View holds the same rows and every amount, with the stop age in its caption',
       tv.closed && tv.summary === 'Table View' && same(tv.heads, ['What Is Compared', 'Stay Teaching', 'Leave For New Work']) && same(tv.rowNames, ['The path', ...tv.labels]) && tv.lost.length === 0
-      && tv.caption === 'Work stops at 49 in both columns. Today’s dollars. Social Security starts at 67. The plans below use the ages you set in Your Numbers and Step 2.', JSON.stringify(tv));
+      && tv.caption === 'Work stops at 49 in both columns. Today’s dollars. Social Security starts at 67, the age in Your Numbers. The plans below use the ages you set in Your Numbers and Step 2.'
+      && tv.rowNames[3] === 'Each month from 49 until the pension starts at 60. The same on both paths. Only savings pay until the pension starts at 60.', JSON.stringify(tv));
     await desk.emulateMedia({ media: 'print' });
     await settle(desk);
     const paper = await desk.evaluate(() => {
@@ -2459,16 +2612,16 @@ try {
         how: [...grid.querySelectorAll('.even__col span')].map((n) => n.textContent), inside: [...grid.querySelectorAll('.even__cell')].every((c) => c.getBoundingClientRect().right <= fig.right + 0.5) };
     });
     await desk.emulateMedia({});
-    check('break-even in print: the sentence, the table and the caption print, the stop age is in the column heads, and the box and Table View do not print',
+    check('same-age in print: the sentence, the table and the caption print, the stop age is in the column heads, and the box and Table View do not print',
       !paper.box && !paper.tableView && paper.grid && paper.say && paper.cap && paper.title && paper.inside && same(paper.how, ['Teach until 49', 'Teach until 33, then new work until 49']), JSON.stringify(paper));
-    check('break-even: no page errors on the laptop', desk.errors.length === 0, desk.errors.join('\n'));
+    check('same-age: no page errors on the laptop', desk.errors.length === 0, desk.errors.join('\n'));
     await desk.close();
 
     // -- The engine in the page is calc.js, byte for byte.
     const html = fs.readFileSync(PAGE_FILE, 'utf8'), calc = fs.readFileSync(path.resolve(here, '..', 'calc.js'), 'utf8');
     const open = '<script id="engine">\n', from = html.indexOf(open) + open.length, inlined = html.slice(from, html.indexOf('</script>', from));
-    check('break-even: the engine inside the page is calc.js, byte for byte', html.includes(open) && inlined === calc, `the page holds ${inlined.length} characters, calc.js ${calc.length}`);
-  } catch (err) { check('break-even: ran to the end', false, err.stack || err); }
+    check('same-age: the engine inside the page is calc.js, byte for byte', html.includes(open) && inlined === calc, `the page holds ${inlined.length} characters, calc.js ${calc.length}`);
+  } catch (err) { check('same-age: ran to the end', false, err.stack || err); }
 } finally {
   await browser.close();
   fs.rmSync(tmp, { recursive: true, force: true });
