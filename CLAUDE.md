@@ -1,6 +1,6 @@
 # Full Credit KY
 
-Kentucky PFM Challenge 2026 entry. One self-contained HTML file for Kentucky public school teachers in TRS. Team: Noah Emery, Noah Crider, Jackson Hall. Deadline Nov 20, 2026, 11:59 p.m. ET.
+Kentucky PFM Challenge 2026 entry. One self-contained HTML file for Kentucky public school teachers in TRS. Team: Noah Emery and Noah Crider. Deadline Nov 20, 2026, 11:59 p.m. ET.
 
 ## Hard Rules (Competition Pass/Fail)
 - Ship one file, `full-credit-ky.html`, that opens by double-click. Zero network requests: no CDN, web fonts, remote images or analytics.
