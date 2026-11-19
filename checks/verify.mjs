@@ -206,6 +206,42 @@ function wholeParts(x) {
   else if (out.pension) out.pension = total;
   return out;
 }
+// When a plan's income starts, as the page says it: the age every check has started, and whether one started earlier.
+const incomeStart = (e) => {
+  const first = [e.hasPension && e.pensionMonthly >= 0.5 ? e.drawAge : null, e.ss.monthly >= 0.5 ? e.claimAge : null, e.savingsMonthly >= 0.5 ? e.stopAge : null].filter((a) => a !== null);
+  return { age: e.allAge, none: !first.length, all: first.length > 0 && Math.min(...first) < e.allAge };
+};
+// The age the two plans as set are put side by side at: the later of the two ages at which each plan's last check has started.
+const sharedAge = (w) => Math.max(w.A.allAge, w.B.allAge);
+const listAnd = (a) => (a.length <= 1 ? a.join('') : a.length === 2 ? `${a[0]} and ${a[1]}` : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
+// Step 2's lead for two whole plans, up to the sentence about the TRS account that can follow it: both totals at the
+// shared age, the Leave total's parts at that age, when each plan's income starts, and what a pension that began earlier starts at.
+function leadWant(w) {
+  const { A, B } = w, at = sharedAge(w), xa = A.at(at), xb = B.at(at), parts = wholeParts(xb), earlier = B.hasPension && B.drawAge < at, stA = incomeStart(A), stB = incomeStart(B);
+  const named = (x) => [x.pension >= 0.5 && 'pension', x.ss >= 0.5 && 'Social Security', x.savings >= 0.5 && 'savings'].filter(Boolean), sa = named(xa), sb = named(xb);
+  const verb = (list) => (list.length === 1 && list[0] !== 'savings' ? 'brings' : 'bring'), leave = B.sepAge === A.age0 ? `Leave now, at ${B.sepAge},` : `Leave at ${B.sepAge}`;
+  const out = [sa.length ? `Stay until ${A.sepAge} and your ${listAnd(sa)} ${verb(sa)} in about ${usd(xa.total)} a month at age ${at}.` : `Stay until ${A.sepAge} and no monthly income has started by age ${at}.`,
+    sb.length ? `${leave} and your ${listAnd(sb)} ${verb(sb)} in about ${usd(xb.total)} a month at age ${at}.` : `${leave} and no monthly income has started by age ${at}.`];
+  const bits = [parts.pension > 0 && (earlier ? `a pension worth about ${usd(parts.pension)} by then` : `a pension of about ${usd(parts.pension)}`), parts.ss > 0 && `${usd(parts.ss)} of Social Security`, parts.savings > 0 && `${usd(parts.savings)} from savings`].filter(Boolean);
+  if (bits.length > 1) out.push(`That is ${listAnd(bits)}.`);
+  const start = (who, e, st) => `If you ${who}, ${st.all ? 'all of it starts' : 'the income starts'} at ${e.allAge}${e.allAge < at ? `, at about ${usd(e.primary.total)} a month` : ''}.`;
+  if (!stA.none) out.push(start('stay', A, stA));
+  if (!stB.none) out.push(start('leave', B, stB));
+  if (earlier) out.push(`The pension itself starts at about ${usd(B.pensionMonthly)} a month at ${B.drawAge}.`);
+  return out.join(' ');
+}
+// The lines on a first-screen card when both plans are whole: the amount at the shared age, when the income starts,
+// then the pension lines. The Leave card's one-more-year line, when it has one, comes after these.
+function cardWant(w, which) {
+  const e = which === 'A' ? w.A : w.B, at = sharedAge(w), st = incomeStart(e), lines = [`${usd(e.at(at).total)} a month at ${at}`];
+  if (!st.none) lines.push(st.all ? `All of it starts at ${e.allAge}.` : `Starts at ${e.allAge}.`);
+  const ss = which === 'B' && e.ss.monthly >= 0.5, work = e.hasNext ? 'your new work' : 'your other work', also = ss ? `, plus Social Security from ${work}` : '';
+  const none = !e.pension.vested ? 'A pension starts at 5 years of service credit.' : e.mode === 'cash' ? 'The account is taken as cash, so no pension is drawn.' : 'The account is rolled over, so no pension is drawn.';
+  if (!e.hasPension) lines.push((ss ? `Social Security from ${work}. ` : '') + none);
+  else if (e.drawAge < at) lines.push(`Pension ${usd(wholeParts(e.at(at)).pension)} a month by then${also}.`, `The pension starts at ${usd(e.pensionMonthly)} a month at ${e.drawAge}.`);
+  else lines.push(`Pension ${usd(e.pensionMonthly)} a month${e.drawAge > e.sepAge ? ` from ${e.drawAge}` : ''}${also}.`);
+  return lines;
+}
 const partLines = (x) => { const p = wholeParts(x); return [p.pension && `Pension ${usd(p.pension)}`, p.ss && `Social Security ${usd(p.ss)}`, p.savings && `Savings ${usd(p.savings)}`].filter(Boolean); };
 // The comparison as a teacher reads it: the box, the sentence, the column heads and every cell.
 const evenRead = (page) => page.evaluate(() => {
@@ -764,7 +800,9 @@ try {
           const thirty = miles.find((m) => m.startsWith('30 years')) || '';
           check(`${t.name}: a milestone reached after the age it names leaves that age out`, thirty.includes('at age 68') && thirty.endsWith('The career factor rises to 0.5% on every year.'), thirty);
           const lead = await page.evaluate(() => { document.querySelector('.stepbtn[data-step="2"]').click(); return document.getElementById('s2-lead').querySelector('.result').textContent; });
-          check(`${t.name}: the rollover lead gives the total first, then its parts at that age, then the account`, lead.endsWith(`Leave at 43 and your Social Security and savings bring in about ${usd(w.B.primary.total)} a month by age 67. That is ${usd(w.B.primary.ss)} of Social Security and ${usd(Math.round(w.B.primary.total) - Math.round(w.B.primary.ss))} from savings. Your TRS account, about ${usdRound(w.B.refundToday)}, rolls over to your own retirement account. It could pay about ${usd(w.B.potParts.rollover * 0.04 / 12)} a month from age 67.`), lead);
+          check(`${t.name}: the rollover lead gives both totals at one age, the Leave parts at that age, when each income starts, then the account`,
+            lead === `${leadWant(w)} Your TRS account, about ${usdRound(w.B.refundToday)}, rolls over to your own retirement account. It could pay about ${usd(w.B.potParts.rollover * 0.04 / 12)} a month from age 67.`
+            && lead.includes(`Leave at 43 and your Social Security and savings bring in about ${usd(w.B.at(sharedAge(w)).total)} a month at age ${sharedAge(w)}. That is `), lead);
         } },
       { name: 'cash refund after vesting', tier: 3, cash: true, data: { ...EXAMPLE, acctChoice: 'cash', plan: 'B' },
         extra: async (t, w) => {
@@ -772,7 +810,9 @@ try {
           const strip = await stripTiles(page);
           const notes = await page.evaluate(() => document.getElementById('s2-account-notes').textContent);
           const lead = await page.evaluate(() => { document.querySelector('.stepbtn[data-step="2"]').click(); return document.getElementById('s2-lead').querySelector('.result').textContent; });
-          check(`${t.name}: the cash lead gives the total first, then its parts at that age, then the account`, lead.endsWith(`Leave at 33 and your Social Security and savings bring in about ${usd(w.B.primary.total)} a month by age 67. That is ${usd(w.B.primary.ss)} of Social Security and ${usd(Math.round(w.B.primary.total) - Math.round(w.B.primary.ss))} from savings. Your TRS account, about ${usdRound(w.B.refundToday)}, comes to you as cash. About ${usdRound(w.B.cashLost)} of it goes to the 10% federal penalty and income tax.`), lead);
+          check(`${t.name}: the cash lead gives both totals at one age, the Leave parts at that age, when each income starts, then the account`,
+            lead === `${leadWant(w)} Your TRS account, about ${usdRound(w.B.refundToday)}, comes to you as cash. About ${usdRound(w.B.cashLost)} of it goes to the 10% federal penalty and income tax.`
+            && lead.includes(`Leave at 33 and your Social Security and savings bring in about ${usd(w.B.at(sharedAge(w)).total)} a month at age ${sharedAge(w)}. That is `), lead);
           check(`${t.name}: the plan has no pension and the page says a refund cannot be undone`,
             w.B.mode === 'cash' && strip.pension === '$0' && strip.pensionNote === 'none in this plan' && notes.includes('A Refund Cannot Be Undone'), JSON.stringify(strip));
           // Yellow belongs to the ruler and gold to savings, so a heads-up is ink and gray. It must still read as more than an ordinary note.
@@ -1728,31 +1768,33 @@ try {
     const w = workOut(EXAMPLE), eg = await cards();
     check('cards, the example: two cards sit side by side under the ruler and its age tab, on the first page of the book',
       eg.shown && eg.underNumber && eg.underRuler && eg.inBook && eg.stay.top === eg.leave.top && eg.stay.right < eg.leave.left, JSON.stringify(eg));
-    check('cards, the example: the Stay card gives the income once every check has started, then the pension',
-      eg.stay.title === 'Stay Until 55' && same(eg.stay.lines, [`${usd(w.A.primary.total)} a month from ${w.A.allAge}`, `Pension ${usd(w.A.pensionMonthly)} a month.`])
-      && same(eg.stay.lines, ['$3,529 a month from 55', 'Pension $3,342 a month.']), JSON.stringify(eg.stay));
+    check('cards, the example: the Stay card gives its income at 67, the age both plans have every check running, says it starts at 55, then the pension at 67 and what it starts at',
+      eg.stay.title === 'Stay Until 55' && same(eg.stay.lines, cardWant(w, 'A')) && sharedAge(w) === 67 && w.A.allAge === 55
+      && same(eg.stay.lines, ['$3,158 a month at 67', 'Starts at 55.', 'Pension $2,971 a month by then.', 'The pension starts at $3,342 a month at 55.']), JSON.stringify(eg.stay));
     const next = TG.pensionAt(w.s, w.B.sepAge + 1);
-    check('cards, the example: the Leave card gives the income once every check has started, then the pension as it is worth at that age, then what the pension starts at',
-      eg.leave.title === `Leave At ${w.B.sepAge}` && w.B.sepAge === new Date().getFullYear() - EXAMPLE.birthYear + 3 && eg.leave.lines[0] === `${usd(w.B.primary.total)} a month from ${w.B.allAge}`
-      && eg.leave.lines[1] === `Pension ${usd(w.B.primary.pension)} a month by then, plus Social Security from your new work.` && eg.leave.lines[2] === `The pension starts at ${usd(w.B.pensionMonthly)} a month at ${w.B.drawAge}.`
-      && same(eg.leave.lines.slice(0, 3), ['$3,026 a month from 67', 'Pension $328 a month by then, plus Social Security from your new work.', 'The pension starts at $351 a month at 60.'])
+    check('cards, the example: the Leave card gives its income at the same age, 67, says all of it starts at 67, then the pension as it is worth at that age and what it starts at',
+      eg.leave.title === `Leave At ${w.B.sepAge}` && w.B.sepAge === new Date().getFullYear() - EXAMPLE.birthYear + 3 && same(eg.leave.lines.slice(0, 4), cardWant(w, 'B'))
+      && same(eg.leave.lines.slice(0, 4), ['$3,026 a month at 67', 'All of it starts at 67.', 'Pension $328 a month by then, plus Social Security from your new work.', 'The pension starts at $351 a month at 60.'])
       && w.B.drawAge < w.B.allAge && w.B.primary.pension < w.B.pensionMonthly && w.B.hasNext && w.B.ss.monthly > 0, JSON.stringify(eg.leave));
+    check('cards, the example: both amounts are at one age, so they can be set side by side', /a month at 67$/.test(eg.stay.lines[0]) && /a month at 67$/.test(eg.leave.lines[0])
+      && eg.stay.lines[0] === `${usd(w.A.at(67).total)} a month at 67` && eg.leave.lines[0] === `${usd(w.B.at(67).total)} a month at 67`, JSON.stringify([eg.stay.lines[0], eg.leave.lines[0]]));
     check('cards, the example: one more year crosses a milestone, so the Leave card says what staying a year longer makes the pension, as Step 2\'s heads-up does',
-      eg.leave.lines.length === 4 && eg.leave.lines[3] === `Staying to ${w.B.sepAge + 1} makes the pension ${usd(next.monthly)}.` && next.monthly > w.B.pensionMonthly && (await headsUpB()), JSON.stringify(eg.leave));
+      eg.leave.lines.length === 5 && eg.leave.lines[4] === `Staying to ${w.B.sepAge + 1} makes the pension ${usd(next.monthly)}.` && next.monthly > w.B.pensionMonthly && (await headsUpB()), JSON.stringify(eg.leave));
     // Step 2's lead says the same two totals, total first and then the parts as they are at that same age, so they add
     // up. The pension and Social Security are the figures shown everywhere else; savings takes any dollar of rounding.
     const partsOf = (e) => { const x = e.primary, pension = Math.round(x.pension), ss = Math.round(x.ss); return { pension, ss, savings: Math.round(x.total) - pension - ss }; };
     // The Leave half of a lead: its total, and the dollar amounts in the "That is ..." sentence after it.
-    const leaveSum = (text) => { const m = text.match(/Leave (?:at \d+|now, at \d+,) and your [^$]* in about \$([\d,]+) a month (?:by|from) age \d+\. That is ([^.]*)\./);
+    const leaveSum = (text) => { const m = text.match(/Leave (?:at \d+|now, at \d+,) and your [^$]* in about \$([\d,]+) a month at age \d+\. That is ([^.]*)\./);
       return m ? { total: Number(m[1].replace(/,/g, '')), parts: (m[2].match(/\$[\d,]+/g) || []).map((d) => Number(d.replace(/[$,]/g, ''))), words: m[2] } : null; };
     const lead2 = flatLead(await stepText(page, 2));
-    const wantLead = `Stay until 55 and your pension and savings bring in about ${usd(w.A.primary.total)} a month from age 55. Leave at ${w.B.sepAge} and your pension, Social Security and savings bring in about ${usd(w.B.primary.total)} a month by age ${w.B.allAge}. That is a pension worth about ${usd(partsOf(w.B).pension)} by then, ${usd(partsOf(w.B).ss)} of Social Security and ${usd(partsOf(w.B).savings)} from savings. The pension itself starts at about ${usd(w.B.pensionMonthly)} a month at ${w.B.drawAge}.`;
-    check('step 2 lead, the example: the total comes first for each plan, then its parts at that age, then what the pension starts at', lead2.includes(wantLead)
-      && wantLead.includes('bring in about $3,529 a month from age 55.') && wantLead.endsWith('bring in about $3,026 a month by age 67. That is a pension worth about $328 by then, $2,359 of Social Security and $339 from savings. The pension itself starts at about $351 a month at 60.'), lead2.slice(0, 600));
+    const wantLead = leadWant(w);
+    check('step 2 lead, the example: both totals at 67, the Leave parts at that age, when each income starts, then what the pension starts at', lead2.includes(wantLead)
+      && wantLead === 'Stay until 55 and your pension and savings bring in about $3,158 a month at age 67. Leave at 33 and your pension, Social Security and savings bring in about $3,026 a month at age 67. That is a pension worth about $328 by then, $2,359 of Social Security and $339 from savings. If you stay, the income starts at 55, at about $3,529 a month. If you leave, all of it starts at 67. The pension itself starts at about $351 a month at 60.', lead2.slice(0, 700));
     const egSum = leaveSum(lead2);
     check('step 2 lead, the example: the three parts add up to the total, and the pension part is the one on the Leave card', !!egSum && egSum.parts.length === 3 && egSum.parts.reduce((a, b) => a + b, 0) === egSum.total && 328 + 2359 + 339 === 3026
-      && eg.leave.lines[1].startsWith(`Pension ${usd(egSum.parts[0])} a month by then`), JSON.stringify(egSum));
-    check('step 2 lead, the example: its totals are the ones on the two cards', eg.stay.lines[0] === `${usd(w.A.primary.total)} a month from 55` && eg.leave.lines[0] === `${usd(w.B.primary.total)} a month from ${w.B.allAge}`);
+      && eg.leave.lines[2].startsWith(`Pension ${usd(egSum.parts[0])} a month by then`), JSON.stringify(egSum));
+    check('step 2 lead, the example: its totals are the ones on the two cards, at the same age', eg.stay.lines[0] === `${usd(w.A.at(67).total)} a month at 67` && eg.leave.lines[0] === `${usd(w.B.at(67).total)} a month at 67`
+      && lead2.includes(`in about ${usd(w.A.at(67).total)} a month at age 67.`) && lead2.includes(`in about ${usd(w.B.at(67).total)} a month at age 67.`), JSON.stringify([eg.stay.lines[0], eg.leave.lines[0]]));
     await page.click('.stepbtn[data-step="1"]');
     await page.evaluate(() => window.scrollTo(0, 0));
     await settle(page);
@@ -1762,8 +1804,8 @@ try {
     await page.press('ArrowRight');
     await settle(page);
     const moved = await cards(), w56 = workOut({ ...EXAMPLE, retireAge: 56 });
-    check('cards: the Stay card follows the ruler, and the Leave card does not move', moved.stay.title === 'Stay Until 56' && moved.stay.lines[0] === `${usd(w56.A.primary.total)} a month from ${w56.A.allAge}`
-      && moved.stay.lines[1] === `Pension ${usd(w56.A.pensionMonthly)} a month.` && same(moved.leave.lines, eg.leave.lines), JSON.stringify(moved));
+    check('cards: the Stay card follows the ruler, and the Leave card does not move', moved.stay.title === 'Stay Until 56' && same(moved.stay.lines, cardWant(w56, 'A')) && moved.stay.lines[1] === 'Starts at 56.'
+      && moved.stay.lines[0] !== eg.stay.lines[0] && same(moved.leave.lines, eg.leave.lines), JSON.stringify(moved));
     await page.press('ArrowLeft');
     await settle(page);
     // The link goes to Step 2.
@@ -1776,8 +1818,7 @@ try {
     // A year that crosses no milestone: leaving with 11 years. No line on the card, and no heads-up in Step 2.
     const wPlain = await loadPlan('cards-plain', { ...EXAMPLE, leaveIn: 4 }), plain = await cards();
     check('cards, no milestone in the next year: the Leave card has no one-more-year line, and Step 2 has no heads-up for Plan B',
-      plain.leave.title === `Leave At ${wPlain.B.sepAge}` && plain.leave.lines.length === 3 && !plain.leave.lines.some((l) => /Staying to/.test(l)) && !(await headsUpB())
-      && plain.leave.lines[0] === `${usd(wPlain.B.primary.total)} a month from ${wPlain.B.allAge}`, JSON.stringify(plain.leave));
+      plain.leave.title === `Leave At ${wPlain.B.sepAge}` && same(plain.leave.lines, cardWant(wPlain, 'B')) && !plain.leave.lines.some((l) => /Staying to/.test(l)) && !(await headsUpB()), JSON.stringify(plain.leave));
     check('cards, a teacher\'s own plan: no Example tag on either card', !plain.stay.tag && !plain.leave.tag, JSON.stringify(plain));
 
     // Plan B with no pay entered: the pension only, with the line that asks for the new job.
@@ -1785,7 +1826,9 @@ try {
     check('cards, no new-job pay yet: the Leave card shows the pension only and says so',
       open.leave.title === `Leave At ${wOpen.B.sepAge}` && open.leave.lines[0] === `${usd(wOpen.B.pensionMonthly)} a month from ${wOpen.B.drawAge}` && open.leave.lines[0] === '$351 a month from 60'
       && open.leave.lines[1] === 'Pension only. Add your new job in Step 2 to see the full picture.' && !open.leave.lines.some((l) => /Social Security/.test(l))
-      && open.leave.lines[2] === `Staying to ${wOpen.B.sepAge + 1} makes the pension ${usd(next.monthly)}.` && same(open.stay.lines, eg.stay.lines), JSON.stringify(open.leave));
+      && open.leave.lines[2] === `Staying to ${wOpen.B.sepAge + 1} makes the pension ${usd(next.monthly)}.`
+      // With no whole Leave plan there is no second amount to set beside it, so the Stay card keeps its own age.
+      && same(open.stay.lines, ['$3,529 a month from 55', 'Pension $3,342 a month.']), JSON.stringify(open));
     // Under 5 years at leaving and no pay yet: no pension to show, and the year that reaches 5 is named.
     const young = { ...EXAMPLE, entryYear: new Date().getFullYear() - 1, service: 1, nextPayB: null }, wYoung = await loadPlan('cards-young', young), early = await cards();
     const vests = TG.pensionAt(wYoung.s, wYoung.B.sepAge + 1);
@@ -1795,12 +1838,13 @@ try {
     // No new work at all (0 entered): the plan is whole, and Social Security is not put down to a new job.
     const wZero = await loadPlan('cards-zero', { ...EXAMPLE, nextPayB: 0 }), zero = await cards();
     check('cards, 0 entered for new work: the Leave card totals the plan and does not speak of a new job',
-      zero.leave.lines[0] === `${usd(wZero.B.primary.total)} a month from ${wZero.B.allAge}` && zero.leave.lines[1] === `Pension ${usd(wZero.B.pensionMonthly)} a month from ${wZero.B.drawAge}.` && !/new work|new job/.test(zero.leave.lines.join(' ')), JSON.stringify(zero.leave));
+      same(zero.leave.lines.slice(0, cardWant(wZero, 'B').length), cardWant(wZero, 'B')) && zero.leave.lines[0] === `${usd(wZero.B.at(sharedAge(wZero)).total)} a month at ${sharedAge(wZero)}`
+      && zero.leave.lines.includes(`Pension ${usd(wZero.B.pensionMonthly)} a month from ${wZero.B.drawAge}.`) && !/new work|new job/.test(zero.leave.lines.join(' ')), JSON.stringify(zero.leave));
     const leadZero = flatLead(await stepText(page, 2));
     const zeroSum = leaveSum(leadZero);
     check('step 2 lead, 0 entered for new work: the total, then the pension and savings that make it up, with no Social Security and no second pension figure',
-      leadZero.includes(`Leave at ${wZero.B.sepAge} and your pension and savings bring in about ${usd(wZero.B.primary.total)} a month by age ${wZero.B.allAge}. That is a pension of about ${usd(partsOf(wZero.B).pension)} and ${usd(partsOf(wZero.B).savings)} from savings.`)
-      && wZero.B.drawAge === wZero.B.allAge && !/The pension itself starts/.test(leadZero) && !!zeroSum && !/Social Security/.test(zeroSum.words) && zeroSum.parts.reduce((a, b) => a + b, 0) === zeroSum.total, leadZero.slice(0, 400));
+      leadZero.includes(leadWant(wZero)) && leadZero.includes(`Leave at ${wZero.B.sepAge} and your pension and savings bring in about ${usd(wZero.B.at(sharedAge(wZero)).total)} a month at age ${sharedAge(wZero)}. That is a pension of about ${usd(wholeParts(wZero.B.at(sharedAge(wZero))).pension)} and ${usd(wholeParts(wZero.B.at(sharedAge(wZero))).savings)} from savings.`)
+      && wZero.B.drawAge === sharedAge(wZero) && !/The pension itself starts/.test(leadZero) && !!zeroSum && !/Social Security/.test(zeroSum.words) && zeroSum.parts.reduce((a, b) => a + b, 0) === zeroSum.total, leadZero.slice(0, 500));
     check('cards, 0 entered for new work: the pension starts when the total does, so the card gives it once', zero.leave.lines.filter((l) => /^Pension|pension starts/.test(l)).length === 1, JSON.stringify(zero.leave));
     await page.click('.stepbtn[data-step="1"]');
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -1809,14 +1853,15 @@ try {
     const sums = [];
     for (const [name, change] of [['salary 47,300', { salary: 47300 }], ['salary 58,900, new work 51,700', { salary: 58900, nextPayB: 51700 }], ['salary 71,250, saving 135', { salary: 71250, monthly: 135 }],
       ['new work 30,000', { nextPayB: 30000 }], ['claiming at 62', { claimAge: 62 }], ['no savings', { balance: 0, monthly: 0 }], ['no savings, no new work', { balance: 0, monthly: 0, nextPayB: 0 }], ['cash', { acctChoice: 'cash' }], ['rollover', { acctChoice: 'rollover' }]]) {
-      const wp = await loadPlan('sum-plan', { ...EXAMPLE, ...change }), text = flatLead(await stepText(page, 2)), got = leaveSum(text), named = sourcesOf(wp.B.primary);
-      const wantParts = [partsOf(wp.B).pension, partsOf(wp.B).ss, partsOf(wp.B).savings].filter((n, i) => [wp.B.primary.pension, wp.B.primary.ss, wp.B.primary.savings][i] >= 0.5);
+      const wp = await loadPlan('sum-plan', { ...EXAMPLE, ...change }), text = flatLead(await stepText(page, 2)), got = leaveSum(text), xb = wp.B.at(sharedAge(wp)), named = sourcesOf(xb), whole = wholeParts(xb);
+      const wantParts = [whole.pension, whole.ss, whole.savings].filter((n, i) => [xb.pension, xb.ss, xb.savings][i] >= 0.5);
+      if (!text.includes(leadWant(wp))) sums.push(`${name}: the lead is not "${leadWant(wp)}" but "${text.slice(0, 500)}"`);
       if (named < 2) { if (got) sums.push(`${name}: one source, so no parts were expected, but the lead says "${got.words}"`); continue; }
-      if (!got || got.total !== Math.round(wp.B.primary.total) || got.parts.reduce((a, b) => a + b, 0) !== got.total || !same(got.parts, wantParts) || /\$0 /.test(got.words)) sums.push(`${name}: ${got ? JSON.stringify(got) : 'no parts sentence found in: ' + text.slice(0, 300)} (wanted ${JSON.stringify(wantParts)} for ${Math.round(wp.B.primary.total)})`);
+      if (!got || got.total !== Math.round(xb.total) || got.parts.reduce((a, b) => a + b, 0) !== got.total || !same(got.parts, wantParts) || /\$0 /.test(got.words)) sums.push(`${name}: ${got ? JSON.stringify(got) : 'no parts sentence found in: ' + text.slice(0, 300)} (wanted ${JSON.stringify(wantParts)} for ${Math.round(xb.total)})`);
       // The pension keeps one figure per age: the part at the later age here, and its starting amount in the last sentence.
-      if (wp.B.hasPension && wp.B.drawAge < wp.B.allAge && !text.includes(`The pension itself starts at about ${usd(wp.B.pensionMonthly)} a month at ${wp.B.drawAge}.`)) sums.push(`${name}: the sentence on what the pension starts at is not there`);
+      if (wp.B.hasPension && wp.B.drawAge < sharedAge(wp) && !text.includes(`The pension itself starts at about ${usd(wp.B.pensionMonthly)} a month at ${wp.B.drawAge}.`)) sums.push(`${name}: the sentence on what the pension starts at is not there`);
     }
-    check('step 2 lead: for nine other plans the parts named add up to the total to the dollar, and a part that is $0 is left out', sums.length === 0, sums.join('\n'));
+    check('step 2 lead: for nine other plans both totals are at one age, the parts named add up to the Leave total to the dollar, and a part that is $0 is left out', sums.length === 0, sums.join('\n'));
     await page.click('.stepbtn[data-step="1"]');
     await page.evaluate(() => window.scrollTo(0, 0));
     await settle(page);

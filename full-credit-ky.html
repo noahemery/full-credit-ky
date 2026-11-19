@@ -3183,7 +3183,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
   /* The first page of the book: the big number, its sentence, and the ruler that sets the age. */
   /* The two cards under the big number: staying until the age on the ruler, beside leaving at the age set in Step 2.
      Each leads with the monthly income once every check has started, then says what it is made of. */
-  function pathBig(amount, age) { return el('p', { class: 'path__big' }, [el('b', { text: usd(amount) }), ' a month from ' + age]); }
+  function pathBig(amount, age, word) { return el('p', { class: 'path__big' }, [el('b', { text: usd(amount) }), ' a month ' + (word || 'from') + ' ' + age]); }
+  /* When a plan's income starts: the age every check has started, and whether one of them started earlier than that.
+     none is true when the plan brings in nothing at all. */
+  function incomeStart(e) {
+    var first = [e.hasPension && e.pensionMonthly >= 0.5 ? e.drawAge : null, e.ss.monthly >= 0.5 ? e.claimAge : null, e.savingsMonthly >= 0.5 ? e.stopAge : null]
+      .filter(function (a) { return a !== null; });
+    return { age: e.allAge, none: !first.length, all: first.length > 0 && Math.min.apply(null, first) < e.allAge };
+  }
   function pathLine(tpl, v) { return P('path__line', tpl, v); }
   function noPensionLine(e) {
     if (!e.pension.vested) return 'A pension starts at 5 years of service credit.';
@@ -3191,19 +3198,27 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
   }
   /* The pension as a part of the card's total, so at the same age as the total. When it started earlier it is worth
      less by then in today's dollars, and a second line says what it starts at. */
-  function pathPension(e, also) {
-    var v = { at: usd(wholeParts(e.primary).pension), p: usd(e.pensionMonthly), d: e.drawAge };
-    if (e.drawAge < e.allAge) return [pathLine('Pension {at} a month by then' + also + '.', v), pathLine('The pension starts at {p} a month at {d}.', v)];
+  function pathPension(e, also, at) {
+    var v = { at: usd(wholeParts(e.at(at)).pension), p: usd(e.pensionMonthly), d: e.drawAge };
+    if (e.drawAge < at) return [pathLine('Pension {at} a month by then' + also + '.', v), pathLine('The pension starts at {p} a month at {d}.', v)];
     return [pathLine('Pension {p} a month' + (e.drawAge > e.sepAge ? ' from {d}' : '') + also + '.', v)];
   }
   function renderPaths() {
     var ready = D && D.ready;
     show($('paths'), ready);
     if (!ready) return;
-    var A = D.A, B = D.B, stay = [], leave = [];
+    var A = D.A, B = D.B, stay = [], leave = [], both = D.hasB && !D.bOpen;
+    /* With both plans whole, the two amounts are given at one age, so they can be set side by side: the later of the
+       two ages at which each plan's last check has started. Each card then says when its own income starts. With
+       only the Stay plan whole there is nothing to set it beside, so it keeps its own age. */
+    var at = both ? Math.max(A.allAge, B.allAge) : A.allAge;
+    function head(e) {
+      var out = [pathBig(e.at(at).total, at, both ? 'at' : 'from')], st = incomeStart(e);
+      if (both && !st.none) out.push(pathLine(st.all ? 'All of it starts at {age}.' : 'Starts at {age}.', st));
+      return out;
+    }
     $('path-stay-title').textContent = 'Stay Until ' + A.sepAge;
-    stay.push(pathBig(A.primary.total, A.allAge));
-    stay = stay.concat(A.hasPension ? pathPension(A, '') : [pathLine(noPensionLine(A))]);
+    stay = head(A).concat(A.hasPension ? pathPension(A, '', at) : [pathLine(noPensionLine(A))]);
     fill($('path-stay-body'), stay);
     if (!D.hasB) {
       $('path-leave-title').textContent = 'If You Leave';
@@ -3222,8 +3237,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       }
     } else {
       var ss = B.ss.monthly >= 0.5, work = B.hasNext ? 'your new work' : 'your other work';
-      leave.push(pathBig(B.primary.total, B.allAge));
-      if (B.hasPension) leave = leave.concat(pathPension(B, ss ? ', plus Social Security from ' + work : ''));
+      leave = head(B);
+      if (B.hasPension) leave = leave.concat(pathPension(B, ss ? ', plus Social Security from ' + work : '', at));
       else leave.push(pathLine((ss ? 'Social Security from ' + work + '. ' : '') + noPensionLine(B)));
     }
     /* The same test as Step 2's heads-up: one more year crosses a milestone. */
@@ -3488,17 +3503,25 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       else tb = leave + ' with {svcB} of service credit and you take your own contributions and interest with you, about {*refund}, to roll into a retirement account. A pension starts at 5 years of service credit, so this plan does not include one.';
       return [P('result', t + ' ' + tb, v), P('result-note', 'Plan B is not finished yet. It still needs what you expect to earn after teaching, in Your Numbers.')];
     }
-    /* The total first, then its parts at that same age, so they add up to it. A pension that started earlier is
-       worth less by then in today's dollars, so a last sentence says what it starts at. A part that is $0 is left out. */
-    var pb = B.primary, srcB = sourcesAt(pb), parts = [], earlier = B.hasPension && B.drawAge < B.allAge, whole = wholeParts(pb);
+    /* Both totals at one age, so they can be set side by side: the later of the two ages at which each plan's last
+       check has started. Then the Leave total's parts at that same age, so they add up to it, then when each plan's
+       income starts. A pension that started earlier is worth less by then in today's dollars, so a last sentence
+       says what it starts at. A part that is $0 is left out. */
+    var at = Math.max(A.allAge, B.allAge), xa = A.at(at), pb = B.at(at), srcB = sourcesAt(pb), parts = [], earlier = B.hasPension && B.drawAge < at, whole = wholeParts(pb);
+    var stA = incomeStart(A), stB = incomeStart(B);
+    srcA = sourcesAt(xa);
+    v.at = at; v.totA = usd(xa.total); v.srcA = joinAnd(srcA); v.bring = bringVerb(srcA); v.startA = usd(A.primary.total); v.startB = usd(B.primary.total);
     v.totB = usd(pb.total); v.srcB = joinAnd(srcB); v.bringB = bringVerb(srcB); v.allB = B.allAge;
     v.penAt = usd(whole.pension); v.ssAt = usd(whole.ss); v.savAt = usd(whole.savings);
     if (whole.pension > 0) parts.push(earlier ? 'a pension worth about {penAt} by then' : 'a pension of about {penAt}');
     if (whole.ss > 0) parts.push('{ssAt} of Social Security');
     if (whole.savings > 0) parts.push('{savAt} from savings');
-    if (!srcB.length) tb = leave + ' and no monthly income has started by age {allB}.';
-    else tb = leave + ' and your {srcB} {bringB} in about {*totB} a month ' + (B.allAge > B.sepAge ? 'by' : 'from') + ' age {allB}.';
+    t = srcA.length ? 'Stay until {ageA} and your {srcA} {bring} in about {*totA} a month at age {at}.' : 'Stay until {ageA} and no monthly income has started by age {at}.';
+    tb = srcB.length ? leave + ' and your {srcB} {bringB} in about {*totB} a month at age {at}.' : leave + ' and no monthly income has started by age {at}.';
     if (parts.length > 1) tb += ' That is ' + joinAnd(parts) + '.';
+    /* When each plan's income starts. One that starts before the shared age also says what it starts at. */
+    if (!stA.none) tb += ' If you stay, ' + (stA.all ? 'all of it starts' : 'the income starts') + ' at {allA}' + (A.allAge < at ? ', at about {startA} a month' : '') + '.';
+    if (!stB.none) tb += ' If you leave, ' + (stB.all ? 'all of it starts' : 'the income starts') + ' at {allB}' + (B.allAge < at ? ', at about {startB} a month' : '') + '.';
     if (earlier) tb += ' The pension itself starts at about {penB} a month at {drawB}.';
     if (account) tb += ' ' + account;
     return [P('result', t + ' ' + tb, v)];
