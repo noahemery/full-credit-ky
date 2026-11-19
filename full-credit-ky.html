@@ -901,7 +901,8 @@ dialog[open] { display: flex; flex-direction: column; }
         <p class="example" id="example-banner" hidden>
           <span id="example-text">Example numbers, not yours.</span>
           <button type="button" id="btn-clear-example">Clear Example</button>
-          <button type="button" id="btn-mine">These Are Mine</button>
+          <button type="button" id="btn-mine" title="Keeps these numbers as your own starting point." aria-describedby="btn-mine-hint">These Are Mine</button>
+          <span class="sr" id="btn-mine-hint">Keeps these numbers as your own starting point.</span>
         </p>
         <p class="print-only" id="print-example" hidden></p>
         <p class="filestatus" id="file-status" role="status"></p>
