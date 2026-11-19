@@ -3306,7 +3306,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       'Together that is ' + pctText(p.pct * 100, 1) + '% of your final average salary.'));
     rows.push(fact('Final average salary', usd(p.fasToday), 'The average of your ' + p.fasYears + ' highest yearly salaries, in today’s dollars.'));
     if (p.cut > 0) rows.push(fact('Early-retirement reduction', pctText(p.cut * 100, 0) + '%', D.tier === 4 ? 'An estimate. TRS states the TRS 4 reduction as up to 18%.' : null));
-    if (p.deferred) rows.push(fact('Years it waits in TRS', String(p.drawAge - p.sepAge), 'It gets no inflation increase while it waits, so it buys less by the time it starts at ' + p.drawAge + '.'));
+    if (p.deferred) {
+      rows.push(fact('Years it waits in TRS', String(p.drawAge - p.sepAge), 'It gets no inflation increase while it waits, so it buys less by the time it starts at ' + p.drawAge + '.'));
+      /* What the wait costs in today's dollars, from the rows above: the formula's amount less the pension shown,
+         each rounded as it is shown, so the rows add up to the dollar. */
+      var before = Math.round(p.fasToday * p.pct), less = before - Math.round(p.annual);
+      if (less >= 1) rows.push(fact('Inflation over ' + yrs(p.drawAge - p.sepAge) + ' of waiting', '−' + usd(less) + ' a year',
+        pctText(p.pct * 100, 1) + '% of ' + usd(p.fasToday) + ' is ' + usd(before) + ' a year. Less this, the pension is ' + usd(p.annual) + ' a year in today’s dollars.'));
+    }
     rows.push(fact('Pension', usd(p.annual) + ' a year', usd(p.monthly) + ' a month for life, in today’s dollars at the first check.'));
     kids.push(el('dl', { class: 'facts', style: 'margin-top:16px' }, rows));
     return kids;

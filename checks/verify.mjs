@@ -34,6 +34,7 @@
 //      and nothing on the page calls the target what "you want". The service box asks for finished school years, and a
 //      line under it works that number out from the TRS start date without changing what was typed. Coming back to
 //      teaching (KRS 161.470) is said on the account cards, in What Leaving Changes, in Rules And Sources and the to-do list.
+//      When a pension waits, How This Pension Is Figured has a row for inflation over the wait, and its rows add up.
 
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -1800,6 +1801,30 @@ try {
     const todoB = await todo();
     check('to-do list: with Plan B shown it asks TRS which account type applies on a return, and with Plan A it does not', todoB.includes(TODO) && !todoA.includes(TODO), todoB.join('\n'));
     await showPlan(page, 'A');
+    // ---- How This Pension Is Figured, when the pension waits: a row for inflation over the wait, and rows that add up.
+    const figured = async (name, data) => {
+      const f = path.join(tmp, name + '.json');
+      fs.writeFileSync(f, JSON.stringify({ app: 'full-credit-ky', version: 1, savedAt: '2026-11-01T12:00:00.000Z', isExample: false, data }, null, 2));
+      await openFile(page, f);
+      await page.waitFor((want) => JSON.stringify(window.fullCreditKY.snapshot().data) === want, { timeout: 4000 }, JSON.stringify(data)).catch(() => {});
+      await page.click('.stepbtn[data-step="1"]');
+      await settle(page);
+      return page.evaluate(() => [...document.querySelectorAll('#s1-formula .facts > div')].map((d) => [...d.children].map((c) => c.textContent.trim())));
+    };
+    const dollars = (text) => Number((text.match(/\$([\d,]+)/) || ['', 'NaN'])[1].replace(/,/g, ''));
+    const waitData = { ...EXAMPLE, retireAge: 40 }, wWait = workOut(waitData), pw = TG.pensionAt(wWait.s, 40), rowsWait = await figured('figured-wait', waitData);
+    const inflRow = rowsWait.find((r) => /^Inflation over/.test(r[0])) || [], pensionRow = rowsWait.find((r) => r[0] === 'Pension') || [], fasRow = rowsWait.find((r) => r[0] === 'Final average salary') || [];
+    const beforeWait = Math.round(pw.fasToday * pw.pct), lessWait = beforeWait - Math.round(pw.annual);
+    check('how this pension is figured, a pension that waits: a row says what inflation takes over the years of waiting',
+      pw.deferred && inflRow[0] === `Inflation over ${pw.drawAge - 40} years of waiting` && inflRow[1] === `\u2212${usd(lessWait)} a year` && rowsWait.indexOf(inflRow) === rowsWait.indexOf(pensionRow) - 1, JSON.stringify(rowsWait));
+    check('how this pension is figured, a pension that waits: service times the multiplier times the salary, less that row, is the pension shown, to the dollar',
+      dollars(pensionRow[1]) === Math.round(pw.annual) && beforeWait - dollars(inflRow[1]) === dollars(pensionRow[1]) && Math.abs(pw.service * pw.rate * dollars(fasRow[1]) - beforeWait) <= 1
+      && inflRow[2] === `${Math.round(pw.pct * 1000) / 10}% of ${fasRow[1]} is ${usd(beforeWait)} a year. Less this, the pension is ${pensionRow[1]} in today\u2019s dollars.`
+      && Math.abs(lessWait - pw.annual * (Math.pow(1.025, pw.drawAge - 40) - 1)) <= 1, JSON.stringify({ inflRow, pensionRow, fasRow, beforeWait, lessWait }));
+    const oddWait = await oddText(page, 1);
+    check('how this pension is figured, a pension that waits: the minus sign does not read as a broken amount', oddWait.length === 0, oddWait.join(' | '));
+    const rowsNow = await figured('figured-now', EXAMPLE);
+    check('how this pension is figured, a pension that starts right away: no inflation row', !workOut(EXAMPLE).A.pension.deferred && !rowsNow.some((r) => /^Inflation over/.test(r[0])) && rowsNow.some((r) => r[0] === 'Pension'), JSON.stringify(rowsNow.map((r) => r[0])));
     check('wording: no page errors', page.errors.length === 0, page.errors.join('\n'));
     await page.close();
   } catch (err) { check('wording: ran to the end', false, err.stack || err); }
