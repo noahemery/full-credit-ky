@@ -97,6 +97,8 @@
 //      a box line with new words fades in, and the old headline fades out over the new one without taking room.
 //      The milestone flags: a flag the marker reaches or passes pops once, with its mark and the ruler's tick. A flag
 //      that was not crossed does not move, and nothing is left running.
+//      The bars: the first time a step's bars come into view they grow from zero, once. In an income bar the hatched
+//      Left To Plan For part starts last. They end at the size they have with motion off.
 
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -3617,6 +3619,61 @@ try {
       check('glide: picking 62 for Social Security does the same, a box line with new words fades in, and it ends the same as with motion off',
         g2.seen[2].counts.some((c) => c !== null) && !!g2.seen[2].ghost && g2.seen.some((x) => x.fading > 0) && same(now2, want2) && now2[3] !== now[3], JSON.stringify(g2.seen[2]));
       for (const p of [page, quiet]) { await p.click('.stepbtn[data-step="1"]'); await settle(p); }
+    }
+    // The bars. Step 1's chart is below the first screen, so it has not been seen yet on either page.
+    {
+      const chart = (p) => p.evaluate(() => new Promise((done) => {
+        const cols = () => [...document.querySelectorAll('#c1-plot path.col')], tall = () => cols().map((c) => Math.round(c.getBoundingClientRect().height * 10) / 10);
+        const seen = [];
+        document.getElementById('c1-plot').scrollIntoView({ block: 'center' });
+        let n = 0;
+        const tick = () => {
+          const anims = document.getAnimations().filter((a) => a.effect.target.matches && a.effect.target.matches('#c1-plot path.col'));
+          seen.push({ running: anims.length, once: anims.every((a) => a.effect.getComputedTiming().iterations === 1), tall: tall() });
+          if (++n < 60) requestAnimationFrame(tick); else done(seen);
+        };
+        requestAnimationFrame(tick);
+      }));
+      // The flag checks left the two markers on different ages. Put both back on 55 so the two charts are the same.
+      for (const p of [page, quiet]) { await p.evaluate(() => { const r = document.getElementById('ruler-age'); r.value = '55'; r.dispatchEvent(new Event('input', { bubbles: true })); }); await settle(p); }
+      await motionSettled(page);
+      // A page opened for this, so its chart has not been in view yet whatever the checks above scrolled past.
+      const fresh = await openMotion(browser);
+      await front(fresh);
+      const grow = await chart(fresh), again = await fresh.evaluate(() => new Promise((done) => { window.scrollTo(0, 0); requestAnimationFrame(() => requestAnimationFrame(() => done(true))); })).then(() => chart(fresh));
+      await front(quiet);
+      const flat = await chart(quiet);
+      await front(fresh);
+      const last = grow[grow.length - 1].tall, low = grow.filter((f) => f.running > 0);
+      check('bars: the first time the pension chart comes into view its bars grow from zero, each once, and end at the heights they have with motion off',
+        low.length > 5 && low.every((f) => f.once) && low[1].tall.every((h, i) => h < last[i]) && same(last, flat[flat.length - 1].tall) && grow[grow.length - 1].running === 0 && last.length > 10,
+        `frames growing: ${low.length}, early: ${low[1] && low[1].tall.slice(0, 6)}, end: ${last.slice(0, 6)}, off: ${flat[flat.length - 1].tall.slice(0, 6)}`);
+      check('bars: scrolling away and back does not play it again, and with motion off the bars never move', again.every((f) => f.running === 0) && flat.every((f) => f.running === 0 && same(f.tall, flat[0].tall)),
+        `${again.filter((f) => f.running).length} ${flat.filter((f) => f.running).length}`);
+      // Step 3's income bars: every part grows from the left, and the hatched part waits for the others.
+      const income = (p) => p.evaluate(() => new Promise((done) => {
+        document.querySelector('.stepbtn[data-step="3"]').click();
+        const out = { delays: [], running: 0 };
+        let n = 0;
+        const tick = () => {
+          for (const a of document.getAnimations()) { const t = a.effect.target; if (t.matches && t.matches('#c4-rows .part')) { out.running++; out.delays.push([t.classList.contains('f-left') ? 'left' : 'solid', [...t.parentNode.parentNode.parentNode.parentNode.children].indexOf(t.parentNode.parentNode.parentNode), a.effect.getTiming().delay].join(' ')); } }
+          if (++n < 70) requestAnimationFrame(tick);
+          else done({ running: out.running, delays: [...new Set(out.delays)].sort(), wide: [...document.querySelectorAll('#c4-rows .part')].map((x) => Math.round(x.getBoundingClientRect().width * 10) / 10), left: document.getAnimations().filter((a) => a.effect.target.matches && a.effect.target.matches('.part')).length });
+        };
+        requestAnimationFrame(tick);
+      }));
+      const inc = await income(fresh);
+      await front(quiet);
+      const incOff = await income(quiet);
+      await front(page);
+      const rowsOf = [...new Set(inc.delays.map((d) => d.split(' ')[1]))];
+      const lastInRow = rowsOf.every((row) => { const mine = inc.delays.filter((d) => d.split(' ')[1] === row).map((d) => [d.split(' ')[0], Number(d.split(' ')[2])]); const left = mine.filter((d) => d[0] === 'left'); return left.every((l) => mine.every((d) => d[0] === 'left' || d[1] < l[1])); });
+      check('bars: in Step 3 the income bars fill from the left one source after another, and the hatched Left To Plan For part starts last',
+        inc.running > 0 && inc.delays.some((d) => d.startsWith('left')) && lastInRow && same(inc.wide, incOff.wide) && inc.left === 0 && incOff.running === 0, JSON.stringify(inc.delays));
+      check('bars: no page errors', fresh.errors.length === 0, fresh.errors.join('\n'));
+      await fresh.close();
+      await quiet.click('.stepbtn[data-step="1"]'); await quiet.evaluate(() => window.scrollTo(0, 0)); await settle(quiet);
+      await motionSettled(page);
     }
     check('motion effects: no page errors', page.errors.length === 0 && quiet.errors.length === 0, page.errors.concat(quiet.errors).join('\n'));
     await page.close(); await quiet.close();
