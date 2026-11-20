@@ -223,6 +223,31 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
     } catch (err) { check('heads-up: ran to the end', false, err.stack || err); }
   }
 
+  if (want(12)) {
+    try {
+      for (const [width, height, mobile] of [[1280, 800, false], [390, 664, true]]) {
+        const on = await openAt(browser, MOTION_URL, { width, height, mobile }), off = await openAt(browser, QUIET_URL, { width, height, mobile });
+        await front(on);
+        const seen = await on.evaluate(() => new Promise((done) => {
+          const tabs = [...document.querySelectorAll('.stepbtn')].map((b) => { const r = b.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); }), out = { tabs, path: [], nav: document.querySelector('nav.steps').offsetHeight };
+          document.querySelector('.stepbtn[data-step="3"]').click();
+          const tick = () => { const m = document.querySelector('.steps__mark');
+            if (m) { const r = m.getBoundingClientRect(); out.path.push([Math.round(r.left), Math.round(r.top), Math.round(r.width), Number(getComputedStyle(m).opacity).toFixed(2)]); out.hidden = m.getAttribute('aria-hidden'); out.events = getComputedStyle(m).pointerEvents; }
+            if (out.path.length < 40 && (m || out.path.length === 0)) requestAnimationFrame(tick);
+            else done({ ...out, left: document.querySelectorAll('.steps__mark').length, current: document.querySelector('.stepbtn[aria-current="step"]').dataset.step, navAfter: document.querySelector('nav.steps').offsetHeight, tabsAfter: [...document.querySelectorAll('.stepbtn')].map((b) => { const r = b.getBoundingClientRect(); return [r.left, r.width, r.height].map(Math.round); }) }); };
+          requestAnimationFrame(tick);
+        }));
+        const p0 = seen.path[0], p1 = seen.path[seen.path.length - 1], from = seen.tabs[0], to = seen.tabs[2];
+        await front(off);
+        const quiet = await off.evaluate(() => new Promise((done) => { document.querySelector('.stepbtn[data-step="3"]').click(); requestAnimationFrame(() => done(document.querySelectorAll('.steps__mark').length)); }));
+        check(`step tabs at ${width} wide: picking Step 3 slides an ink marker from the Step 1 tab to the Step 3 tab, fading as it arrives. It is hidden from screen readers, lets clicks through, takes no room and is gone at the end`,
+          seen.path.length > 5 && Math.abs(p0[0] - from[0]) <= 30 + Math.abs(to[0] - from[0]) / 3 && Math.abs(p1[0] - to[0]) <= 3 && Number(p0[3]) > Number(p1[3]) && seen.hidden === 'true' && seen.events === 'none' && seen.left === 0 && seen.current === '3' && seen.nav === seen.navAfter && quiet === 0,
+          JSON.stringify({ from, to, start: p0, end: p1, frames: seen.path.length, quiet }));
+        await on.close(); await off.close();
+      }
+    } catch (err) { check('step tabs: ran to the end', false, err.stack || err); }
+  }
+
   // ---- 18. Parity across teachers ----
   if (want(18)) {
     try {
