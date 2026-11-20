@@ -97,8 +97,9 @@
 //      a box line with new words fades in, and the old headline fades out over the new one without taking room.
 //      The milestone flags: a flag the marker reaches or passes going up pops once, with its mark and the ruler's
 //      tick. Going down past a flag does nothing. A flag that was not crossed does not move, and nothing is left running.
-//      The bars: the first time a step's bars come into view they grow from zero, once. In an income bar the hatched
-//      Left To Plan For part starts last. They end at the size they have with motion off.
+//      The bars: each time a step's bars come into view they grow from zero, once for that visit. They play again
+//      only after they have fully left the window or their step was closed, not for a small scroll. In an income bar
+//      the hatched Left To Plan For part starts last. They end at the size they have with motion off.
 //      Hover and press: with a mouse, a step tab, a top-line button and an account choice lift under the pointer and
 //      press down, and so does the ruler's marker. The heads-up boxes and Take It As Cash do not. Nothing lifts on a
 //      touch screen or with motion off.
@@ -3665,16 +3666,46 @@ try {
       // A page opened for this, so its chart has not been in view yet whatever the checks above scrolled past.
       const fresh = await openMotion(browser);
       await front(fresh);
-      const grow = await chart(fresh), again = await fresh.evaluate(() => new Promise((done) => { window.scrollTo(0, 0); requestAnimationFrame(() => requestAnimationFrame(() => done(true))); })).then(() => chart(fresh));
+      // How many animations a part of the page has on its busiest frame over the next n frames, after an optional scroll.
+      const busiest = (p, sel, n, by = 0) => p.evaluate(({ sel, n, by }) => new Promise((done) => {
+        if (by) window.scrollBy(0, by);
+        let most = 0, i = 0;
+        const tick = () => {
+          most = Math.max(most, document.getAnimations().filter((a) => a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest(sel)).length);
+          if (++i < n) requestAnimationFrame(tick);
+          else { const r = document.querySelector(sel).getBoundingClientRect(); done({ most, seen: r.bottom > 0 && r.top < innerHeight }); }
+        };
+        requestAnimationFrame(tick);
+      }), { sel, n, by });
+      // Scroll so that no part of a piece is in the window: just above its top edge, or just below its foot if the page cannot scroll that far.
+      const outOfView = (p, sel) => p.evaluate((sel) => new Promise((done) => {
+        const r = document.querySelector(sel).getBoundingClientRect();
+        window.scrollBy(0, r.bottom + 4);
+        if (document.querySelector(sel).getBoundingClientRect().bottom > 0) window.scrollBy(0, document.querySelector(sel).getBoundingClientRect().top - innerHeight - 4);
+        requestAnimationFrame(() => requestAnimationFrame(() => { const q = document.querySelector(sel).getBoundingClientRect(); done(q.bottom <= 0 || q.top >= innerHeight); }));
+      }), sel);
+      const grow = await chart(fresh);
+      await motionSettled(fresh);
+      // A small scroll down and back up, with part of the chart in the window the whole time.
+      const nudge = [await busiest(fresh, '#c1-plot', 20, 90), await busiest(fresh, '#c1-plot', 20, -90)];
+      const gone = await outOfView(fresh, '#c1-plot'), again = await chart(fresh);
+      await motionSettled(fresh);
+      const goneTwice = await outOfView(fresh, '#c1-plot'), twice = await chart(fresh);
       await front(quiet);
-      const flat = await chart(quiet);
+      const flat = await chart(quiet), flatOut = await outOfView(quiet, '#c1-plot'), flatAgain = await chart(quiet);
       await front(fresh);
-      const last = grow[grow.length - 1].tall, low = grow.filter((f) => f.running > 0);
+      const last = grow[grow.length - 1].tall, low = grow.filter((f) => f.running > 0), lowAgain = again.filter((f) => f.running > 0), lowTwice = twice.filter((f) => f.running > 0);
       check('bars: the first time the pension chart comes into view its bars grow from zero, each once, and end at the heights they have with motion off',
         low.length > 5 && low.every((f) => f.once) && low[1].tall.every((h, i) => h < last[i]) && same(last, flat[flat.length - 1].tall) && grow[grow.length - 1].running === 0 && last.length > 10,
         `frames growing: ${low.length}, early: ${low[1] && low[1].tall.slice(0, 6)}, end: ${last.slice(0, 6)}, off: ${flat[flat.length - 1].tall.slice(0, 6)}`);
-      check('bars: scrolling away and back does not play it again, and with motion off the bars never move', again.every((f) => f.running === 0) && flat.every((f) => f.running === 0 && same(f.tall, flat[0].tall)),
-        `${again.filter((f) => f.running).length} ${flat.filter((f) => f.running).length}`);
+      check('bars: a small scroll down and back up, with part of the chart still in the window, does not play it again',
+        nudge.every((n) => n.most === 0 && n.seen), JSON.stringify(nudge));
+      check('bars: once the chart has fully left the window, coming back plays it again, and again the next time, each bar once, ending at the same heights',
+        gone && goneTwice && lowAgain.length > 5 && lowAgain.every((f) => f.once) && lowAgain[1].tall.every((h, i) => h < last[i]) && same(again[again.length - 1].tall, last) && again[again.length - 1].running === 0 &&
+        lowTwice.length > 5 && same(twice[twice.length - 1].tall, last),
+        `left: ${gone}, frames growing: ${lowAgain.length} then ${lowTwice.length}, end: ${again[again.length - 1].tall.slice(0, 6)}`);
+      check('bars: with motion off the bars never move, the first time or after leaving the window and coming back',
+        flatOut && flat.concat(flatAgain).every((f) => f.running === 0 && same(f.tall, flat[0].tall)), `${flat.filter((f) => f.running).length} ${flatAgain.filter((f) => f.running).length}`);
       // Step 3's income bars: every part grows from the left, and the hatched part waits for the others.
       const income = (p) => p.evaluate(() => new Promise((done) => {
         document.querySelector('.stepbtn[data-step="3"]').click();
@@ -3695,6 +3726,31 @@ try {
       const lastInRow = rowsOf.every((row) => { const mine = inc.delays.filter((d) => d.split(' ')[1] === row).map((d) => [d.split(' ')[0], Number(d.split(' ')[2])]); const left = mine.filter((d) => d[0] === 'left'); return left.every((l) => mine.every((d) => d[0] === 'left' || d[1] < l[1])); });
       check('bars: in Step 3 the income bars fill from the left one source after another, and the hatched Left To Plan For part starts last',
         inc.running > 0 && inc.delays.some((d) => d.startsWith('left')) && lastInRow && same(inc.wide, incOff.wide) && inc.left === 0 && incOff.running === 0, JSON.stringify(inc.delays));
+      // Step 3's bars play again after leaving the window, and after the step is closed and opened again. A small scroll does not.
+      {
+        const sel = '#c4-rows .cov__bar';
+        await fresh.evaluate((sel) => document.querySelector(sel).scrollIntoView({ block: 'center' }), sel);
+        await motionSettled(fresh);
+        const small = await busiest(fresh, sel, 20, 60), out3 = await outOfView(fresh, sel);
+        await fresh.evaluate((sel) => document.querySelector(sel).scrollIntoView({ block: 'center' }), sel);
+        const back3 = await busiest(fresh, sel, 20);
+        await motionSettled(fresh);
+        await fresh.evaluate((sel) => { document.querySelector('.stepbtn[data-step="1"]').click(); document.querySelector('.stepbtn[data-step="3"]').click(); document.querySelector(sel).scrollIntoView({ block: 'center' }); }, sel);
+        const reopened = await busiest(fresh, sel, 20);
+        await motionSettled(fresh);
+        // Step 2's credits bar, the same way.
+        await fresh.evaluate(() => { document.querySelector('.stepbtn[data-step="2"]').click(); document.querySelector('.meter svg').scrollIntoView({ block: 'center' }); });
+        const credits = await busiest(fresh, '.meter', 20);
+        await motionSettled(fresh);
+        const outM = await outOfView(fresh, '.meter');
+        await fresh.evaluate(() => document.querySelector('.meter svg').scrollIntoView({ block: 'center' }));
+        const creditsAgain = await busiest(fresh, '.meter', 20);
+        await motionSettled(fresh);
+        await fresh.evaluate(() => document.querySelector('.stepbtn[data-step="3"]').click());
+        await settle(fresh);
+        check('bars: Step 3\'s income bars and Step 2\'s credits bar play again once they have fully left the window, and when their step is closed and opened again, but not for a small scroll',
+          small.most === 0 && small.seen && out3 && back3.most > 0 && reopened.most > 0 && credits.most > 0 && outM && creditsAgain.most > 0, JSON.stringify({ small, out3, back3, reopened, credits, outM, creditsAgain }));
+      }
       check('bars: no page errors', fresh.errors.length === 0, fresh.errors.join('\n'));
       await fresh.close();
       await quiet.click('.stepbtn[data-step="1"]'); await quiet.evaluate(() => window.scrollTo(0, 0)); await settle(quiet);
