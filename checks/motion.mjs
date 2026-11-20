@@ -187,6 +187,91 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
       await on.close(); await off.close();
     } catch (err) { check('parity: ran to the end', false, err.stack || err); }
   }
+
+  // ---- 19. No layout shift ----
+  // While an effect plays, no piece of the page may change its layout box, and the browser must report no layout
+  // shift. A layout box is where the page puts a piece before any transform, so a flag that pops or a marker that
+  // slides does not count, and a piece that is pushed, widened or wrapped does. The watch starts on the frame after
+  // the action, once the page has drawn its own answer to it (a longer sentence, a new status line): what is
+  // measured is the effect, from there to the frame it ends. The boxes it ends on must also be the boxes the page
+  // has with motion off after the same action.
+  if (want(19)) {
+    try {
+      const FIRST = ['#notice-top', '.bar__note', '.bar__nav', '#btn-save', '.book', '.cover', '.plate', '#book-name', '.plate__lede', '#built-for', '.page', '#example-banner', '#file-status', '#hero', '#hero-num', '#hero-unit', '#hero-say',
+        '.pick', '.pick label', '.ruler', '#ruler-age', '#ruler-tab', '#ruler-flags', '.flag', '.flag b', '#paths', '#path-stay', '#path-leave', '#path-stay-body .path__big b', '#path-leave-body .path__big b', '.path__line', '.paths__go',
+        '#stripbar', '#strip', '.tile', '.tile__value', '.tile__note', 'nav.steps', '.stepbtn'];
+      const STEP1 = ['#s1-lead', '#c1', '#c1-plot', '#c1-readout', '#s1-formula', '#s1-formula .facts > div', '#s1-formula dd', '#s1-aside .card'];
+      const STEP2 = ['#s2-lead', '#s2-even', '.evenpick', '#even-say', '#even-say > .even__line', '#even-where', '.even__give', '.even__give li', '#years', '.years__head', '#years-play', '#years-plot', '.ytrack', '.ytrack__head', '.ytrack__name', '.ytrack__sum', '.ytrack__plot',
+        '.years__mark', '#years-tab', '#even-all', '.even__row', '.even__cell', '.even__amt', '#s2-main', '.plan', '.cov__bar'];
+      const STEP3 = ['#s3-lead', '#c4', '.cov__row', '.cov__bar', '.way', '.way__big'];
+      // The layout box of every piece, and a watcher that reads them every frame and listens for layout shifts.
+      const install = (p) => p.evaluate(() => {
+        const box = (el) => { let x = 0, y = 0, n = el; while (n) { x += n.offsetLeft; y += n.offsetTop; n = n.offsetParent; } return x + ' ' + y + ' ' + el.offsetWidth + ' ' + el.offsetHeight; };
+        const boxes = (sels) => { const out = {}; for (const sel of sels) out[sel] = [...document.querySelectorAll(sel)].map(box).join(' | '); return out; };
+        const shifts = [];
+        try { new PerformanceObserver((list) => { for (const e of list.getEntries()) shifts.push({ at: e.startTime, value: e.value, input: e.hadRecentInput }); }).observe({ type: 'layout-shift', buffered: true }); } catch (e) { shifts.push({ at: -1, value: -1 }); }
+        window.__watch = {
+          boxes,
+          // Read the boxes now, then on every frame until no effect has been in flight for six frames (and at least minMs).
+          run: (sels, minMs) => new Promise((done) => {
+            const first = boxes(sels), t0 = performance.now(), moved = [];
+            let frames = 0, calm = 0, busy = 0;
+            const tick = () => {
+              frames++;
+              const now = boxes(sels);
+              for (const sel of sels) if (now[sel] !== first[sel] && !moved.some((m) => m.sel === sel)) moved.push({ sel, frame: frames, was: first[sel].slice(0, 160), now: now[sel].slice(0, 160) });
+              const live = document.getAnimations().length + window.fullCreditKY.motion().running;
+              if (live) { busy++; calm = 0; } else calm++;
+              if ((calm >= 6 && performance.now() - t0 >= minMs) || performance.now() - t0 > 9000) done({ frames, busy, moved, shifts: shifts.filter((s) => s.at > t0), ms: Math.round(performance.now() - t0), last: now });
+              else requestAnimationFrame(tick);
+            };
+            requestAnimationFrame(tick);
+          }),
+        };
+      });
+      // act runs on both pages. On the motion page the watch then runs to the end of the effect.
+      const during = async (label, size, on, off, sels, act, minMs = 0, mustPlay = true) => {
+        await front(off); await act(off); await settle(off); await settle(off);
+        await front(on); await act(on);
+        await on.evaluate(() => new Promise((r) => requestAnimationFrame(() => r(true))));   // the page's own redraw
+        const seen = await on.evaluate((sels, minMs) => window.__watch.run(sels, minMs), sels, minMs);
+        const quiet = await off.evaluate((sels) => window.__watch.boxes(sels), sels);
+        const differs = sels.filter((sel) => seen.last[sel] !== quiet[sel]);
+        check(`no layout shift, ${size}: ${label} (${sels.length} kinds of piece watched for ${seen.frames} frames, ${seen.busy} of them with an effect playing)`,
+          seen.moved.length === 0 && seen.shifts.length === 0 && differs.length === 0 && (!mustPlay || seen.busy > 0),
+          seen.moved.slice(0, 5).map((m) => `${m.sel} moved at frame ${m.frame}\n  was ${m.was}\n  now ${m.now}`).concat(seen.shifts.slice(0, 3).map((s) => `a layout shift of ${s.value} at ${Math.round(s.at)}ms`),
+            differs.slice(0, 5).map((sel) => `${sel} ends differently from motion off\n  on:  ${String(seen.last[sel]).slice(0, 160)}\n  off: ${String(quiet[sel]).slice(0, 160)}`), mustPlay && !seen.busy ? ['no effect played'] : []).join('\n'));
+      };
+      for (const [width, height, mobile] of [[1366, 650, false], [390, 664, true]]) {
+        const size = `${width} by ${height}`;
+        // The label is written as the page opens, so its watch starts straight after the load.
+        const on = await browser.newPage({ width, height, mobile }), off = await openAt(browser, QUIET_URL, { width, height, mobile });
+        await install(off);
+        await front(on);
+        await on.goto(MOTION_URL);
+        await install(on);
+        const opening = await on.evaluate((sels) => window.__watch.run(sels, 1200), FIRST), plain = await off.evaluate((sels) => window.__watch.boxes(sels), FIRST);
+        const openDiff = FIRST.filter((sel) => opening.last[sel] !== plain[sel]);
+        check(`no layout shift, ${size}: while the label is written as the page opens (${opening.busy} frames with an effect playing)`, opening.moved.length === 0 && opening.shifts.length === 0 && openDiff.length === 0 && opening.busy > 0,
+          JSON.stringify({ moved: opening.moved.slice(0, 4), shifts: opening.shifts.slice(0, 3), openDiff }));
+        const span = await on.evaluate(() => [Number(document.getElementById('ruler-age').min), Number(document.getElementById('ruler-age').max)]);
+        await during('while the amounts roll and a flag pops after the ruler moves', size, on, off, FIRST, (p) => moveRuler(p, 49));
+        await during('while the amounts roll again from a second move made mid-count', size, on, off, FIRST, async (p) => { await moveRuler(p, span[1]); await sleep(90); await moveRuler(p, 52); });
+        await during('while the chart\'s bars fill and How This Pension Is Figured is penciled in', size, on, off, FIRST.concat(STEP1), (p) => p.evaluate(() => document.getElementById('s1-formula').scrollIntoView({ block: 'center' })), 1300);
+        for (const p of [on, off]) { await goStep(p, 2); await p.evaluate(() => { document.getElementById('even-all').open = true; }); await settle(p); }
+        await motionSettled(on);
+        await during('while the comparison glides to a new stop age', size, on, off, FIRST.concat(STEP2), (p) => p.evaluate(() => document.getElementById('stop-up').click()));
+        await during('while the comparison glides to a new Social Security age', size, on, off, FIRST.concat(STEP2), (p) => p.evaluate(() => document.querySelector('#claim-seg input[value="62"]').click()));
+        await during('while Play The Years runs from the stop age to 85', size, on, off, FIRST.concat(STEP2), (p) => p.evaluate(() => { document.getElementById('years').scrollIntoView({ block: 'center' }); document.getElementById('years-play').click(); }), 6200);
+        await during('while the plan and income bars fill lower down Step 2', size, on, off, FIRST.concat(STEP2), (p) => p.evaluate(() => document.getElementById('s2-plans').scrollIntoView({ block: 'center' })), 600, false);
+        for (const p of [on, off]) { await goStep(p, 3); await settle(p); }
+        await during('while Step 3\'s income bars fill and its amounts change for Leave', size, on, off, FIRST.concat(STEP3), (p) => p.evaluate(() => document.querySelector('input[name="plan-step3"][value="B"]').click()), 600, false);
+        await during('while the Saved stamp is pressed on and fades', size, on, off, FIRST.concat(STEP3), async (p) => { await p.evaluate(() => window.scrollTo(0, 0)); await p.evaluate(() => document.getElementById('btn-save').click()); }, 1500);
+        check(`no layout shift, ${size}: no page errors`, on.errors.length + off.errors.length === 0, on.errors.concat(off.errors).join('\n'));
+        await on.close(); await off.close();
+      }
+    } catch (err) { check('no layout shift: ran to the end', false, err.stack || err); }
+  }
 }
 
 // ---- run alone ----
