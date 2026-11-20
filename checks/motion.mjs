@@ -374,6 +374,104 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
       await page.close();
     } catch (err) { check('play the years numbers: ran to the end', false, err.stack || err); }
   }
+
+  // ---- 22. Pause and reduced motion ----
+  // With motion off by any of its three routes, a long list of things is done and after each one nothing may be
+  // animating: not at once, not a frame later, not a fifth of a second later. Then, with motion on, Pause Motion is
+  // pressed while effects are in flight, and the page must be in its finished state at once.
+  if (want(22)) {
+    try {
+      // Everything a reader can do that starts an effect when motion is on. Each returns once it has been done.
+      const ACTS = [
+        ['the ruler is moved across a flag', () => { const r = document.getElementById('ruler-age'); r.value = '49'; r.dispatchEvent(new Event('input', { bubbles: true })); r.value = '58'; r.dispatchEvent(new Event('input', { bubbles: true })); }],
+        ['a point on the ruler is clicked', () => { const r = document.getElementById('ruler-age'), b = r.getBoundingClientRect(); r.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: b.left + b.width * 0.3, clientY: b.top + 10 })); r.value = '41'; r.dispatchEvent(new Event('input', { bubbles: true })); }],
+        ['How This Pension Is Figured is scrolled into view', () => document.getElementById('s1-formula').scrollIntoView({ block: 'center' })],
+        ['Table View is opened under the chart', () => { document.querySelector('#c1 details.tview').open = true; }],
+        ['Rules And Sources is opened', () => document.querySelector('.foot [data-open="dlg-rules"]').click()],
+        ['Rules And Sources is closed', () => document.querySelector('#dlg-rules [data-close]').click()],
+        ['About is opened', () => document.querySelector('.foot [data-open="dlg-about"]').click()],
+        ['About is closed', () => document.querySelector('#dlg-about [data-close]').click()],
+        ['Step 2 is opened', () => document.querySelector('.stepbtn[data-step="2"]').click()],
+        ['Stop Working At goes up a year', () => document.getElementById('stop-up').click()],
+        ['Social Security is set to 62', () => document.querySelector('#claim-seg input[value="62"]').click()],
+        ['See Every Number is opened', () => { document.getElementById('even-all').open = true; }],
+        ['Play The Years is pressed', () => document.getElementById('years-play').click()],
+        ['the Play The Years marker is moved', () => { const i = document.getElementById('years-age'); i.value = '66'; i.dispatchEvent(new Event('input', { bubbles: true })); }],
+        ['the plan cards are scrolled into view', () => document.getElementById('s2-plans').scrollIntoView({ block: 'center' })],
+        ['Roll It Over is picked', () => document.querySelector('input[name="acctChoice"][value="rollover"]').click()],
+        ['Leave It In TRS is picked', () => document.querySelector('input[name="acctChoice"][value="leave"]').click()],
+        ['Step 3 is opened', () => document.querySelector('.stepbtn[data-step="3"]').click()],
+        ['Leave is picked', () => document.querySelector('input[name="plan-step3"][value="B"]').click()],
+        ['the yearly return is changed', () => { const f = document.getElementById('f-returnPct'); f.value = '4'; f.dispatchEvent(new Event('input', { bubbles: true })); f.dispatchEvent(new Event('change', { bubbles: true })); }],
+        ['Your Numbers is folded and unfolded', () => { const d = document.getElementById('s3-numbers'); d.open = !d.open; d.open = true; }],
+        ['Stay is picked in the summary', () => document.querySelector('input[name="plan-strip"][value="A"]').click()],
+        ['the plan is saved', () => document.getElementById('btn-save').click()],
+        ['Step 1 is opened and the page is scrolled to the top and back down', () => { document.querySelector('.stepbtn[data-step="1"]').click(); window.scrollTo(0, 0); window.scrollTo(0, document.documentElement.scrollHeight); }],
+      ];
+      // The list is written into the code the browser is asked to run. The page's own policy forbids eval, as it should.
+      const runActs = (p) => p.evaluate(`(async () => {
+        const acts = [${ACTS.map(([label, fn]) => `[${JSON.stringify(label)}, ${String(fn)}]`).join(', ')}];
+        const count = () => document.getAnimations().length + window.fullCreditKY.motion().running, bad = [];
+        const frame = () => new Promise((r) => requestAnimationFrame(() => r())), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        for (const [label, act] of acts) {
+          try { act(); } catch (e) { bad.push(label + ': could not be done, ' + e.message); continue; }
+          const now = count(); await frame(); const next = count(); await frame(); await wait(200); const later = count();
+          if (now + next + later) bad.push(label + ': ' + now + ' animating at once, ' + next + ' a frame later, ' + later + ' after a fifth of a second');
+        }
+        return { bad, attr: document.documentElement.getAttribute('data-motion'), overlays: document.querySelectorAll('.roll, .rolltext, .ghost').length, stamp: !document.getElementById('saved-stamp').hidden };
+      })()`);
+      const MODES = [
+        ['Pause Motion picked', MOTION_URL, null, async (p) => { await p.click('.bar__nav > [data-motion-toggle]'); }],
+        ['?motion=off on the address', QUIET_URL, null, null],
+        ['a device that asks for less motion', MOTION_URL, (p) => p.emulateMedia({ features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }), null],
+      ];
+      for (const [mode, url, before, after] of MODES) {
+        const p = await openAt(browser, url, { before });
+        if (after) await after(p);
+        await front(p);
+        const r = await runActs(p);
+        check(`pause, ${mode}: after each of ${ACTS.length} interactions nothing is animating, and no count, copy or stamp is on the page`,
+          r.attr === 'off' && r.bad.length === 0 && r.overlays === 0 && !r.stamp && p.errors.length === 0, r.bad.concat(p.errors).join('\n') || JSON.stringify(r));
+        await p.close();
+      }
+      // The same list with motion on must start effects, or the three results above would prove nothing.
+      const live = await openAt(browser, MOTION_URL);
+      await front(live);
+      const moving = await runActs(live);
+      check(`pause: with motion on the same ${ACTS.length} interactions do start effects (${moving.bad.length} of them had something animating)`, moving.attr === 'on' && moving.bad.length >= 8 && live.errors.length === 0, moving.bad.concat(live.errors).join('\n'));
+      await live.close();
+
+      // Pausing in the middle of everything at once.
+      const on = await openAt(browser, MOTION_URL), off = await openAt(browser, QUIET_URL);
+      const stir = (p) => p.evaluate(() => {
+        const r = document.getElementById('ruler-age');
+        document.querySelector('.stepbtn[data-step="2"]').click();
+        document.getElementById('even-all').open = true;
+        r.value = '49'; r.dispatchEvent(new Event('input', { bubbles: true }));
+        document.getElementById('stop-up').click();
+        document.querySelector('#claim-seg input[value="70"]').click();
+        document.getElementById('years-play').click();
+        document.getElementById('btn-save').click();
+      });
+      const facts = (p) => p.evaluate(() => ({ strip: document.getElementById('strip').textContent.replace(/\s+/g, ' ').trim(), say: document.getElementById('even-say').textContent, gives: document.getElementById('give-stay').textContent + ' | ' + document.getElementById('give-leave').textContent,
+        grid: document.getElementById('even-grid').textContent, years: [document.getElementById('years-age').value, document.getElementById('years-tab').textContent, document.getElementById('years-play').textContent, document.getElementById('years-sum-stay').textContent, document.getElementById('years-sum-leave').textContent].join(' '),
+        marks: [...document.querySelectorAll('.years__mark')].map((m) => m.style.transform).join(' '), label: document.querySelector('.plate').hasAttribute('data-inked') }));
+      await front(off); await stir(off); await settle(off);
+      await front(on); await stir(on);
+      await on.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 120)))));
+      const mid = await on.evaluate(() => ({ anims: document.getAnimations().length, running: window.fullCreditKY.motion().running, overlays: document.querySelectorAll('.roll, .ghost').length, stamp: !document.getElementById('saved-stamp').hidden, tab: document.getElementById('years-tab').textContent }));
+      // Press Pause Motion and look in the same breath, before another frame can be drawn.
+      const paused = await on.evaluate(() => { document.querySelector('.bar__nav > [data-motion-toggle]').click();
+        return { attr: document.documentElement.getAttribute('data-motion'), anims: document.getAnimations().length, running: window.fullCreditKY.motion().running, overlays: document.querySelectorAll('.roll, .rolltext, .ghost').length, stamp: !document.getElementById('saved-stamp').hidden }; });
+      const a = await facts(on), b = await facts(off);
+      check(`pause: Pause Motion pressed mid-effect (${mid.anims} animations, ${mid.overlays} counts and copies, the stamp showing, Play The Years at ${mid.tab}) ends them all at once`,
+        mid.anims > 5 && mid.running > 5 && mid.overlays > 3 && mid.stamp && Number(mid.tab) < 85 && same(paused, { attr: 'off', anims: 0, running: 0, overlays: 0, stamp: false }), `${JSON.stringify(mid)}\n${JSON.stringify(paused)}`);
+      check('pause: what is left is the finished state: every amount, the headline, the boxes, the table and Play The Years at 85 reading "Replay", the same as a page that had motion off throughout',
+        same(a, b) && a.years.startsWith('85 85 Replay'), Object.keys(a).filter((k) => a[k] !== b[k]).map((k) => `${k}\n  paused: ${String(a[k]).slice(0, 200)}\n  off:    ${String(b[k]).slice(0, 200)}`).join('\n'));
+      check('pause: no page errors', on.errors.length + off.errors.length === 0, on.errors.concat(off.errors).join('\n'));
+      await on.close(); await off.close();
+    } catch (err) { check('pause: ran to the end', false, err.stack || err); }
+  }
 }
 
 // ---- run alone ----
