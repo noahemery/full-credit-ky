@@ -855,6 +855,16 @@ html[data-motion="off"] .btn:hover, html[data-motion="off"] .btn:active { transf
 /* Bars that fill grow from their own foot (the chart) or their own left edge (income bars and the credits bar). */
 .chart__plot .col { transform-box: fill-box; transform-origin: center bottom; }
 .cov__bar .part, .meter .f-ss { transform-box: fill-box; transform-origin: left center; }
+/* Marker glide: when a point on the ruler is clicked, a copy of the marker slides there from where the marker stood,
+   and the real marker, already at the new age, is unseen until the copy arrives. The copy takes no room. */
+.ruler__ghost {
+  position: absolute; z-index: 1; top: -8px; bottom: -8px; left: 0; width: var(--thumb); border: 2px solid var(--ink); border-radius: 6px; pointer-events: none;
+  background: linear-gradient(90deg, transparent calc(50% - 1px), var(--ink) calc(50% - 1px), var(--ink) calc(50% + 1px), transparent calc(50% + 1px)), rgba(255, 255, 255, .26);
+  box-shadow: 0 2px 5px rgba(20, 23, 26, .3);
+}
+.ruler input.is-gliding::-webkit-slider-thumb { opacity: 0; }
+.ruler input.is-gliding::-moz-range-thumb { opacity: 0; }
+@media print { .ruler__ghost { display: none; } }
 /* The step tabs' marker: when another step is picked, an ink box the size of a tab slides from the old tab to the
    new one and fades as it arrives. The new tab is already filled underneath, so this only shows the way there. */
 .steps { position: relative; }
@@ -5045,6 +5055,37 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       if (i) play(row, [{ opacity: 1, transform: 'scaleX(0)' }, { opacity: 1, transform: 'scaleX(1)', offset: 0.6 }, { opacity: 0, transform: 'scaleX(1)' }], MS.slow, { delay: i * gap, pseudoElement: '::before' });
     });
   }
+  /* ---- Marker glide ----
+     A click on the ruler away from the marker puts the marker on that age at once, as the browser does. To the eye
+     it glides: a copy slides from the old place to the new one with the age tab, and the amounts roll as they do
+     for any move. A drag is not a click: once the pointer moves, the copy is dropped and the marker is under the hand. */
+  var glideFx = null;
+  function glideMarker(from, to) {
+    var input = $('ruler-age'), ruler = input.parentNode, tab = $('ruler-tab'), min = Number(input.min), span = Math.max(1, Number(input.max) - min);
+    var T = parseFloat(window.getComputedStyle($('pick')).getPropertyValue('--thumb')) || 30, W = ruler.clientWidth;
+    if (glideFx) glideFx.finish();
+    if (!motionOn || !W || !ruler.animate) return;
+    var x = function (age) { return round1((age - min) / span * (W - T)); }, ghost = el('div', { class: 'ruler__ghost', 'aria-hidden': 'true' });
+    ruler.appendChild(ghost);
+    input.classList.add('is-gliding');
+    var over = false, fx = { finish: function () { if (over) return; over = true; glideFx = null; input.classList.remove('is-gliding'); if (ghost.parentNode) ghost.parentNode.removeChild(ghost); } };
+    glideFx = fx;
+    if (!play(ghost, [{ transform: 'translateX(' + x(from) + 'px)' }, { transform: 'translateX(' + x(to) + 'px)' }], MS.mid, { fill: 'forwards' }, fx.finish)) { fx.finish(); return; }
+    play(tab, [{ transform: 'translateX(calc(-50% + ' + round1(x(from) - x(to)) + 'px))' }, { transform: 'translateX(-50%)' }], MS.mid);
+  }
+  function wireGlide() {
+    var input = $('ruler-age'), press = null;
+    input.addEventListener('pointerdown', function (e) { press = { value: Number(input.value), x: e.clientX, moved: false }; });
+    input.addEventListener('pointermove', function (e) { if (press && !press.moved && Math.abs(e.clientX - press.x) > 3) { press.moved = true; if (glideFx) glideFx.finish(); } });
+    window.addEventListener('pointerup', function () { press = null; });
+    window.addEventListener('pointercancel', function () { press = null; });
+    /* The browser moves the marker as the button goes down, before any drag. That first move is the click. */
+    input.addEventListener('input', function () {
+      if (!press || press.moved || input.value === '' || Number(input.value) === press.value) return;
+      glideMarker(press.value, Number(input.value));
+      press.value = Number(input.value);
+    });
+  }
   /* ---- Dialogs and disclosures ----
      About and Rules And Sources fade in with the dimmed page behind them. See Every Number, Table View and Your
      Numbers fade their contents in when the reader opens them. Opening one from the script (for printing, or to
@@ -5181,6 +5222,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     if (less && less.addEventListener) less.addEventListener('change', onLess);
     else if (less && less.addListener) less.addListener(onLess);
     wireDisclosures();
+    wireGlide();
     /* Paper shows every effect finished. */
     window.addEventListener('beforeprint', finishMotion);
     /* The label is written by the style sheet as the page opens. Mark it written when the rule has been drawn, or

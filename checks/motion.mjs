@@ -295,6 +295,42 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
     } catch (err) { check('dialogs and disclosures: ran to the end', false, err.stack || err); }
   }
 
+  if (want(14)) {
+    try {
+      const on = await openAt(browser, MOTION_URL), off = await openAt(browser, QUIET_URL);
+      const spot = (p, age) => p.evaluate((age) => { const r = document.getElementById('ruler-age'), b = r.getBoundingClientRect(), min = Number(r.min), max = Number(r.max), T = 30; return { x: b.left + T / 2 + (age - min) / (max - min) * (b.width - T), y: b.top + b.height / 2 }; }, age);
+      const mouse = (p, type, at, buttons) => p._send('Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button: type === 'mouseMoved' && !buttons ? 'none' : 'left', buttons, clickCount: type === 'mouseMoved' ? 0 : 1 });
+      const look = (p) => p.evaluate(() => { const g = document.querySelector('.ruler__ghost'), i = document.getElementById('ruler-age'); return { value: i.value, ghost: g ? Math.round(g.getBoundingClientRect().left + g.getBoundingClientRect().width / 2) : null, hidden: g ? g.getAttribute('aria-hidden') : null,
+        gliding: i.classList.contains('is-gliding'), tab: document.getElementById('ruler-tab').textContent, counts: document.querySelectorAll('#hero-num .roll').length, ruler: document.querySelector('.ruler').offsetHeight + ' ' + document.querySelector('.ruler').offsetWidth }; });
+      await front(on);
+      const rest = await look(on), at42 = await spot(on, 42), at55 = await spot(on, 55);
+      await mouse(on, 'mouseMoved', at42, 0); await mouse(on, 'mousePressed', at42, 1);
+      await frames(on, 3);
+      const mid = await look(on);
+      await mouse(on, 'mouseReleased', at42, 0);
+      await motionSettled(on);
+      const end = await look(on);
+      check('marker glide: a click on the ruler at 42 puts the marker there at once, and to the eye a copy of the marker glides there from 55 with the age tab while the amounts roll. The copy takes no room and is hidden from screen readers',
+        rest.value === '55' && mid.value === '42' && mid.tab === '42' && mid.ghost !== null && mid.ghost < Math.round(at55.x) && mid.ghost > Math.round(at42.x) - 2 && mid.gliding && mid.hidden === 'true' && mid.counts === 1 && mid.ruler === rest.ruler, JSON.stringify({ rest, mid, at42, at55 }));
+      check('marker glide: when it ends the copy is gone and the real marker shows at 42', end.ghost === null && !end.gliding && end.value === '42', JSON.stringify(end));
+      // A drag from the marker itself is not a click: no copy.
+      const hold = await spot(on, 42), drag = await spot(on, 50);
+      await mouse(on, 'mouseMoved', hold, 0); await mouse(on, 'mousePressed', hold, 1); await mouse(on, 'mouseMoved', { x: (hold.x + drag.x) / 2, y: hold.y }, 1); await mouse(on, 'mouseMoved', drag, 1);
+      await frames(on, 2);
+      const dragged = await look(on);
+      await mouse(on, 'mouseReleased', drag, 0);
+      await front(off);
+      const off42 = await spot(off, 42);
+      await mouse(off, 'mouseMoved', off42, 0); await mouse(off, 'mousePressed', off42, 1);
+      await frames(off, 2);
+      const offMid = await look(off);
+      await mouse(off, 'mouseReleased', off42, 0);
+      check('marker glide: dragging the marker does not make a copy, and with motion off a click simply moves it', dragged.value === '50' && dragged.ghost === null && !dragged.gliding && offMid.value === '42' && offMid.ghost === null && !offMid.gliding, JSON.stringify({ dragged, offMid }));
+      check('marker glide: no page errors', on.errors.length + off.errors.length === 0, on.errors.concat(off.errors).join('\n'));
+      await on.close(); await off.close();
+    } catch (err) { check('marker glide: ran to the end', false, err.stack || err); }
+  }
+
   // ---- 18. Parity across teachers ----
   if (want(18)) {
     try {
