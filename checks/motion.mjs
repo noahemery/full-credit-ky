@@ -395,6 +395,34 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
     } catch (err) { check('first reveal: ran to the end', false, err.stack || err); }
   }
 
+  if (want(17)) {
+    try {
+      const p = await browser.newPage({ width: 1366, height: 650 });
+      await front(p);
+      await p.goto(MOTION_URL);
+      await p.waitFor(() => !!window.fullCreditKY);
+      const seen = await p.evaluate(() => new Promise((done) => {
+        const t0 = performance.now(), say = document.getElementById('hero-say'), box = () => say.offsetWidth + ' ' + say.offsetHeight + ' ' + say.offsetTop, first = box(), out = { widths: [], boxes: new Set([first]) };
+        const tick = () => {
+          const b = say.querySelector('strong.penciled');
+          if (b) { const cs = getComputedStyle(b, '::after'), m = cs.transform === 'none' ? 1 : new DOMMatrix(cs.transform).a; out.amount = b.textContent; out.widths.push([Math.round(performance.now() - t0), Math.round(m * 100) / 100, Number(cs.opacity)]); out.pos = cs.position;
+            out.anims = document.getAnimations().filter((a) => a.effect.target === b).map((a) => a.effect.pseudoElement + ' ' + a.effect.getComputedTiming().iterations + ' ' + [...new Set(a.effect.getKeyframes().flatMap((k) => Object.keys(k)))].filter((k) => !['offset', 'computedOffset', 'easing', 'composite'].includes(k)).sort().join('+')); }
+          out.boxes.add(box());
+          if (performance.now() - t0 < 3000) requestAnimationFrame(tick); else done({ ...out, boxes: [...out.boxes], left: document.getAnimations().length });
+        };
+        tick();
+      }));
+      const drawn = seen.widths.filter((w) => w[2] === 1 && w[1] > 0.02), full = seen.widths.filter((w) => w[2] === 1 && w[1] === 1), last = seen.widths[seen.widths.length - 1];
+      check('pencil underline: as the page opens a line is drawn from left to right under the bold $3,342 in the first sentence, held, and faded, once. It hangs under the amount and takes no room: the sentence never changes size',
+        seen.amount === '$3,342' && drawn.length > 10 && full.length > 5 && drawn[0][1] < 1 && last[2] === 0 && seen.pos === 'absolute' && seen.boxes.length === 1 && seen.left === 0, JSON.stringify({ amount: seen.amount, first: seen.widths.slice(0, 3), last, boxes: seen.boxes, anims: seen.anims }));
+      await p.close();
+      const off = await openAt(browser, QUIET_URL, { width: 1366, height: 650 });
+      const quiet = await off.evaluate(() => ({ cls: document.querySelectorAll('#hero-say strong.penciled').length, anims: document.getAnimations().length }));
+      check('pencil underline: with motion off there is no line', quiet.cls === 0 && quiet.anims === 0, JSON.stringify(quiet));
+      await off.close();
+    } catch (err) { check('pencil underline: ran to the end', false, err.stack || err); }
+  }
+
   // ---- 18. Parity across teachers ----
   if (want(18)) {
     try {

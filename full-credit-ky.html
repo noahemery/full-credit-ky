@@ -855,6 +855,11 @@ html[data-motion="off"] .btn:hover, html[data-motion="off"] .btn:active { transf
 /* Bars that fill grow from their own foot (the chart) or their own left edge (income bars and the credits bar). */
 .chart__plot .col { transform-box: fill-box; transform-origin: center bottom; }
 .cov__bar .part, .meter .f-ss { transform-box: fill-box; transform-origin: left center; }
+/* Pencil underline: a line under the bold amount in the first screen's sentence, drawn once as the page opens and
+   then gone. It is unseen at rest (opacity 0) and hangs under the amount without taking room. */
+#hero-say strong.penciled { position: relative; }
+#hero-say strong.penciled::after { content: ""; position: absolute; left: 0; right: 0; bottom: -2px; height: 2px; border-radius: 1px; background: var(--ink); opacity: 0; transform-origin: left center; pointer-events: none; }
+@media print { #hero-say strong.penciled::after { display: none; } }
 /* Marker glide: when a point on the ruler is clicked, a copy of the marker slides there from where the marker stood,
    and the real marker, already at the new age, is unseen until the copy arrives. The copy takes no room. */
 .ruler__ghost {
@@ -5071,6 +5076,18 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       if (i) play(row, [{ opacity: 1, transform: 'scaleX(0)' }, { opacity: 1, transform: 'scaleX(1)', offset: 0.6 }, { opacity: 0, transform: 'scaleX(1)' }], MS.slow, { delay: i * gap, pseudoElement: '::before' });
     });
   }
+  /* ---- Pencil underline ----
+     As the page opens, a pencil line is drawn under the bold amount in the first screen's sentence, held a moment and
+     faded. Once. The sentence is written again on every change, so a change made while it plays simply ends it. */
+  function pencilLine() {
+    if (!motionOn) return;
+    var amount = null;
+    Array.prototype.forEach.call($('hero-say').querySelectorAll('strong'), function (b) { if (/^\$\d/.test(b.textContent)) amount = b; });
+    if (!amount || !amount.getClientRects().length) return;
+    amount.classList.add('penciled');
+    play(amount, [{ opacity: 1, transform: 'scaleX(0)', easing: EASE }, { opacity: 1, transform: 'scaleX(1)', offset: 0.25 }, { opacity: 1, transform: 'scaleX(1)', offset: 0.8 }, { opacity: 0, transform: 'scaleX(1)' }],
+      1700, { delay: 700, easing: 'linear', pseudoElement: '::after' });
+  }
   /* ---- Marker glide ----
      A click on the ruler away from the marker puts the marker on that age at once, as the browser does. To the eye
      it glides: a copy slides from the old place to the new one with the age tab, and the amounts roll as they do
@@ -5352,6 +5369,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     var m = /^#step-([123])$/.exec(window.location.hash || '');
     goStep(m ? Number(m[1]) : 1, false);
     started = true;
+    pencilLine();
   }
   /* A small read-only handle so the page can be checked by a script. It cannot change anything. */
   window.fullCreditKY = {

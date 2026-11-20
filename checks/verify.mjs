@@ -3882,7 +3882,7 @@ try {
               rule: getComputedStyle(rule, '::before').transform, border: getComputedStyle(rule).borderTopColor, written: q('.plate').hasAttribute('data-inked') });
             if (performance.now() - t0 < 1300) requestAnimationFrame(tick);
             else done({ seen, text: q('#book-name').textContent, covers: [...q('.plate').querySelectorAll('*')].filter((n) => !['H1', 'P', 'SPAN'].includes(n.tagName)).length,
-              h1: (() => { const r = q('#book-name').getBoundingClientRect(); return [r.left, r.top, r.width, r.height].join(' '); })(), left: document.getAnimations().length });
+              h1: (() => { const r = q('#book-name').getBoundingClientRect(); return [r.left, r.top, r.width, r.height].join(' '); })(), left: document.getAnimations().filter((a) => a.animationName).length });   // the label's own, which are the style sheet's
           };
           tick();
         }));
