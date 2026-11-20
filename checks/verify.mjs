@@ -62,6 +62,26 @@
 //      byte for byte.
 //  21. A file saved before the plans were renamed Stay and Leave (checks/saved-before-rename.json) still opens with
 //      every number, its saved choice still picks the same plan, and saving it again writes the same format and keys.
+//  22. With scripts off, as in a phone's file preview, a notice near the top of the page says it needs a web browser and
+//      how to open it, and the for-education lines stay visible. With scripts on, the notice is not shown.
+//  23. The TRS account choice (Leave It In TRS, Roll It Over, Take It As Cash) belongs to Leave Teaching. With each of
+//      the three picked, every Stay figure is the same: the first-screen number and Stay card, the summary with Stay
+//      selected, the Stay plan card, Step 3 for Stay and the Stay column of the comparison. The comparison headline
+//      follows calc.js with Stay's account left in TRS, so it moves only with Leave's own numbers, and taking cash
+//      never tips it toward leaving.
+//  24. Fixes from the final review. On a phone the summary shows the line under Left To Plan For (the amount at the
+//      other ages checked), with the two amounts in that row level.
+//      The Leave plan card says why its target is higher when the new job pays more than teaching, and only then.
+//      An empty box in the comparison reads "After work stops, no monthly amount is higher on this path." (checked in
+//      section 20). In Step 3 with Leave picked, Teach Longer starts "If you stayed until {age} instead" and says that
+//      is a different plan; with Stay picked it still reads "Teach until {age}".
+//      Work After Teaching says "Working longer at the same pay does not change it." when no later age lowers the
+//      amount, and keeps "Working until {age} narrows it" when one does.
+//      The account cards call the 12% bracket and the 6% return starting guesses from Your Numbers until the teacher
+//      changes them, the rollover income line ends "Not guaranteed.", the cash card says state income tax may also
+//      apply, and the heads-up says a refund owes income tax, plus the penalty unless you leave at 55 or later.
+//      Kentucky Deferred Comp is "open to public school employees where the district takes part. Ask your district.",
+//      in Rules And Sources and in Step 3, and nowhere is it open to public school employees without that.
 
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -128,6 +148,9 @@ const TG = createRequire(import.meta.url)('../calc.js');
 const usd = (x) => '$' + Math.round(Math.max(0, x)).toLocaleString('en-US');
 const usdRound = (x) => (x >= 10000 ? '$' + (Math.round(x / 100) * 100).toLocaleString('en-US') : usd(x));
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+// The TRS account choice (leave it, roll it over, cash) belongs to the Leave path. The page hands calc.js the Stay
+// path with the account left in TRS, whatever is picked.
+const stayIn = (s) => ({ ...s, acctChoice: 'leave' });
 // What the page should hand to calc.js for these numbers: blanks count as zero, and a blank stopping age means the first age with a full pension.
 function workOut(data) {
   const s = { nowYear: new Date().getFullYear() };
@@ -138,7 +161,7 @@ function workOut(data) {
   for (let a = b.age0; a <= 80 && full === null; a++) { const e = TG.elig(b.tier, a, s.service + a - b.age0); if (e.ok && e.cut === 0) full = a; }
   s.retireAge = clamp(data.retireAge === null ? (full || 65) : data.retireAge, b.age0, 80);
   if (data.leaveIn !== null) s.leaveIn = clamp(s.leaveIn, 0, 80 - b.age0);
-  return { s, tier: b.tier, table: TG.pensionTable(s, s.retireAge), A: TG.evalPlan(s, 'A'), B: data.leaveIn !== null ? TG.evalPlan(s, 'B') : null };
+  return { s, tier: b.tier, table: TG.pensionTable(s, s.retireAge), A: TG.evalPlan(stayIn(s), 'A'), B: data.leaveIn !== null ? TG.evalPlan(s, 'B') : null };
 }
 // The age checked with the most left to plan for (the first one wins a tie), as the summary shows it.
 function worstOf(e) { let w = e.snaps[0]; for (const x of e.snaps) if (x.gap > w.gap + 0.005) w = x; return w; }
@@ -166,7 +189,7 @@ const sideOf = (a, b) => (Math.abs(a - b) <= 0.05 * Math.max(a, b) ? 'same' : (a
 function breakEven(data, claim) {
   const w = workOut(data), min = w.B.sepAge + 1, list = [], claimAge = claim || w.s.claimAge;
   for (let age = min; age <= 70; age++) {
-    const stay = TG.evalPlan({ ...w.s, retireAge: age, nextPayA: 0, claimAge }, 'A'), leave = TG.evalPlan({ ...w.s, workUntilB: age, claimAge }, 'B');
+    const stay = TG.evalPlan(stayIn({ ...w.s, retireAge: age, nextPayA: 0, claimAge }), 'A'), leave = TG.evalPlan({ ...w.s, workUntilB: age, claimAge }, 'B');
     const totals = [roundShown(through85(stay, age)), roundShown(through85(leave, age))];
     list.push({ age, stay, leave, sameAge: Math.max(stay.allAge, leave.allAge), totals, diff: totals[0] - totals[1], side: sideOf(totals[0], totals[1]) });
   }
@@ -274,7 +297,7 @@ function cardWant(w, which) {
   const ss = which === 'B' && e.ss.monthly >= 0.5, work = e.hasNext ? 'your new work' : 'your other work', also = ss ? `, plus Social Security from ${work}` : '';
   const none = !e.pension.vested ? 'A pension starts at 5 years of service credit.' : e.mode === 'cash' ? 'The account is taken as cash, so no pension is drawn.' : 'The account is rolled over, so no pension is drawn.';
   if (!e.hasPension) lines.push((ss ? `Social Security from ${work}. ` : '') + none);
-  else if (e.drawAge < at) lines.push(`Pension ${usd(wholeParts(e.at(at)).pension)} a month by then${also}.`, `The pension starts at ${usd(e.pensionMonthly)} a month at ${e.drawAge}.`);
+  else if (e.drawAge < at) lines.push(`Pension ${usd(wholeParts(e.at(at)).pension)} a month by then, in today’s dollars${also}.`, `The pension starts at ${usd(e.pensionMonthly)} a month at ${e.drawAge}.`);
   else lines.push(`Pension ${usd(e.pensionMonthly)} a month${e.drawAge > e.sepAge ? ` from ${e.drawAge}` : ''}${also}.`);
   return lines;
 }
@@ -313,7 +336,7 @@ const stepAges = (S, L, age) => [...new Set([S, L].flatMap((e) => [e.hasPension 
 // paths are fully paying, more each month from the shared age, and more each month at 85. Pay while working is the
 // headline's second line, so no box says it.
 // Monthly amounts are whole dollars. Two amounts within 5% of the larger go in neither box. A box takes its first three.
-const NOTHING = { stay: 'At this stop age, these numbers do not favor staying. Reasons outside the numbers are yours to weigh.', leave: 'At this stop age, these numbers do not favor leaving. Reasons outside the numbers are yours to weigh.' };
+const NOTHING = { stay: 'After work stops, no monthly amount is higher on this path.', leave: 'After work stops, no monthly amount is higher on this path.' };
 function givesWant(be, age) {
   const { stay: S, leave: L, sameAge } = be.at(age), out = { stay: [], leave: [] };
   const give = (a, b, text) => { const side = sideOf(a, b); if (side !== 'same') out[side].push(text); };
@@ -830,7 +853,7 @@ try {
           // Age 52: two plans at $24,500 plus two catch-ups at $8,000. The extra saving plus the $100 a month saved now is past that.
           await showPlan(page, 'A');
           const text = await stepText(page, 3), L = TG.RULES.limits, limit = 2 * L.deferral + 2 * L.catch50;
-          const extra = TG.closeGap(w.s, 'A', worstOf(w.A).age).find((r) => r.chosen).extra, year = (100 + extra) * 12;
+          const extra = TG.closeGap(stayIn(w.s), 'A', worstOf(w.A).age).find((r) => r.chosen).extra, year = (100 + extra) * 12;
           check(`${t.name}: Save More keeps the amount and says it is past the yearly limits`, year > limit && text.includes(`${usd(extra)} more a month`)
             && text.includes(`With what you save now, that comes to ${usdRound(year)} a year, more than the ${usd(limit)} the yearly limits allow at 52, so teaching longer or working after teaching can cover part of it.`),
             (text.match(/Save More[^]{0,400}/) || [''])[0]);
@@ -1881,11 +1904,11 @@ try {
       eg.shown && eg.underNumber && eg.underRuler && eg.inBook && eg.stay.top === eg.leave.top && eg.stay.right < eg.leave.left, JSON.stringify(eg));
     check('cards, the example: the Stay card gives its income at 67, the age both plans have every check running, says "The pension and savings have been paying since 55.", then the pension at 67 and what it starts at',
       eg.stay.title === 'Stay Until 55' && same(eg.stay.lines, cardWant(w, 'A')) && sharedAge(w) === 67 && w.A.allAge === 55
-      && same(eg.stay.lines, ['$3,158 a month at 67', 'The pension and savings have been paying since 55.', 'Pension $2,971 a month by then.', 'The pension starts at $3,342 a month at 55.']), JSON.stringify(eg.stay));
+      && same(eg.stay.lines, ['$3,158 a month at 67', 'The pension and savings have been paying since 55.', 'Pension $2,971 a month by then, in today’s dollars.', 'The pension starts at $3,342 a month at 55.']), JSON.stringify(eg.stay));
     const next = TG.pensionAt(w.s, w.B.sepAge + 1);
     check('cards, the example: the Leave card gives its income at the same age, 67, says "The pension has been paying since 60, the rest from 67.", then the pension as it is worth at that age and what it starts at',
       eg.leave.title === `Leave At ${w.B.sepAge}` && w.B.sepAge === new Date().getFullYear() - EXAMPLE.birthYear + 3 && same(eg.leave.lines.slice(0, 4), cardWant(w, 'B'))
-      && same(eg.leave.lines.slice(0, 4), ['$3,026 a month at 67', 'The pension has been paying since 60, the rest from 67.', 'Pension $328 a month by then, plus Social Security from your new work.', 'The pension starts at $351 a month at 60.'])
+      && same(eg.leave.lines.slice(0, 4), ['$3,026 a month at 67', 'The pension has been paying since 60, the rest from 67.', 'Pension $328 a month by then, in today’s dollars, plus Social Security from your new work.', 'The pension starts at $351 a month at 60.'])
       && w.B.drawAge < w.B.allAge && w.B.primary.pension < w.B.pensionMonthly && w.B.hasNext && w.B.ss.monthly > 0, JSON.stringify(eg.leave));
     check('cards, the example: both amounts are at one age, so they can be set side by side', /a month at 67$/.test(eg.stay.lines[0]) && /a month at 67$/.test(eg.leave.lines[0])
       && eg.stay.lines[0] === `${usd(w.A.at(67).total)} a month at 67` && eg.leave.lines[0] === `${usd(w.B.at(67).total)} a month at 67`, JSON.stringify([eg.stay.lines[0], eg.leave.lines[0]]));
@@ -2742,8 +2765,8 @@ try {
       const noneNote = await page.evaluate(() => document.getElementById('even-same').getClientRects().length > 0);
       check('same-age: with no "about the same" anywhere in the comparison, the 5% line is left out', !noneNote && !/about the same/.test(none.say + none.where + none.hint), JSON.stringify({ noneNote, say: none.say, where: none.where, hint: none.hint }));
     }
-    check('same-age: a box with nothing in it reads "At this stop age, these numbers do not favor leaving. Reasons outside the numbers are yours to weigh.", and the other box keeps to three lines',
-      same(none.gives.leave, []) && none.none.leave === 'At this stop age, these numbers do not favor leaving. Reasons outside the numbers are yours to weigh.' && none.none.leave === NOTHING.leave && none.none.stay === ''
+    check('same-age: a box with nothing in it reads "After work stops, no monthly amount is higher on this path.", with no word on which path the numbers favor, and the other box keeps to three lines',
+      same(none.gives.leave, []) && none.none.leave === 'After work stops, no monthly amount is higher on this path.' && none.none.leave === NOTHING.leave && !/favor|yours to weigh/.test(JSON.stringify(none)) && none.none.stay === ''
       && same(none.gives.stay, ['$3,529 a month from 55 to 60, against $187', '$3,369 a month from 60 to 67, against $539', '$1,961 more a month from 67']) && same(none.gives, givesWant(beNone, 55))
       && boxProblems(none, 55).length === 0, JSON.stringify([none.gives, none.none]) + '\n' + boxProblems(none, 55).join('\n'));
     await page.evaluate(() => document.getElementById('ruler-age').focus());
@@ -3054,6 +3077,265 @@ try {
     check('names: no page errors', pg.errors.length === 0, pg.errors.join('\n'));
     await pg.close();
   } catch (err) { check('names: ran to the end', false, err.stack || err); }
+
+  // ---- 22. Scripts off: the notice for a phone's file preview ----
+  try {
+    const NOTICE = 'This page needs a web browser to work. On a phone, a file preview will not run it. Open the file in Safari, Chrome or Edge, or on a computer by double-clicking it.';
+    const html = fs.readFileSync(PAGE_FILE, 'utf8');
+    const blocks = [...html.matchAll(/<noscript>([\s\S]*?)<\/noscript>/g)];
+    const plain = (t) => t.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+    const at = (re) => html.search(re);
+    const where = blocks.length ? blocks[0].index : -1;
+    check('noscript: the HTML has one <noscript> notice with the exact words, after the top for-education line and before the main content',
+      blocks.length === 1 && plain(blocks[0][1]) === NOTICE && where > at(/<header class="bar" id="notice-top">/) && where < at(/<main\b/),
+      blocks.map((b) => plain(b[1])).join('\n') || 'no <noscript> block');
+
+    const on = await openPage(browser);
+    const shownOn = await on.evaluate(() => ({
+      el: !!document.getElementById('noscript-notice'),
+      text: document.body.innerText.includes('needs a web browser'),
+    }));
+    check('noscript: with scripts on, the notice is not on the page', !shownOn.el && !shownOn.text, JSON.stringify(shownOn));
+    await on.close();
+
+    for (const [w, h] of [[1280, 800], [390, 664]]) {
+      const off = await browser.newPage({ width: w, height: h });
+      await off._send('Emulation.setScriptExecutionDisabled', { value: true });
+      await off.goto(PAGE_URL);
+      const seen = await off.evaluate(() => {
+        const box = (id) => { const el = document.getElementById(id); if (!el) return null; const r = el.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), w: Math.round(r.width), text: el.innerText.replace(/\s+/g, ' ').trim() }; };
+        return { notice: box('noscript-notice'), top: box('notice-top'), bottom: box('notice-bottom'), vh: innerHeight, sw: document.documentElement.scrollWidth, vw: innerWidth };
+      });
+      const n = seen.notice;
+      check(`noscript: with scripts off at ${w} wide, the notice shows on the first screen, under the for-education line, and both read in full`,
+        !!n && n.w > 0 && n.text === NOTICE && n.bottom <= seen.vh && !!seen.top && seen.top.bottom <= n.top + 1 && seen.top.text.startsWith('For education only.') &&
+        !!seen.bottom && seen.bottom.text.startsWith('For education only.') && seen.sw <= seen.vw, JSON.stringify(seen));
+      await off.close();
+    }
+  } catch (err) { check('noscript: ran to the end', false, err.stack || err); }
+
+  // ---- 23. The TRS account choice belongs to Leave Teaching ----
+  try {
+    const page = await openPage(browser);
+    const EXAMPLE = (await snapshot(page)).data;
+    const loadPlan = async (name, data) => {
+      const file = path.join(tmp, name + '.json');
+      fs.writeFileSync(file, JSON.stringify({ app: 'full-credit-ky', version: 1, savedAt: '2026-11-01T12:00:00.000Z', isExample: false, data }, null, 2));
+      await openFile(page, file);
+      await page.waitFor((want) => JSON.stringify(window.fullCreditKY.snapshot().data) === want, { timeout: 4000 }, JSON.stringify(data)).catch(() => {});
+      await settle(page);
+    };
+    const typeStop = async (text) => { await page.type('#f-stopAt', text, { clear: true }); await page.press('Tab'); await settle(page); };
+    const PICKS = ['leave', 'rollover', 'cash'], AGES = [36, 44, 47, 49, 50, 60], RANK = { leave: 0, same: 1, stay: 2 };
+    const sideSaid = (say) => (/the two paths bring in about the same/.test(say) ? 'same' : /staying brings in about/.test(say) ? 'stay' : /leaving brings in about/.test(say) ? 'leave' : '?');
+    // Everything the page says about staying, with one account choice picked on the page itself.
+    const readAll = async (data, pick) => {
+      await loadPlan('acct-stay', data); // a fresh load, so the comparison's box is on the age it opens on
+      await page.click('.stepbtn[data-step="2"]');
+      await settle(page);
+      await page.click(`label:has(input[name="acctChoice"][value="${pick}"])`);
+      await settle(page);
+      const out = { pick, picked: (await snapshot(page)).data.acctChoice, even: {} };
+      const first = await evenRead(page);
+      out.opens = { box: first.box, say: first.say };
+      for (const age of AGES) {
+        await typeStop(String(age));
+        const r = await evenRead(page), stay = r.cols.findIndex((c) => /^Stay/.test(c.name)), leave = r.cols.findIndex((c) => /^Leave/.test(c.name));
+        out.even[age] = { say: r.say, stay: r.rows.map((row) => [row.label, row.cells[stay]]), leave: r.rows.map((row) => [row.label, row.cells[leave]]), cols: [stay, leave] };
+      }
+      await page.click('.stepbtn[data-step="3"]');
+      await settle(page);
+      Object.assign(out, await page.evaluate(() => {
+        const flat = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
+        return { hero: flat(document.getElementById('hero')), stayCard: flat(document.getElementById('path-stay')), leaveCard: flat(document.getElementById('path-leave')),
+          strip: flat(document.getElementById('strip')), stripPlan: document.querySelector('input[name="plan-strip"]:checked').value,
+          planA: flat(document.querySelector('#s2-plans > section:nth-child(1)')), planB: flat(document.querySelector('#s2-plans > section:nth-child(2)')),
+          step3: flat(document.getElementById('s3-lead')) + ' | ' + flat(document.getElementById('s3-main')) };
+      }));
+      return out;
+    };
+    const STAY_PLACES = ['hero', 'stayCard', 'strip', 'planA', 'step3'];
+    // Two rulers: 49, where the Stay pension waits in TRS until 60 (the case a pick could reach), and the example's own 55.
+    for (const [name, data] of [['the ruler at 49', { ...EXAMPLE, retireAge: 49, plan: 'A' }], ['the example\'s ruler at 55', { ...EXAMPLE, plan: 'A' }]]) {
+      const seen = {};
+      for (const pick of PICKS) seen[pick] = await readAll(data, pick);
+      const base = seen.leave, diffs = [];
+      for (const pick of ['rollover', 'cash']) {
+        for (const k of STAY_PLACES) if (seen[pick][k] !== base[k]) diffs.push(`${pick}, ${k}:\n  ${seen[pick][k].slice(0, 300)}\n  with Leave It In TRS:\n  ${base[k].slice(0, 300)}`);
+        // The table has a row for each age a check starts on either path, so a pick can add or drop a row. Every row
+        // the two tables share must read the same for Stay, and that always includes 85 and the total through 85.
+        for (const age of AGES) {
+          const mine = new Map(seen[pick].even[age].stay), theirs = new Map(base.even[age].stay), shared = [...mine.keys()].filter((label) => theirs.has(label));
+          const must = ['Each month at 85', `Total from ${age} through 85`].filter((label) => !shared.includes(label));
+          const off = shared.filter((label) => !same(mine.get(label), theirs.get(label)));
+          if (must.length || off.length) diffs.push(`${pick}, Stay column at stop age ${age}: ${must.length ? `no row "${must.join('", "')}" in both. ` : ''}${off.map((label) => `${label}: ${JSON.stringify(mine.get(label))} against ${JSON.stringify(theirs.get(label))}`).join('; ')}`);
+        }
+      }
+      const tookEffect = PICKS.every((p) => seen[p].picked === p && seen[p].stripPlan === 'A') && base.even[49].cols.every((i) => i >= 0);
+      check(`account choice, ${name}: with Roll It Over or Take It As Cash picked, every Stay figure equals the one with Leave It In TRS picked (first-screen number and Stay card, summary with Stay selected, Stay plan card, Step 3 for Stay, the Stay column at stop ages ${AGES.join(', ')})`,
+        tookEffect && diffs.length === 0, diffs.join('\n') || JSON.stringify(PICKS.map((p) => [p, seen[p].picked, seen[p].stripPlan])));
+      check(`account choice, ${name}: the pick is Leave's, so the Leave card, the Leave plan card and the Leave column do change with it, and no Stay text says the account is taken as cash or rolled over`,
+        seen.cash.leaveCard !== base.leaveCard && seen.cash.planB !== base.planB && seen.rollover.planB !== base.planB && !same(seen.cash.even[49].leave, base.even[49].leave)
+        && PICKS.every((p) => !/taken as cash|rolled over/.test(seen[p].stayCard + seen[p].planA + JSON.stringify(seen[p].even[49].stay))),
+        JSON.stringify({ cash: seen.cash.leaveCard, leave: base.leaveCard, stay49: seen.cash.even[49].stay }));
+      // The headline, from calc.js with Stay's account left in TRS. Taking cash only lowers what leaving brings in, so it never tips the headline toward leaving.
+      const wrong = [], tipped = [];
+      for (const pick of PICKS) {
+        const be = breakEven({ ...data, acctChoice: pick });
+        if (seen[pick].opens.box !== String(be.age) || seen[pick].opens.say !== evenHeadline(be, be.age)) wrong.push(`${pick}, as it opens: "${seen[pick].opens.box}: ${seen[pick].opens.say}" wanted "${be.age}: ${evenHeadline(be, be.age)}"`);
+        for (const age of AGES) {
+          if (seen[pick].even[age].say !== evenHeadline(be, age)) wrong.push(`${pick} at ${age}: "${seen[pick].even[age].say}" wanted "${evenHeadline(be, age)}"`);
+          if (be.at(age).totals[0] !== breakEven({ ...data, acctChoice: 'leave' }).at(age).totals[0]) wrong.push(`${pick} at ${age}: the Stay total moved`);
+        }
+      }
+      for (const age of AGES) { const a = sideSaid(base.even[age].say), b = sideSaid(seen.cash.even[age].say); if (!(RANK[b] >= RANK[a])) tipped.push(`at ${age}: "${base.even[age].say}" became "${seen.cash.even[age].say}"`); }
+      check(`account choice, ${name}: the comparison headline for each pick is calc.js's with Stay's account left in TRS, as it opens and at each stop age, and taking cash never tips it toward leaving`,
+        wrong.length === 0 && tipped.length === 0, wrong.concat(tipped).join('\n'));
+      console.log(`      ${name}, the headline as the comparison opens:\n` + PICKS.map((p) => `        ${p}, box on ${seen[p].opens.box}: ${seen[p].opens.say}`).join('\n'));
+      console.log(`      ${name}, the headline at stop age 49:\n` + PICKS.map((p) => `        ${p}: ${seen[p].even[49].say}`).join('\n'));
+    }
+    check('account choice: no page errors', page.errors.length === 0, page.errors.join('\n'));
+    await page.close();
+  } catch (err) { check('account choice: ran to the end', false, err.stack || err); }
+
+  // ---- 24. Fixes from the final review ----
+  try {
+    // The summary on a phone: Left To Plan For is the amount at one age, and the line under it gives the other ages.
+    for (const width of [390, 320]) {
+      const page = await browser.newPage({ width, height: 664 });
+      await page.goto(PAGE_URL);
+      await page.waitFor(() => !!(window.fullCreditKY && document.getElementById('f-salary')));
+      const w = workOut((await snapshot(page)).data);
+      const readStrip = () => page.evaluate(() => {
+        const box = (id) => { const n = document.getElementById(id), r = n.getBoundingClientRect(); return { text: n.textContent.trim(), shown: n.getClientRects().length > 0, top: Math.round(r.top), bottom: Math.round(r.bottom), right: Math.round(r.right) }; };
+        return { left: box('strip-left'), note: box('strip-left-note'), want: box('strip-want'), others: ['strip-pension-note', 'strip-ss-note', 'strip-savings-note', 'strip-want-note'].filter((id) => box(id).shown),
+          tile: Math.round(document.querySelector('.tile--left').getBoundingClientRect().right), sideways: document.documentElement.scrollWidth - innerWidth };
+      });
+      const others = (e) => { const worst = worstOf(e); return e.snaps.filter((x) => x !== worst).map((x) => `${usd(x.gap)} at ${x.age}`).join(', '); };
+      const a = await readStrip();
+      check(`final review, the summary at ${width} wide: under Left To Plan For "$789 at 85" a line says "$0 at 55", the Target amount is level with it, and the other tiles keep their lines off`,
+        a.left.text === '$789 at 85' && a.note.shown && a.note.text === '$0 at 55' && a.note.text === others(w.A) && a.note.top >= a.left.bottom - 1 && a.note.right <= a.tile && Math.abs(a.want.top - a.left.top) <= 1
+        && a.others.length === 0 && a.sideways <= 0, JSON.stringify(a));
+      await showPlan(page, 'B');
+      const b = await readStrip();
+      check(`final review, the summary at ${width} wide with Leave selected: the line under Left To Plan For gives the other age checked, from calc.js`,
+        b.note.shown && b.note.text === others(w.B) && /^\$[\d,]+ at \d+$/.test(b.note.text) && Math.abs(b.want.top - b.left.top) <= 1 && b.sideways <= 0, JSON.stringify(b));
+      await page.close();
+    }
+    // The rest of the fixes, on a laptop page, each from a plan opened as a file.
+    const page = await openPage(browser);
+    const EXAMPLE = (await snapshot(page)).data;
+    const loadPlan = async (name, data) => {
+      const file = path.join(tmp, name + '.json');
+      fs.writeFileSync(file, JSON.stringify({ app: 'full-credit-ky', version: 1, savedAt: '2026-11-01T12:00:00.000Z', isExample: false, data }, null, 2));
+      await openFile(page, file);
+      await page.waitFor((want) => JSON.stringify(window.fullCreditKY.snapshot().data) === want, { timeout: 4000 }, JSON.stringify(data)).catch(() => {});
+      await settle(page);
+      return workOut(data);
+    };
+    const planCards = async () => {
+      await page.click('.stepbtn[data-step="2"]');
+      await settle(page);
+      return page.evaluate(() => [1, 2].map((i) => { const n = document.querySelector(`#s2-plans > section:nth-child(${i})`); return n ? n.textContent.replace(/\s+/g, ' ').trim() : ''; }));
+    };
+
+    // The Leave card's target is higher when the new job pays more than teaching. The card says so, with both targets.
+    {
+      const HIGHER = /The target is higher here because the new job pays more: (\$[\d,]+), not (\$[\d,]+)\./;
+      const w = await loadPlan('target-example', EXAMPLE), [stay, leave] = await planCards(), said = leave.match(HIGHER) || [];
+      check('final review, the Leave plan card: with a new job at $62,000 beside $52,000 of teaching pay it says "The target is higher here because the new job pays more: $4,133, not $3,467.", right after what the target is 80% of',
+        said[1] === usd(w.B.target) && said[2] === usd(w.A.target) && w.B.target > w.A.target
+        && leave.includes('80% of $62,000 a year. The target is higher here because the new job pays more: $4,133, not $3,467.') && !HIGHER.test(stay), leave.slice(-700));
+      const quiet = [];
+      for (const [name, change] of [['a new job that pays less', { nextPayB: 40000 }], ['a new job at the same pay', { nextPayB: 52000 }], ['no new job', { nextPayB: 0 }]]) {
+        const w2 = await loadPlan('target-quiet', { ...EXAMPLE, ...change }), [, card] = await planCards();
+        if (HIGHER.test(card) || w2.B.target > w2.A.target + 0.5) quiet.push(`${name}: ${card.match(HIGHER) ? card.match(HIGHER)[0] : 'targets ' + usd(w2.B.target) + ' and ' + usd(w2.A.target)}`);
+      }
+      check('final review, the Leave plan card: with a new job that pays less, the same, or no new job, the targets are not higher and the card does not say so', quiet.length === 0, quiet.join('\n'));
+    }
+    // Step 3's Teach Longer. With Leave picked it is about staying past the leaving date, which is another plan.
+    const teachLonger = async (which) => {
+      await page.click('.stepbtn[data-step="3"]');
+      await settle(page);
+      await page.click(`label:has(input[name="plan-step3"][value="${which}"])`);
+      await settle(page);
+      return page.evaluate(() => { const body = document.getElementById('way-teach-body'), big = body.querySelector('.way__big');
+        return { big: big ? big.firstChild.textContent.trim() : '', small: big && big.querySelector('small') ? big.querySelector('small').textContent.trim() : '', paras: [...body.querySelectorAll('p:not(.way__big)')].map((n) => n.textContent.replace(/\s+/g, ' ').trim()),
+          picked: document.querySelector('input[name="plan-step3"]:checked').value }; });
+    };
+    {
+      const w = await loadPlan('teach-longer', EXAMPLE), leave = await teachLonger('B');
+      // The first later leaving age that covers the Leave plan's target, from calc.js.
+      let found = null;
+      for (let a = w.B.sepAge + 1; a <= 80 && !found; a++) { const e = TG.evalPlan({ ...w.s, leaveIn: a - w.B.age0 }, 'B'); if (Math.max(...e.snaps.map((x) => x.gap)) < 0.5) found = { age: a, e }; }
+      check('final review, Step 3 with Leave picked: Teach Longer starts "If you stayed until 55 instead", quotes that pension from calc.js and says "That is a different plan. The other two ways keep your leaving date."',
+        leave.picked === 'B' && !!found && found.e.hasPension && leave.big === `If you stayed until ${found.age} instead` && leave.big === 'If you stayed until 55 instead'
+        && leave.paras[0] === `Your pension would be about ${usd(found.e.pensionMonthly)} a month from age ${found.e.drawAge}, and that covers it. That is a different plan. The other two ways keep your leaving date.`
+        && !/^Leave at/.test(leave.big), JSON.stringify(leave));
+      const stay = await teachLonger('A');
+      check('final review, Step 3 with Stay picked: Teach Longer still starts "Teach until" and does not call it a different plan',
+        stay.picked === 'A' && /^Teach until \d+$/.test(stay.big) && !/different plan|If you stayed/.test(stay.big + stay.paras.join(' ')), JSON.stringify(stay));
+    }
+    // Step 3's Work After Teaching, when more years at the same pay bring the amount down and when they do not.
+    {
+      const workWay = async () => {
+        await page.click('.stepbtn[data-step="3"]');
+        await settle(page);
+        return page.evaluate(() => [...document.getElementById('way-work-body').children].map((n) => n.textContent.replace(/\s+/g, ' ').trim()).join(' '));
+      };
+      const worst = (e) => Math.max(...e.snaps.map((x) => x.gap));
+      // The lowest amount left at any later work-until age up to 75, from calc.js.
+      const lowest = (w) => { let best = Infinity; for (let u = w.B.stopAge + 1; u <= 75; u++) best = Math.min(best, worst(TG.evalPlan({ ...w.s, workUntilB: u }, 'B'))); return best; };
+      const flat = { ...EXAMPLE, birthYear: 1994, entryYear: 2017, service: 9, salary: 54000, retireAge: null, leaveIn: 0, nextPayB: 68000, balance: 0, monthly: 0, pastYears: 0, pastPay: 0, plan: 'B' };
+      const wFlat = await loadPlan('work-flat', flat), saidFlat = await workWay();
+      check('final review, Work After Teaching: when no later age lowers the amount ($1,723 a month either way) it says "Working longer at the same pay does not change it." and not that working longer narrows it',
+        Math.round(lowest(wFlat)) === Math.round(worst(wFlat.B)) && usd(worst(wFlat.B)) === '$1,723'
+        && saidFlat === 'This plan already has new work: $68,000 a year until age 67. Working longer at the same pay does not change it.' && !/narrows/.test(saidFlat), saidFlat);
+      const wEx = await loadPlan('work-narrows', { ...EXAMPLE, plan: 'B' }), saidEx = await workWay();
+      check('final review, Work After Teaching: when a later age does lower the amount it still says "Working until 75 narrows it", with the lower amount from calc.js',
+        Math.round(lowest(wEx)) < Math.round(worst(wEx.B)) && saidEx.includes(`Working until 75 narrows itTo ${usd(lowest(wEx))} a month. It does not cover all of it.`) && !/does not change it/.test(saidEx), saidEx);
+    }
+    // The account cards: the page's own starting guesses are called that, and the tax sentence puts income tax first.
+    {
+      const account = async () => {
+        await page.click('.stepbtn[data-step="2"]');
+        await settle(page);
+        return page.evaluate(() => { const t = (id) => document.getElementById(id).textContent.replace(/\s+/g, ' ').trim();
+          return { rollover: t('acct-rollover-text'), cash: t('acct-cash-text'), notes: t('s2-account-notes'), rules: document.getElementById('dlg-rules').textContent.replace(/\s+/g, ' ') }; });
+      };
+      const PENALTY = 'A refund owes income tax, plus a 10% federal penalty unless you leave in or after the year you turn 55. A direct rollover avoids both for now.';
+      const w = await loadPlan('acct-words', { ...EXAMPLE, acctChoice: 'cash', plan: 'B' }), eRoll = TG.evalPlan({ ...w.s, acctChoice: 'rollover' }, 'B'), seen = await account();
+      check('final review, the account cards: the rollover line reads "At a 6% yearly return, a starting guess from Your Numbers, it could pay about $488 a month from age 67. Not guaranteed."',
+        seen.rollover === `Into your own retirement account, with no tax now. At a 6% yearly return, a starting guess from Your Numbers, it could pay about ${usd(eRoll.potParts.rollover * 0.04 / 12)} a month from age 67. Not guaranteed.`
+        && seen.rollover.includes('about $488 a month'), seen.rollover);
+      check('final review, the account cards: the cash card calls the 12% bracket a starting guess from Your Numbers and says "State income tax may also apply."',
+        seen.cash === `After about ${usdRound(w.B.cashLost)} goes to the 10% federal penalty and income tax at a 12% bracket, a starting guess from Your Numbers. State income tax may also apply. The page counts it as spent, so it is not in your retirement income.`, seen.cash);
+      check('final review, the account cards: the heads-up says "A refund owes income tax, plus a 10% federal penalty unless you leave in or after the year you turn 55.", and nothing on the page puts the penalty before the tax',
+        seen.notes.includes(PENALTY) && !/penalty plus income tax/.test(seen.notes + seen.rules)
+        && seen.rules.includes('A cash refund owes income tax, plus a 10% federal penalty before age 59 and a half unless you leave in or after the year you turn 55. State income tax may also apply.'), seen.notes);
+      // Under 5 years the other heads-up carries the same sentence.
+      await loadPlan('acct-words-early', { ...EXAMPLE, birthYear: 1999, entryYear: 2022, entryMonth: 1, service: 2, salary: 47000, retireAge: null, leaveIn: 2, acctChoice: 'cash', plan: 'B' });
+      const early = await account();
+      check('final review, the account cards: leaving under 5 years with cash, the heads-up carries the same tax sentence', early.notes.includes(PENALTY), early.notes);
+      // A bracket and a return the teacher typed are theirs, not guesses.
+      await loadPlan('acct-words-own', { ...EXAMPLE, acctChoice: 'cash', plan: 'B', fedBracket: 22, returnPct: 5 });
+      const own = await account();
+      check('final review, the account cards: a bracket and a return the teacher changed are called theirs, not guesses, and the rollover line still ends "Not guaranteed."',
+        own.cash.includes('income tax at your 22% bracket. State income tax may also apply.') && /At your 5% yearly return it could pay about \$[\d,]+ a month from age 67\. Not guaranteed\.$/.test(own.rollover)
+        && !/starting guess/.test(own.cash + own.rollover), `${own.cash}\n${own.rollover}`);
+    }
+    // The state savings program is open only where the district takes part.
+    {
+      await loadPlan('deferred-comp', EXAMPLE);
+      const step3 = await stepText(page, 3), rules = await page.evaluate(() => document.getElementById('dlg-rules').textContent.replace(/\s+/g, ' '));
+      const WANT = 'Kentucky Deferred Comp is the state 457(b) and 401(k) program, open to public school employees where the district takes part. Ask your district.';
+      const source = fs.readFileSync(PAGE_FILE, 'utf8'), bare = source.match(/open to public school employees(?! where the district takes part\. Ask your district\.)/g) || [];
+      check('final review, Kentucky Deferred Comp: Rules And Sources and Step 3 both say it is "open to public school employees where the district takes part. Ask your district.", and no line says it without that',
+        rules.includes(WANT) && step3.includes(WANT) && bare.length === 0, `rules: ${rules.includes(WANT)}, step 3: ${step3.includes(WANT)}, without it: ${bare.length}`);
+    }
+    check('final review: no page errors', page.errors.length === 0, page.errors.join('\n'));
+    await page.close();
+  } catch (err) { check('final review: ran to the end', false, err.stack || err); }
 } finally {
   await browser.close();
   fs.rmSync(tmp, { recursive: true, force: true });
