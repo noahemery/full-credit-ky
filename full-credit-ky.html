@@ -722,7 +722,7 @@ dialog[open] { display: flex; flex-direction: column; }
 }
 @media (max-width: 359px) {
   .fields { grid-template-columns: minmax(0, 1fr); }
-  /* "Plan B: Leave Teaching" beside "Plan A: Stay" needs the room on the narrowest phones. */
+  /* "Stay" beside "Leave" keeps the picker narrow on the narrowest phones. */
   .numbers .seg label { padding: 0 8px; }
 }
 
@@ -829,8 +829,8 @@ dialog[open] { display: flex; flex-direction: column; }
   #s3-ways-title, #s3-ways-sub, #print-numbers h2 { break-after: avoid; }
   .card, .lead, .chart__plot, .readout, .caution, .cov__row, .even__row, .even__give, .choice, .way, .ssblock, .miles li, .todo li, .table tr, .facts > div, .foot { break-inside: avoid; }
   .plan, #s2-ss, #s3-todo-host, .card[aria-labelledby="s1-miles-title"] { break-inside: auto; }
-  /* An unfinished Plan B is short. It keeps its own height and stays whole, so its one line is not left alone at
-     the top of the next page in a box as tall as Plan A. The two plans then start a page together. */
+  /* An unfinished Leave Teaching is short. It keeps its own height and stays whole, so its one line is not left alone at
+     the top of the next page in a box as tall as Stay Teaching. The two plans then start a page together. */
   .plan.plan--open { align-self: start; break-inside: avoid; }
   .table caption { break-after: avoid; }
   p, li, h2, h3, h4 { break-inside: avoid; }
@@ -979,8 +979,8 @@ dialog[open] { display: flex; flex-direction: column; }
         <div class="strip__capr">
           <span class="tag" data-example-tag hidden>Example</span>
           <div class="seg" role="radiogroup" aria-label="Plan Shown In The Summary">
-            <label><input type="radio" name="plan-strip" value="A" checked><span>Plan A</span></label>
-            <label><input type="radio" name="plan-strip" value="B"><span>Plan B</span></label>
+            <label><input type="radio" name="plan-strip" value="A" checked><span>Stay</span></label>
+            <label><input type="radio" name="plan-strip" value="B"><span>Leave</span></label>
           </div>
           <span class="print-only strip__plan" id="strip-plan"></span>
         </div>
@@ -1106,11 +1106,11 @@ dialog[open] { display: flex; flex-direction: column; }
           <summary><span>Your Numbers</span><svg class="chev" aria-hidden="true"><use href="#i-chev"/></svg></summary>
           <form class="numbers__in" id="s2-form" novalidate autocomplete="off">
             <fieldset class="fieldset">
-              <legend>Plan B: Leave Teaching</legend>
+              <legend>Leave Teaching</legend>
               <div class="fields" data-fields="leaveIn nextPayB workUntilB"></div>
             </fieldset>
             <fieldset class="fieldset">
-              <legend>Plan A: Work After You Retire From Teaching</legend>
+              <legend>Stay Teaching: Work After You Retire From Teaching</legend>
               <p class="fieldset__note" id="s2-plana-note"></p>
               <div class="fields" data-fields="nextPayA workUntilA"></div>
             </fieldset>
@@ -1185,7 +1185,7 @@ dialog[open] { display: flex; flex-direction: column; }
           <div class="empty" id="s2-empty" hidden></div>
           <div class="stack" id="s2-main" hidden>
             <figure id="c3" aria-labelledby="c3-title">
-              <h3 class="chart__title" id="c3-title">Plan A Beside Plan B</h3>
+              <h3 class="chart__title" id="c3-title">Stay Teaching Beside Leave Teaching</h3>
               <p class="chart__sub">Monthly income in today's dollars, set against your income target. Staying, leaving and changing careers are all workable plans; this shows what each one pays. Taxes and health costs are not subtracted.</p>
               <ul class="legend" style="margin-bottom:16px">
                 <li><svg viewBox="0 0 14 14" aria-hidden="true"><rect class="f-pension" width="14" height="14" rx="2"/></svg>Pension</li>
@@ -1234,8 +1234,8 @@ dialog[open] { display: flex; flex-direction: column; }
             <fieldset class="fieldset">
               <legend>Plan To Cover</legend>
               <div class="seg" role="radiogroup" aria-label="Plan To Cover">
-                <label><input type="radio" name="plan-step3" value="A" checked><span>Plan A: Stay</span></label>
-                <label><input type="radio" name="plan-step3" value="B"><span>Plan B: Leave Teaching</span></label>
+                <label><input type="radio" name="plan-step3" value="A" checked><span>Stay</span></label>
+                <label><input type="radio" name="plan-step3" value="B"><span>Leave</span></label>
               </div>
               <p class="hint" id="s3-plan-note" style="margin-top:8px"></p>
             </fieldset>
@@ -2108,7 +2108,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     out.hasB = d.leaveIn !== null;
     if (out.hasB) s.leaveIn = clamp(s.leaveIn, 0, MAX_AGE - b.age0);
     out.B = out.hasB ? TG.evalPlan(s, 'B') : null;
-    /* Plan B is unfinished until pay after teaching is entered. An empty box is not the same as 0. */
+    /* Leave Teaching is unfinished until pay after teaching is entered. An empty box is not the same as 0. */
     out.bOpen = out.hasB && d.nextPayB === null;
     out.which = (d.plan === 'B' && out.hasB && !out.bOpen) ? 'B' : 'A';
     out.sel = out.which === 'B' ? out.B : out.A;
@@ -2229,7 +2229,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
   function setData(key, value, source) {
     if (state.data[key] === value) return;
     state.data[key] = value;
-    /* Plan B cannot stay picked once its pay is emptied. */
+    /* Leave Teaching cannot stay picked once its pay is emptied. */
     if (key === 'nextPayB' && value === null && state.data.plan === 'B') state.data.plan = 'A';
     state.dirty = true;
     syncInputs(key, source || null);
@@ -2393,8 +2393,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
      Your numbers go into a small file on your own device. Nothing is sent.
      ===================================================================== */
   function fileLabel(key) {
-    if (key === 'workUntilA') return 'Plan A Until Age';
-    if (key === 'workUntilB') return 'Plan B Until Age';
+    if (key === 'workUntilA') return 'Stay Teaching: Work Until Age';
+    if (key === 'workUntilB') return 'Leave Teaching: Work Until Age';
     return FIELD[key].label;
   }
   /* '' when the value is fine, otherwise a plain sentence saying what is wrong. */
@@ -3179,7 +3179,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
         paras.push(P(null, 'Your pension would be about {*a1} a month instead of {a0}.', { a1: usd(p1.monthly), a0: usd(p0.monthly) }));
       }
     }
-    return cautionBox('Heads-Up For Plan ' + which + ': One More Year Crosses A Milestone', paras);
+    return cautionBox('Heads-Up ' + (which === 'A' ? 'If You Stay' : 'If You Leave') + ': One More Year Crosses A Milestone', paras);
   }
 
   /* ---------- Summary strip ---------- */
@@ -3202,7 +3202,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     }
     var e = D.sel, p = e.primary, w = worstSnap(e);
     /* The plan buttons do not print, so the printed summary names its plan in words. */
-    $('strip-plan').textContent = D.which === 'B' ? 'Plan B: Leave Teaching' : 'Plan A: Stay';
+    $('strip-plan').textContent = D.which === 'B' ? 'Leave Teaching' : 'Stay Teaching';
     setTile('strip-pension', usd(p.pension), e.hasPension && e.drawAge !== null ? 'from age ' + e.drawAge : 'none in this plan');
     setTile('strip-ss', usd(p.ss), e.ss.monthly >= 0.5 ? 'from age ' + e.claimAge : Math.min(e.ss.credits, RULES.ss.need) + ' of ' + RULES.ss.need + ' credits');
     setTile('strip-savings', usd(p.savings), 'from age ' + e.stopAge);
@@ -3586,7 +3586,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     if (!srcA.length) t = 'Stay until {ageA} and no monthly income has started by age {allA}.';
     else if (A.stopAge === A.allAge) t = 'Stay until {ageA} and your {srcA} {bring} in about {*totA} a month from age {allA}.';
     else t = 'Stay until {ageA} and your {srcA} {bring} in about {*totA} a month by age {allA}, when every check is running.';
-    if (!D.hasB) return [P('result', t, v), P('result-note', 'To see Plan B beside it, add when you might leave teaching in Your Numbers.')];
+    if (!D.hasB) return [P('result', t, v), P('result-note', 'To see Leave Teaching beside it, add when you might leave teaching in Your Numbers.')];
     var p = B.pension, open = D.bOpen, tb;
     v.ageB = B.sepAge; v.svcB = yrs(p.service); v.penB = usd(p.monthly); v.drawB = p.drawAge; v.refund = usdRound(B.refundToday);
     v.taxes = usdRound(B.cashLost); v.penalty = B.penaltyRate > 0 ? 'the 10% federal penalty and ' : ''; v.stopB = B.stopAge;
@@ -3607,7 +3607,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       else if (p.vested) tb = leave + ' and y' + account.slice(1);
       else if (B.mode === 'cash') tb = leave + ' with {svcB} of service credit and take your own contributions and interest, about {*refund}, as cash: about {*taxes} of it goes to {penalty}income tax. A pension starts at 5 years of service credit, so this plan does not include one.';
       else tb = leave + ' with {svcB} of service credit and you take your own contributions and interest with you, about {*refund}, to roll into a retirement account. A pension starts at 5 years of service credit, so this plan does not include one.';
-      return [P('result', t + ' ' + tb, v), P('result-note', 'Plan B is not finished yet. It still needs what you expect to earn after teaching, in Your Numbers.')];
+      return [P('result', t + ' ' + tb, v), P('result-note', 'Leave Teaching is not finished yet. It still needs what you expect to earn after teaching, in Your Numbers.')];
     }
     /* Two short parts. First both totals at one age, so they can be set side by side: the later of the two ages at
        which each plan's last check has started. Then when each path starts paying. The parts of each total are on
@@ -3638,7 +3638,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
   function planCard(which, e, scaleMax) {
     var p = e.pension, on = D.which === which, open = which === 'B' && D.bOpen, penSub, ssSub, savSub;
     var head = el('div', { class: 'plan__head' }, [
-      el('p', { class: 'plan__name', text: which === 'A' ? 'Plan A: Stay' : 'Plan B: Leave Teaching' }),
+      el('p', { class: 'plan__name', text: which === 'A' ? 'Stay Teaching' : 'Leave Teaching' }),
       el('h4', { id: 'plan-' + which + '-title', style: 'font-size:20px', text: (which === 'A' ? 'Teach Until ' : 'Leave At ') + e.sepAge })
     ]);
     if (e.mode === 'retire') penSub = 'For life, from age ' + e.drawAge + (p.cut > 0 ? ', after an early-retirement reduction of ' + pctText(p.cut * 100, 0) + '%.' : '.');
@@ -3745,7 +3745,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     $('acct-cash-back').textContent = 'If you come back, you return as a new member. After a year back you can repay the refund with interest to restore these years.';
     $('acct-rollover-big').textContent = usdRound(eRoll.refundToday) + ' moves with you';
     $('acct-rollover-when').textContent = D.bOpen ? 'Income starts when work stops' : 'Income starts at ' + eRoll.stopAge;
-    /* What a rollover could pay depends on when work stops, so it waits until Plan B has its pay. */
+    /* What a rollover could pay depends on when work stops, so it waits until Leave Teaching has its pay. */
     $('acct-rollover-text').textContent = 'Into your own retirement account, with no tax now.' + (D.bOpen ? '' : ' ' +
       (D.d.returnPct !== null ? 'At your ' + pctText(s.returnPct, 2) + '% yearly return' : 'With no yearly return entered') +
       ' it could pay about ' + usd(rollM) + ' a month from age ' + eRoll.stopAge + '.');
@@ -3767,8 +3767,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     fill($('s2-account-notes'), notes.map(function (n, i) { return i ? el('div', { style: 'margin-top:12px' }, n) : n; }));
   }
   /* ---------- Step 2: staying beside leaving, with work stopping at the same age ----------
-     A what-if at the top of the step. For every stop age, from the year after Plan B leaves teaching up to 70, the
-     engine runs twice: staying (teach until that age, then stop) and leaving (teach until Plan B's leaving age,
+     A what-if at the top of the step. For every stop age, from the year after Leave Teaching leaves teaching up to 70, the
+     engine runs twice: staying (teach until that age, then stop) and leaving (teach until the leaving age,
      then the new job until that age). The two are measured by everything each path brings in from the stop age
      through 85, in today's dollars: twelve months at each age, added up, and rounded as the page shows it. The box
      starts at the age just before the lead switches from one path to the other, or at the ruler's age when it never
@@ -3790,8 +3790,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     if (!D || !D.ready) return what + 'appears here once Step 1 is filled in.';
     if (!D.hasB) return what + 'appears here once you add when you might leave teaching, in Your Numbers.';
     if (D.bOpen) return what + 'appears here once you add what you expect to earn after teaching, in Your Numbers.';
-    if (!(num(D.s.nextPayB) > 0)) return what + 'needs new work to compare. Plan B has $0 entered for new work.';
-    if (D.B.sepAge + 1 > EVEN_TOP) return what + 'looks at stop ages up to ' + EVEN_TOP + '. Plan B leaves teaching at ' + D.B.sepAge + ', so there is no stop age to compare.';
+    if (!(num(D.s.nextPayB) > 0)) return what + 'needs new work to compare. Leave Teaching has $0 entered for new work.';
+    if (D.B.sepAge + 1 > EVEN_TOP) return what + 'looks at stop ages up to ' + EVEN_TOP + '. If you leave, you stop teaching at ' + D.B.sepAge + ', so there is no stop age to compare.';
     return '';
   }
   /* The age Social Security starts in this table: the one picked here, or else the one in Your Numbers. */
@@ -3871,7 +3871,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
   /* The headline for the age in the box, two lines. The first: which path brings in more from that stop age through
      85, and by how much: the difference between the two totals as the table shows them. The second, when the pay
      until then differs by more than 5%: which path pays more in paychecks over the years the two differ, from the
-     year Plan B leaves teaching to the stop age, in today's dollars. The two figures are never added together, and
+     year Leave Teaching leaves teaching to the stop age, in today's dollars. The two figures are never added together, and
      neither line gives a verdict. */
   function evenPay(r, list) {
     var years = list.filter(function (x) { return x.age <= r.age; }).map(function (x) { return x.stay.pension.payToday; });
@@ -4116,12 +4116,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     show($('s2-main'), ready);
     if (!ready) {
       fill($('s2-lead'), [P('result', 'This step needs four numbers from Step 1.'), P('result-note', 'This step compares staying with leaving teaching, once the page knows {list}.', { list: joinAnd(D ? D.missing : ['your numbers']) })]);
-      fill($('s2-empty'), emptyBox('Plan A and Plan B appear here side by side once Step 1 is filled in.', true));
+      fill($('s2-empty'), emptyBox('Stay Teaching and Leave Teaching appear here side by side once Step 1 is filled in.', true));
       fill($('s2-aside'), []);
       fill($('s2-rules'), []);
       show($('s2-account'), false);
       $('s2-plana-note').textContent = 'If you would work somewhere else after you retire from teaching, add it here. Count only work that pays Social Security tax.';
-      if ($('h-leaveIn')) $('h-leaveIn').textContent = FIELD.leaveIn.hint + ' Leave it blank if you plan to stay. Add a number of years to see Plan B.';
+      if ($('h-leaveIn')) $('h-leaveIn').textContent = FIELD.leaveIn.hint + ' Leave it blank if you plan to stay. Add a number of years to see what happens if you leave.';
       return;
     }
     var A = D.A, B = D.B, lead = step2Lead();
@@ -4132,26 +4132,26 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       fill($('s2-plans'), [
         planCard('A', A, scaleMax),
         D.hasB ? planCard('B', B, scaleMax) : el('section', { class: 'card plan', 'aria-labelledby': 'plan-B-title' }, [
-          el('div', { class: 'plan__head' }, [el('p', { class: 'plan__name', text: 'Plan B: Leave Teaching' }), el('h4', { id: 'plan-B-title', style: 'font-size:20px', text: 'Not Set Yet' })]),
-          el('p', { text: 'If you might leave teaching or change careers, add how many years from now in Your Numbers. This card then fills in beside Plan A.' })
+          el('div', { class: 'plan__head' }, [el('p', { class: 'plan__name', text: 'Leave Teaching' }), el('h4', { id: 'plan-B-title', style: 'font-size:20px', text: 'Not Set Yet' })]),
+          el('p', { text: 'If you might leave teaching or change careers, add how many years from now in Your Numbers. This card then fills in beside Stay Teaching.' })
         ])
       ]);
     });
-    fill($('c3-table'), covTable([A, Bdone], ['Plan A', 'Plan B']));
+    fill($('c3-table'), covTable([A, Bdone], ['Stay Teaching', 'Leave Teaching']));
     renderAccount();
     var ssKids = [
       el('h3', { id: 's2-ss-title', text: 'Social Security From Other Work' }),
       P(null, 'Teaching pay earns no Social Security, by design. Other work does: jobs before teaching, a side job, or work after you leave. You need {need} credits to qualify. Each {per} of covered pay earns one credit, up to 4 a year. Covered pay is pay with Social Security tax taken out.',
         { need: RULES.ss.need, per: usd(RULES.ss.credit) }),
-      ssBlock(D.hasB ? 'Plan A: Stay' : 'Your Plan', A)
+      ssBlock(D.hasB ? 'Stay Teaching' : 'Your Plan', A)
     ];
-    if (D.hasB) ssKids.push(ssBlock('Plan B: Leave Teaching', B, D.bOpen));
+    if (D.hasB) ssKids.push(ssBlock('Leave Teaching', B, D.bOpen));
     ssKids.push(el('p', { class: 'small', style: 'margin-top:16px',
       text: 'Your teacher pension does not reduce these benefits. The Social Security Fairness Act ended those reductions for benefits after December 2023.' }));
-    $('s2-plana-note').textContent = 'Plan A is teaching until ' + A.sepAge + '. Change that age in Step 1. If you would then work somewhere else, add it here. Count only work that pays Social Security tax.';
+    $('s2-plana-note').textContent = 'If you stay, you teach until ' + A.sepAge + '. Change that age in Step 1. If you would then work somewhere else, add it here. Count only work that pays Social Security tax.';
     var hint = $('h-leaveIn');
     if (hint) hint.textContent = FIELD.leaveIn.hint + ' ' + (D.hasB ? 'Your number puts you at age ' + B.sepAge + ', with ' + yrs(B.pension.service) + ' of service credit.'
-      : 'Leave it blank if you plan to stay. Add a number of years to see Plan B.');
+      : 'Leave it blank if you plan to stay. Add a number of years to see what happens if you leave.');
     var list = [
       'Vesting takes 5 years. Vested means you have earned the right to a pension, even if you leave.',
       'A pension left in TRS uses your salary and service on the day you leave. It gets no inflation increase while it waits.'
@@ -4204,7 +4204,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     }
     return out;
   }
-  /* Smallest later age at which teaching (Plan A) or leaving (Plan B) covers it. */
+  /* Smallest later age at which teaching (Stay Teaching) or leaving (Leave Teaching) covers it. */
   function teachLonger() {
     var s = D.s, which = D.which, e = D.sel, start = e.sepAge, best = null;
     for (var a = start + 1; a <= TEACH_CAP; a++) {
@@ -4259,7 +4259,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
         /* An empty box and a typed 0 both mean no growth, but only the 0 is something the teacher chose. */
         var payMonth = s.salary / 12, noReturn = D.d.returnPct === null, zeroReturn = D.d.returnPct === 0;
         var spread = rows.length === 3 && rows[0].returnPct === mid.returnPct - 2 && rows[2].returnPct === mid.returnPct + 2;
-        /* The share is of the pay in the plan shown: the new job's pay for Plan B when it has one, teaching pay otherwise. */
+        /* The share is of the pay in the plan shown: the new job's pay for Leave Teaching when it has one, teaching pay otherwise. */
         var newPay = which === 'B' && num(s.nextPayB) > 0, sharePay = newPay ? s.nextPayB : s.salary;
         save.push(el('p', { class: 'way__big' }, [usd(mid.extra) + ' more a month', el('small', { text: 'About ' + pctText(mid.extra * 12 / sharePay * 100, 0) + '% of your ' + (newPay ? 'new job’s ' : '') + 'pay, from now until work stops at ' + e.stopAge + '.' })]));
         if (mid.extraWait5 === null) save.push(P(null, 'No more than 5 working years are left in this plan, so there is no room to wait.'));
@@ -4337,7 +4337,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     else items.push('This plan covers the income target at every age checked. Look again when your pay, your plans or prices change.');
     if (which === 'B' && (headsUp('B') || !B.pension.vested)) items.push('Before you set a last day, ask TRS what one more year of service credit would change.');
     else if (which === 'A' && headsUp('A')) items.push('Before you set a retirement date, ask TRS what one more year of service credit would change.');
-    if (which === 'A' && D.hasB && (headsUp('B') || !B.pension.vested)) items.push('If you go with Plan B instead, ask TRS what one more year of service credit would change before you set a last day.');
+    if (which === 'A' && D.hasB && (headsUp('B') || !B.pension.vested)) items.push('If you leave instead, ask TRS what one more year of service credit would change before you set a last day.');
     if (which === 'B' && (B.mode === 'rollover' || B.mode === 'cash')) items.push('Before any refund, ask TRS for the exact amount and how a direct rollover works. A refund ends your membership.');
     if (which === 'B' && B.mode !== 'retire') items.push('Ask TRS which account type applies if you return to teaching later.');
     var eSS = e.ss;
@@ -4346,15 +4346,15 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     if (need) items.push('Ask your district office which 403(b) and 457(b) plans it offers. Kentucky Deferred Comp is the state program.');
     items.push('Save this plan to a file, and open it again when something changes.');
     fill($('s3-todo'), items.map(function (t) { return el('li', null, [el('span', { class: 'todo__box', 'aria-hidden': 'true' }), el('span', null, t)]); }));
-    $('s3-todo-printhead').textContent = 'Plan ' + which + (state.isExample ? ' (example)' : '') + ': pension ' + usd(e.primary.pension) + ', Social Security ' + usd(e.primary.ss) + ', savings ' + usd(e.primary.savings) +
+    $('s3-todo-printhead').textContent = (which === 'A' ? 'Stay Teaching' : 'Leave Teaching') + (state.isExample ? ' (example)' : '') + ': pension ' + usd(e.primary.pension) + ', Social Security ' + usd(e.primary.ss) + ', savings ' + usd(e.primary.savings) +
       ', target ' + usd(e.target) + ', left to plan for ' + (need ? usd(w.gap) + ' at ' + w.age : '$0') + '. A month, in today’s dollars.';
   }
   function renderStep3() {
     var ready = D && D.ready;
     show($('s3-empty'), !ready);
     show($('s3-main'), ready);
-    $('s3-plan-note').textContent = !ready ? '' : (!D.hasB ? 'Plan B opens once you add a leaving date in Step 2.'
-      : (D.bOpen ? 'Plan B opens once you add what you expect to earn after teaching in Step 2.' : ''));
+    $('s3-plan-note').textContent = !ready ? '' : (!D.hasB ? 'Leave opens once you add a leaving date in Step 2.'
+      : (D.bOpen ? 'Leave opens once you add what you expect to earn after teaching in Step 2.' : ''));
     var th = $('h-targetPct');
     if (!ready) {
       fill($('s3-lead'), [P('result', 'This step needs four numbers from Step 1.'), P('result-note', 'This step sets your income against your income target, once the page knows {list}.', { list: joinAnd(D ? D.missing : ['your numbers']) })]);
@@ -4365,7 +4365,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     }
     var e = D.sel, w = worstSnap(e), s = D.s;
     fill($('s3-lead'), step3Lead(e));
-    $('c4-title').textContent = 'Plan ' + D.which + ': Income Against Your Target';
+    $('c4-title').textContent = (D.which === 'A' ? 'Stay Teaching' : 'Leave Teaching') + ': Income Against Your Target';
     var scaleMax = covScale([e]);
     fill($('c4-rows'), e.snaps.map(function (x) { return covRow(e, x, scaleMax, false, PRINT_W); }));
     fill($('c4-table'), covTable([e], ['']));

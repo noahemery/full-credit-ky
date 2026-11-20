@@ -36,7 +36,8 @@
 //      line under it works that number out from the TRS start date without changing what was typed. Coming back to
 //      teaching (KRS 161.470) is said on the account cards, in What Leaving Changes, in Rules And Sources and the to-do list.
 //      When a pension waits, How This Pension Is Figured has a row for inflation over the wait, and its rows add up.
-//      Plan B is named "Plan B: Leave Teaching" wherever it is named, on screen and in print.
+//      The two plans are named "Stay Teaching" and "Leave Teaching" wherever they are named, on screen and in print, and
+//      their buttons read "Stay" and "Leave". No visible text, label or message says "Plan A" or "Plan B".
 //  19. The example stays the example while the ruler, the age buttons and the plan buttons move it about. Typing in
 //      any Your Numbers box makes the plan the teacher's own.
 //  20. The comparison at the top of Step 2: staying beside leaving, with work stopping at the same age. The measure
@@ -874,12 +875,12 @@ try {
             card.open === 'Add what you expect to earn after teaching to finish this plan. Enter 0 if you would stop working.'
             && !/Savings|Target\$|Left to plan for|is covered|In The Summary|\$2,359/.test(card.text), card.text);
           check(`${t.name}: the lead, the table and the rollover line leave out what depends on a new job`,
-            lead.includes('you keep a pension of about $351 a month from age 60.') && lead.includes('Plan B is not finished yet.') && !lead.includes('Social Security')
-            && !card.table.includes('Plan B') && !card.rollover.includes('could pay'), `${lead}\n${card.table}\n${card.rollover}`);
+            lead.includes('you keep a pension of about $351 a month from age 60.') && lead.includes('Leave Teaching is not finished yet.') && !lead.includes('Social Security')
+            && !card.table.includes('Leave Teaching') && !card.rollover.includes('could pay'), `${lead}\n${card.table}\n${card.rollover}`);
           const picks = await planPicks(page);
           check(`${t.name}: Plan B cannot be picked in the summary or in Step 3, and the summary shows Plan A`,
             picks.strip.B.disabled && picks.step3.B.disabled && picks.strip.A.checked && picks.step3.A.checked
-            && picks.note === 'Plan B opens once you add what you expect to earn after teaching in Step 2.', JSON.stringify(picks));
+            && picks.note === 'Leave opens once you add what you expect to earn after teaching in Step 2.', JSON.stringify(picks));
         } },
       { name: 'Plan B with no pay entered, under 5 years', tier: 4, open: true,
         data: { ...EXAMPLE, birthYear: 1999, entryYear: 2022, entryMonth: 1, service: 4, salary: 47000, retireAge: null, leaveIn: 0, nextPayB: null },
@@ -1867,7 +1868,7 @@ try {
     const headsUpB = async () => {
       await page.click('.stepbtn[data-step="2"]');
       await settle(page);
-      const on = await page.evaluate(() => [...document.querySelectorAll('#s2-lead .caution__title')].some((n) => /Plan B/.test(n.textContent)));
+      const on = await page.evaluate(() => [...document.querySelectorAll('#s2-lead .caution__title')].some((n) => /If You Leave/.test(n.textContent)));
       await page.click('.stepbtn[data-step="1"]');
       await page.evaluate(() => window.scrollTo(0, 0));
       await settle(page);
@@ -2099,7 +2100,7 @@ try {
     await page.press('Tab');
     await settle(page);
     const hintBlank = await page.evaluate(() => document.getElementById('h-leaveIn').textContent);
-    check('leave teaching in, left blank: the hint still says what 1 means', hintBlank === '1 means you leave after finishing this school year. Leave it blank if you plan to stay. Add a number of years to see Plan B.', hintBlank);
+    check('leave teaching in, left blank: the hint still says what 1 means', hintBlank === '1 means you leave after finishing this school year. Leave it blank if you plan to stay. Add a number of years to see what happens if you leave.', hintBlank);
     // The engine agrees with the hint: leaving in 1 year adds exactly one year of service, the school year in progress.
     check('leave teaching in: in calc.js, 1 adds one year of service to the finished years entered', workOut({ ...EXAMPLE, leaveIn: 1 }).B.pension.service === EXAMPLE.service + 1 && workOut({ ...EXAMPLE, leaveIn: 0 }).B.pension.service === EXAMPLE.service);
     // ---- Returning to teaching, from KRS 161.470.
@@ -2181,7 +2182,7 @@ try {
     check('how this pension is figured, a pension that waits: the minus sign does not read as a broken amount', oddWait.length === 0, oddWait.join(' | '));
     const rowsNow = await figured('figured-now', EXAMPLE);
     check('how this pension is figured, a pension that starts right away: no inflation row', !workOut(EXAMPLE).A.pension.deferred && !rowsNow.some((r) => /^Inflation over/.test(r[0])) && rowsNow.some((r) => r[0] === 'Pension'), JSON.stringify(rowsNow.map((r) => r[0])));
-    // ---- Plan B's name. "Leave Early" and "Leave Teaching Early" are gone from every label, on screen and in print, and "leave early" from every sentence.
+    // ---- The Leave Teaching name. "Leave Early" and "Leave Teaching Early" are gone from every label, on screen and in print, and "leave early" from every sentence.
     await figured('named', EXAMPLE);
     await page.click('.stepbtn[data-step="2"]');
     await settle(page);
@@ -2191,16 +2192,16 @@ try {
     const names3 = await page.evaluate(() => ({ radio: document.querySelector('input[name="plan-step3"][value="B"]').closest('label').textContent, print: document.getElementById('strip-plan').textContent }));
     await showPlan(page, 'A');
     const oldNames = source.match(/.{0,30}(Leave Early|Leave Teaching Early|leave early|leaving early).{0,20}/g) || []; // and "leave early" in a sentence
-    check('plan B: it is named "Plan B: Leave Teaching" in Step 2, Step 3, the Social Security card and the printed summary',
-      names2.legend === 'Plan B: Leave Teaching' && names2.card === 'Plan B: Leave Teaching' && same(names2.ss, ['Plan A: Stay', 'Plan B: Leave Teaching']) && names3.radio === 'Plan B: Leave Teaching'
-      && names3.print === 'Plan B: Leave Teaching' && oldNames.length === 0, JSON.stringify({ names2, names3, oldNames }));
+    check('plan B: it is named "Leave Teaching" in Step 2, the Social Security card and the printed summary, and its button reads "Leave"',
+      names2.legend === 'Leave Teaching' && names2.card === 'Leave Teaching' && same(names2.ss, ['Stay Teaching', 'Leave Teaching']) && names3.radio === 'Leave'
+      && names3.print === 'Leave Teaching' && oldNames.length === 0, JSON.stringify({ names2, names3, oldNames }));
     // With no leaving date, the card that waits for one carries the same name.
     await figured('named-none', { ...EXAMPLE, leaveIn: null, nextPayB: null });
     await page.click('.stepbtn[data-step="2"]');
     await settle(page);
     const unset = await page.evaluate(() => { const c = document.querySelector('#s2-plans > section:nth-child(2)'); return [c.querySelector('.plan__name').textContent, c.querySelector('h4').textContent]; });
-    check('plan B, not set yet: the waiting card is named the same way', same(unset, ['Plan B: Leave Teaching', 'Not Set Yet']), unset.join(' / '));
-    // The longer name still fits its buttons on the narrowest phone.
+    check('plan B, not set yet: the waiting card is named the same way', same(unset, ['Leave Teaching', 'Not Set Yet']), unset.join(' / '));
+    // The names still fit their buttons on the narrowest phone.
     const slim = await browser.newPage({ width: 320, height: 640, mobile: true });
     await slim.goto(PAGE_URL);
     await slim.waitFor(() => !!(window.fullCreditKY && document.getElementById('f-salary')));
@@ -2209,7 +2210,7 @@ try {
     await settle(slim);
     const fit9 = await slim.evaluate(() => { const seg = document.querySelector('#s3-form .seg'), form = document.getElementById('s3-form').getBoundingClientRect();
       return { room: Math.round(form.right - seg.getBoundingClientRect().right), oneLine: [...seg.querySelectorAll('span')].every((s) => s.getClientRects().length === 1), sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth }; });
-    check('plan B at 320 wide: "Plan A: Stay" and "Plan B: Leave Teaching" fit their box in Step 3, each on one line', fit9.room >= 0 && fit9.oneLine && fit9.sideways <= 0, JSON.stringify(fit9));
+    check('plan B at 320 wide: "Stay" and "Leave" fit their box in Step 3, each on one line', fit9.room >= 0 && fit9.oneLine && fit9.sideways <= 0, JSON.stringify(fit9));
     await slim.close();
     check('wording: no page errors', page.errors.length === 0, page.errors.join('\n'));
     await page.close();
@@ -2852,8 +2853,8 @@ try {
     const needs = [
       ['no new-job pay yet', { ...EXAMPLE, nextPayB: null }, what + 'appears here once you add what you expect to earn after teaching, in Your Numbers.'],
       ['no leaving date', { ...EXAMPLE, leaveIn: null }, what + 'appears here once you add when you might leave teaching, in Your Numbers.'],
-      ['$0 of new work', { ...EXAMPLE, nextPayB: 0 }, what + 'needs new work to compare. Plan B has $0 entered for new work.'],
-      ['leaving at 75', { ...EXAMPLE, leaveIn: 45 }, what + 'looks at stop ages up to 70. Plan B leaves teaching at 75, so there is no stop age to compare.'],
+      ['$0 of new work', { ...EXAMPLE, nextPayB: 0 }, what + 'needs new work to compare. Leave Teaching has $0 entered for new work.'],
+      ['leaving at 75', { ...EXAMPLE, leaveIn: 45 }, what + 'looks at stop ages up to 70. If you leave, you stop teaching at 75, so there is no stop age to compare.'],
     ];
     const needBad = [];
     for (const [name, data, line] of needs) {
@@ -2991,8 +2992,8 @@ try {
     const snap = await snapshot(pg), picks = await planPicks(pg);
     check('old file: a file saved before the rename opens with no message, and every number comes back',
       !(await messageOpen(pg)) && same(snap.data, oldJson.data) && snap.isExample === false && snap.dirty === false, JSON.stringify(snap));
-    check('old file: its saved choice "B" opens picked in the summary and in Step 3',
-      picks.strip.B.checked && picks.step3.B.checked,
+    check('old file: its saved choice "B" opens as Leave, picked in the summary and in Step 3',
+      picks.strip.B.checked && picks.step3.B.checked && (await pg.evaluate(() => document.querySelector('input[name="plan-strip"]:checked').parentNode.textContent.trim())) === 'Leave',
       JSON.stringify(picks));
     const again = await saveAndRead(pg);
     check('old file: saving it again writes the same format, version and keys, with "plan" still "B"',
@@ -3000,6 +3001,59 @@ try {
       && same(again.json.data, oldJson.data), again.text.slice(0, 300));
     await pg.close();
   } catch (err) { check('old file: ran to the end', false, err.stack || err); }
+
+  // -- No "Plan A" or "Plan B" anywhere a reader or a screen reader meets it: every step, hidden parts, the dialogs
+  // (About, Rules And Sources), table views, the print-only lines, labels, and the messages for a file that is rejected.
+  try {
+    const pg = await openPage(browser);
+    const EX = (await snapshot(pg)).data, found = [];
+    const look = async (where) => {
+      for (const n of [1, 2, 3]) { await pg.click(`.stepbtn[data-step="${n}"]`); await settle(pg); }
+      const hits = await pg.evaluate(() => {
+        const copy = document.body.cloneNode(true);
+        copy.querySelectorAll('script, style').forEach((n) => n.remove());
+        const bits = [document.title, copy.textContent];
+        for (const el of document.querySelectorAll('*')) for (const a of el.attributes) if (/^(aria-|title$|alt$|placeholder$|value$)/.test(a.name)) bits.push(a.value);
+        return bits.join(' \n ').replace(/\s+/g, ' ').match(/.{0,30}\bPlans? [AB]\b.{0,30}/g) || [];
+      });
+      found.push(...hits.map((h) => `${where}: "${h}"`));
+    };
+    const load = async (name, data) => {
+      const f = path.join(tmp, name + '.json');
+      fs.writeFileSync(f, JSON.stringify({ app: 'full-credit-ky', version: 1, savedAt: '2026-11-01T12:00:00.000Z', isExample: false, data }, null, 2));
+      await openFile(pg, f);
+      await pg.waitFor((want) => JSON.stringify(window.fullCreditKY.snapshot().data) === want, { timeout: 4000 }, JSON.stringify(data)).catch(() => {});
+      await settle(pg);
+    };
+    await look('example, Stay shown');
+    await showPlan(pg, 'B');
+    await look('example, Leave shown');
+    await pg.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+    await look('example, printing');
+    await pg.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+    await load('words-open', { ...EX, nextPayB: null });
+    await look('Leave with no pay entered');
+    await load('words-none', { ...EX, leaveIn: null, nextPayB: null });
+    await look('no leaving date');
+    await load('words-zero', { ...EX, nextPayB: 0, nextPayA: 20000, workUntilA: 62 });
+    await look('$0 of new work, work after teaching if you stay');
+    await load('words-blank', BLANK);
+    await look('blank page');
+    check('names: no text, label or attribute on the page says "Plan A" or "Plan B", in seven states and in print', found.length === 0, found.slice(0, 12).join('\n'));
+    // A rejected file names the two stop ages by the new names.
+    const bad = path.join(tmp, 'words-bad.json'), msgs = [];
+    for (const [k, v] of [['workUntilA', 200], ['workUntilB', 200]]) {
+      fs.writeFileSync(bad, JSON.stringify({ app: 'full-credit-ky', version: 1, isExample: false, data: { ...EX, [k]: v } }));
+      await openFile(pg, bad);
+      await pg.waitFor(() => document.getElementById('dlg-msg').open, { timeout: 4000 }).catch(() => {});
+      msgs.push((await messageText(pg)).text);
+      await pg.click('#dlg-msg [data-close]');
+    }
+    check('names: a rejected file says "Stay Teaching: Work Until Age" and "Leave Teaching: Work Until Age", not Plan A or Plan B',
+      msgs[0].startsWith('Stay Teaching: Work Until Age is 200.') && msgs[1].startsWith('Leave Teaching: Work Until Age is 200.') && !/Plan [AB]/.test(msgs.join(' ')), msgs.join('\n'));
+    check('names: no page errors', pg.errors.length === 0, pg.errors.join('\n'));
+    await pg.close();
+  } catch (err) { check('names: ran to the end', false, err.stack || err); }
 } finally {
   await browser.close();
   fs.rmSync(tmp, { recursive: true, force: true });
