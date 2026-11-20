@@ -331,6 +331,37 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
     } catch (err) { check('marker glide: ran to the end', false, err.stack || err); }
   }
 
+  if (want(15)) {
+    try {
+      const on = await openAt(browser, MOTION_URL), off = await openAt(browser, QUIET_URL);
+      const save = (p) => p.evaluate(() => { const big = document.querySelector('#way-save-body .way__big'); return { big: big ? (big.querySelector('.rollbox__final') ? big.firstChild.textContent : big.firstChild.nodeValue) : null, small: big && big.querySelector('small') ? big.querySelector('small').textContent : null,
+        counts: document.querySelectorAll('#way-save-body .roll').length, bigCount: big ? big.querySelectorAll('.roll').length : 0, cells: [...document.querySelectorAll('#way-save-body td')].map((td) => (td.querySelector('.rollbox__final') || td).textContent), text: document.getElementById('way-save-body').innerText.length }; });
+      for (const p of [on, off]) { await goStep(p, 3); await settle(p); }
+      await motionSettled(on);
+      await front(on);
+      const before = await save(on);
+      await on.evaluate(() => document.querySelector('input[name="plan-step3"][value="B"]').click());
+      await frames(on, 3);
+      const mid = await save(on);
+      await motionSettled(on);
+      const after = await save(on);
+      await on.evaluate(() => { const f = document.getElementById('f-returnPct'); f.value = '4'; f.dispatchEvent(new Event('input', { bubbles: true })); });
+      await frames(on, 3);
+      const mid2 = await save(on);
+      await motionSettled(on);
+      const after2 = await save(on);
+      await front(off);
+      await off.evaluate(() => { document.querySelector('input[name="plan-step3"][value="B"]').click(); const f = document.getElementById('f-returnPct'); f.value = '4'; f.dispatchEvent(new Event('input', { bubbles: true })); });
+      await settle(off);
+      const want2 = await save(off);
+      check('step 3 rolls: switching to Leave makes the Save More amount and its table count to their new values, with the line under the amount left alone, and it ends as plain text',
+        mid.bigCount === 1 && mid.counts >= 3 && mid.small !== null && before.big !== after.big && after.counts === 0, JSON.stringify({ before, mid, after }));
+      check('step 3 rolls: a new yearly return does the same, and the card then reads the same as with motion off', mid2.counts >= 2 && after2.counts === 0 && after2.big === want2.big && same(after2.cells, want2.cells) && after2.text === want2.text && want2.counts === 0, JSON.stringify({ mid2, after2, want2 }));
+      check('step 3 rolls: no page errors', on.errors.length + off.errors.length === 0, on.errors.concat(off.errors).join('\n'));
+      await on.close(); await off.close();
+    } catch (err) { check('step 3 rolls: ran to the end', false, err.stack || err); }
+  }
+
   // ---- 18. Parity across teachers ----
   if (want(18)) {
     try {

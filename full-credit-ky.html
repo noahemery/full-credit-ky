@@ -4896,10 +4896,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
   /* node holds text with one or more dollar amounts, already finished. key names the place, so the amounts can be
      followed from one drawing of the page to the next even when the node itself is made again.
      Returns 'rolled', or 'changed' when the text is new but cannot count (other words, or no amounts), or 'same'. */
-  function rollTo(key, node, strict, starts) {
+  function rollTo(key, node, strict, starts, lead) {
     var from = rollFrom[key] || null, live = !!from;
     delete rollFrom[key];
-    var tn = node ? onlyText(node) : null, text = node ? (tn ? tn.nodeValue : node.textContent) : null, before = rollMemo[key];
+    /* lead: the amount is the node's opening words, with a smaller line after it that is left alone. */
+    var tn = node ? (lead ? (node.firstChild && node.firstChild.nodeType === 3 ? node.firstChild : null) : onlyText(node)) : null;
+    var text = node ? (tn ? tn.nodeValue : (lead ? '' : node.textContent)) : null, before = rollMemo[key];
     if (text === null) { delete rollMemo[key]; return 'same'; }
     rollMemo[key] = text;
     var changed = before !== undefined && before !== text, to = moneyIn(text), words = !strict || live || !changed || shapeOf(before) === shapeOf(text);
@@ -4945,7 +4947,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
      Reading and changing in turn would make the browser lay the page out again for each amount. */
   function rollMany(items) {
     items.forEach(function (it) { var live = rolls[it[0]]; if (live) { rollFrom[it[0]] = live.values.slice(); live.finish(); } });
-    var starts = [], out = items.map(function (it) { return rollTo(it[0], it[1], it[2], starts); });
+    var starts = [], out = items.map(function (it) { return rollTo(it[0], it[1], it[2], starts, it[3]); });
     starts.forEach(function (fn) { fn(); });
     return out;
   }
@@ -4953,6 +4955,20 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
   var ROLL_FIRST = [['hero', '#hero-num'], ['stay', '#path-stay-body .path__big b'], ['leave', '#path-leave-body .path__big b'], ['strip-pension', '#strip-pension'],
     ['strip-ss', '#strip-ss'], ['strip-savings', '#strip-savings'], ['strip-want', '#strip-want'], ['strip-left', '#strip-left']];
   function rollList(list) { rollMany(list.map(function (x) { return [x[0], document.querySelector(x[1]), false]; })); }
+  /* Step 3's Save More card: the amount to save, the amounts in its sentences and the table of other returns count to
+     their new values when Stay or Leave is switched or the yearly return changes. An amount that was not there
+     before is simply shown. */
+  var saveKeys = [];
+  function rollSaveMore() {
+    var items = [], big = document.querySelector('#way-save-body .way__big');
+    if (big) items.push(['save-big', big, true, true]);
+    Array.prototype.forEach.call(document.querySelectorAll('#way-save-body p strong'), function (n, i) { items.push(['save-strong-' + i, n, true]); });
+    Array.prototype.forEach.call(document.querySelectorAll('#way-save-body td'), function (n, i) { items.push(['save-td-' + i, n, true]); });
+    var keys = items.map(function (it) { return it[0]; });
+    saveKeys.forEach(function (k) { if (keys.indexOf(k) < 0) delete rollMemo[k]; });
+    saveKeys = keys;
+    rollMany(items);
+  }
   /* Step 2's comparison, after it is drawn again for a new stop age or Social Security age. The figures in the two
      boxes and in the table count to their new values. A line whose words changed, not only its figures, fades in.
      The headline cross-fades: a copy of the old one fades out over the new one as it fades in. The copy is laid over
@@ -5192,6 +5208,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
   /* Called after every drawing of the page. */
   function motionAfterRender() {
     rollList(ROLL_FIRST);
+    rollSaveMore();
     cautionsAfterRender();
     tallyAfterRender();
     watchViews();
