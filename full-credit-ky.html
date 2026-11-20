@@ -787,6 +787,11 @@ html[data-motion="off"] .btn:hover, html[data-motion="off"] .btn:active { transf
 /* Bars that fill grow from their own foot (the chart) or their own left edge (income bars and the credits bar). */
 .chart__plot .col { transform-box: fill-box; transform-origin: center bottom; }
 .cov__bar .part, .meter .f-ss { transform-box: fill-box; transform-origin: left center; }
+/* Show Your Work: a pencil stroke along the rule above each row of How This Pension Is Figured. It is unseen at
+   rest (opacity 0) and takes no room. The script draws it across once as the row appears. */
+#s1-formula .facts > div { position: relative; }
+#s1-formula .facts > div::before { content: ""; position: absolute; left: 0; right: 0; top: -1px; height: 1px; background: var(--ink); opacity: 0; transform-origin: left center; pointer-events: none; }
+@media print { #s1-formula .facts > div::before { display: none; } }
 /* The old headline of the comparison, fading out over the new one. It lies over the headline's own corner and takes no room. */
 .even__say { position: relative; }
 .ghost { position: absolute; left: 0; top: 0; width: 100%; pointer-events: none; }
@@ -2710,7 +2715,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     if (n > 1) back.querySelector('span').textContent = 'Back: ' + STEP_TITLES[n - 2];
     if (n < 3) next.querySelector('span').textContent = 'Next: ' + STEP_TITLES[n];
     drawCharts();
-    watchBars();
+    watchViews();
     if (moveFocus) {
       /* Bring the summary and the top of the step back if the reader had scrolled past them. Steps 2 and 3 start
          below the first screen, so from the top of the page they are brought up too. Step 1's result is already there. */
@@ -4696,7 +4701,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
      pension chart's bars from their foot, an income bar from the left one source after another with the hatched
      Left To Plan For part last, and the credits bar from the left. Each bar does this once. A bar is never
      hidden to wait for this: it is drawn whole, and the effect starts as its box reaches the window's edge. */
-  var barsSeen = {}, barWatch = null, barKeys = null;
+  var seenOnce = {}, viewWatch = null, viewJobs = null;
   function fillBars(host) {
     Array.prototype.forEach.call(host.querySelectorAll('path.col'), function (bar, i) {
       play(bar, [{ transform: 'scaleY(0)' }, { transform: 'scaleY(1)' }], MS.slow, { delay: i * 8 });
@@ -4710,32 +4715,48 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     var credits = host.querySelector('rect.f-ss:not(.part)');
     if (credits && !parts.length) play(credits, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], MS.slow);
   }
-  function watchBars() {
+  /* ---- Show Your Work ----
+     The first time Step 1 is open and How This Pension Is Figured comes into view, its rows appear one after
+     another, each with a pencil stroke drawn along the rule above it, ending on the pension. About 1.2 seconds in
+     all. Every row is on the page from the start: this only fades and slides what is already there. */
+  function showWork(card) {
+    var rows = card.querySelectorAll('dl.facts > div'), n = rows.length;
+    if (n < 2) return;
+    var gap = (1200 - MS.mid) / (n - 1);
+    Array.prototype.forEach.call(rows, function (row, i) {
+      play(row, [{ opacity: 0, transform: 'translateX(-6px)' }, { opacity: 1, transform: 'translateX(0)' }], MS.mid, { delay: i * gap });
+      if (i) play(row, [{ opacity: 1, transform: 'scaleX(0)' }, { opacity: 1, transform: 'scaleX(1)', offset: 0.6 }, { opacity: 0, transform: 'scaleX(1)' }], MS.slow, { delay: i * gap, pseudoElement: '::before' });
+    });
+  }
+  /* Things that play once, the first time they are in view while their step is open. Nothing is hidden to wait for
+     its turn: each is drawn whole, and its effect starts as its box reaches the window's edge. Seeing one with
+     motion off counts as seeing it, so it does not play later. */
+  function watchViews() {
     if (!window.IntersectionObserver || !window.Map) return;
-    if (barWatch) barWatch.disconnect();
-    var hosts = [], sec = $('step-' + state.step);
-    if (state.step === 1) hosts.push(['c1', $('c1-plot')]);
-    Array.prototype.forEach.call(sec.querySelectorAll('.cov__bar'), function (n, i) { hosts.push(['s' + state.step + '-cov-' + i, n]); });
-    Array.prototype.forEach.call(sec.querySelectorAll('.meter svg'), function (n, i) { hosts.push(['s' + state.step + '-meter-' + i, n]); });
-    hosts = hosts.filter(function (h) { return !barsSeen[h[0]]; });
-    if (!hosts.length) return;
-    barKeys = new Map();
-    barWatch = barWatch || new IntersectionObserver(function (entries) {
+    if (viewWatch) viewWatch.disconnect();
+    var jobs = [], sec = $('step-' + state.step);
+    if (state.step === 1) { jobs.push(['c1', $('c1-plot'), fillBars]); jobs.push(['s1-formula', $('s1-formula'), showWork]); }
+    Array.prototype.forEach.call(sec.querySelectorAll('.cov__bar'), function (n, i) { jobs.push(['s' + state.step + '-cov-' + i, n, fillBars]); });
+    Array.prototype.forEach.call(sec.querySelectorAll('.meter svg'), function (n, i) { jobs.push(['s' + state.step + '-meter-' + i, n, fillBars]); });
+    jobs = jobs.filter(function (j) { return !seenOnce[j[0]]; });
+    if (!jobs.length) return;
+    viewJobs = new Map();
+    viewWatch = viewWatch || new IntersectionObserver(function (entries) {
       entries.forEach(function (en) {
-        var key = barKeys.get(en.target);
-        if (!en.isIntersecting || !key) return;
-        barWatch.unobserve(en.target);
-        if (barsSeen[key]) return;
-        barsSeen[key] = true;   // seen with motion off counts as seen: the bar does not fill later
-        fillBars(en.target);
+        var job = viewJobs.get(en.target);
+        if (!en.isIntersecting || !job) return;
+        viewWatch.unobserve(en.target);
+        if (seenOnce[job[0]]) return;
+        seenOnce[job[0]] = true;
+        job[2](en.target);
       });
     });
-    hosts.forEach(function (h) { barKeys.set(h[1], h[0]); barWatch.observe(h[1]); });
+    jobs.forEach(function (j) { viewJobs.set(j[1], j); viewWatch.observe(j[1]); });
   }
   /* Called after every drawing of the page. */
   function motionAfterRender() {
     rollList(ROLL_FIRST);
-    watchBars();
+    watchViews();
     var age = D && D.ready ? D.s.retireAge : null;
     if (rulerWas !== null && age !== null && age !== rulerWas) flagsCrossed(rulerWas, age);
     rulerWas = age;

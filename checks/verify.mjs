@@ -102,6 +102,8 @@
 //      Hover and press: with a mouse, a step tab, a top-line button and an account choice lift under the pointer and
 //      press down, and so does the ruler's marker. The heads-up boxes and Take It As Cash do not. Nothing lifts on a
 //      touch screen or with motion off.
+//      Show Your Work: the first time How This Pension Is Figured comes into view its rows appear one after another,
+//      ending on the pension, in about 1.2 seconds. Every row is in the page from the start.
 
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -3677,6 +3679,44 @@ try {
       await fresh.close();
       await quiet.click('.stepbtn[data-step="1"]'); await quiet.evaluate(() => window.scrollTo(0, 0)); await settle(quiet);
       await motionSettled(page);
+    }
+    // Show Your Work, on a page opened for it so the card has not been in view yet.
+    {
+      const work = (p) => p.evaluate(() => new Promise((done) => {
+        const rows = () => [...document.querySelectorAll('#s1-formula dl.facts > div')], labels = rows().map((r) => r.querySelector('dt').textContent);
+        const seen = [], t0 = performance.now();
+        document.getElementById('s1-formula').scrollIntoView({ block: 'center' });
+        let n = 0;
+        const tick = () => {
+          const anims = document.getAnimations().filter((a) => a.effect.target.closest && a.effect.target.closest('#s1-formula'));
+          seen.push({ t: Math.round(performance.now() - t0), running: anims.length, once: anims.every((a) => a.effect.getComputedTiming().iterations === 1),
+            strokes: anims.filter((a) => a.effect.pseudoElement === '::before').length, show: rows().map((r) => Math.round(Number(getComputedStyle(r).opacity) * 100) / 100) });
+          if (++n < 130) requestAnimationFrame(tick); else done({ labels, seen, text: document.getElementById('s1-formula').textContent });
+        };
+        requestAnimationFrame(tick);
+      }));
+      const fresh = await openMotion(browser);
+      const inPage = await fresh.evaluate(() => [...document.querySelectorAll('#s1-formula dl.facts > div')].map((r) => [r.querySelector('dt').textContent, r.getClientRects().length > 0, getComputedStyle(r).opacity]));
+      await front(fresh);
+      const w = await work(fresh), again = await fresh.evaluate(() => new Promise((done) => { window.scrollTo(0, 0); requestAnimationFrame(() => requestAnimationFrame(() => done(true))); })).then(() => work(fresh));
+      await front(quiet);
+      const flat = await work(quiet);
+      await front(page);
+      const live = w.seen.filter((f) => f.running > 0), n = w.labels.length, took = live.length ? live[live.length - 1].t - live[0].t : 0;
+      // The frame at which each row is first fully shown. They must come in order, the pension last.
+      const full = w.labels.map((_, i) => w.seen.findIndex((f, k) => k >= w.seen.indexOf(live[0]) && f.show[i] === 1 && w.seen.slice(k).every((g) => g.show[i] === 1)));
+      check('show your work: every row of How This Pension Is Figured is in the page, shown, before anything plays',
+        inPage.length === n && n >= 4 && inPage.every((r) => r[1] && r[2] === '1') && w.labels[n - 1] === 'Pension', JSON.stringify(inPage));
+      check('show your work: the first time the card comes into view its rows appear one after another, each once, and the last to arrive is the pension',
+        live.length > 20 && live.every((f) => f.once) && live.some((f) => f.show[0] > 0 && f.show[n - 1] === 0) && full.every((k, i) => k > 0 && (i === 0 || k > full[i - 1])) && live.some((f) => f.strokes > 0),
+        `rows: ${w.labels.join(', ')}\nfirst fully shown at frame: ${full}\n${JSON.stringify(live.slice(0, 3))}`);
+      check(`show your work: it takes about 1.2 seconds (${took}ms here) and ends with every row shown and nothing running`,
+        took >= 1000 && took <= 1500 && w.seen[w.seen.length - 1].running === 0 && w.seen[w.seen.length - 1].show.every((o) => o === 1), `${took}ms`);
+      check('show your work: it does not play a second time, never plays with motion off, and the card reads the same either way',
+        again.seen.every((f) => f.running === 0) && flat.seen.every((f) => f.running === 0 && f.show.every((o) => o === 1)) && w.text === flat.text, `${again.seen.filter((f) => f.running).length} ${flat.seen.filter((f) => f.running).length}`);
+      check('show your work: no page errors', fresh.errors.length === 0, fresh.errors.join('\n'));
+      await fresh.close();
+      await quiet.evaluate(() => window.scrollTo(0, 0));
     }
     // Hover and press. The pointer is moved with real mouse events, then the element's own transform is read.
     // A headless browser has no pointing device at all, so these run in two browsers of their own: one told it has a
