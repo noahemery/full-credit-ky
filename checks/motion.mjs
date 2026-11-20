@@ -87,6 +87,18 @@ const motionSettled = (page, timeout = 20000) => page.waitFor(() => new Promise(
   const quiet = () => document.getAnimations().length === 0 && window.fullCreditKY.motion().running === 0;
   requestAnimationFrame(() => { const one = quiet(); requestAnimationFrame(() => done(one && quiet())); });
 }), { timeout });
+// Wait, a frame at a time, until test(arg) run in the page gives a truthy answer, and return it (or the last answer
+// after max frames). A check waits on the thing it is about, not on a set number of frames or milliseconds, so a fast
+// machine does not read before it has happened and a slow one does not read after it has gone. The test is written into
+// the code the browser is asked to run, because the page's own policy forbids eval; it must not use anything outside itself.
+export const until = (page, test, arg = null, max = 180) => page.evaluate(`new Promise((done) => {
+  const test = ${String(test)}, arg = ${JSON.stringify(arg)};
+  let n = 0;
+  const tick = () => { let v = null; try { v = test(arg); } catch (e) { v = null; } if (v || ++n >= ${max}) done(v === undefined ? null : v); else requestAnimationFrame(tick); };
+  tick();
+})`);
+// A test for until: something matching sel is animating.
+export const isAnimating = (sel) => document.getAnimations().some((a) => a.effect && a.effect.target && a.effect.target.matches && a.effect.target.matches(sel));
 // The opening plays on every load with motion on. A check that is about something else ends it as a reader can,
 // with Escape, so the page under it is in reach. Item 31 checks the opening itself.
 export const endIntro = async (page) => {
@@ -173,23 +185,25 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
       check(`tally: under "Years of service credit at 55" there are 32 pencil marks in fives, the fifth across the other four, with the marks for years ${steps.join(', ')} (the multiplier steps) drawn heavier, hidden from screen readers and outside the first screen`,
         t.row === 'Years of service credit at 55' && t.value === '32' && same(t.groups, [5, 5, 5, 5, 5, 5, 2]) && same(t.cross, [1, 1, 1, 1, 1, 1, 0]) && same(t.heavy, steps) && steps.length > 0 && t.hidden === 'true' && !t.inBook && t.wide, JSON.stringify(t));
       await front(on);
+      // Each read waits for the page to have done what it is reading: the marks to start drawing, or the tally for the new age to be drawn.
+      const marksAre = (n) => document.querySelectorAll('#s1-formula .tally__mark').length === n;
       await on.evaluate(() => document.querySelector('#s1-formula .tally').scrollIntoView({ block: 'center' }));
-      await frames(on, 3);
+      await until(on, isAnimating, '.tally__mark');
       const first = await animating(on, '.tally__mark');
       await motionSettled(on);
       await moveRuler(on, 58);
-      await frames(on, 3);
+      await until(on, isAnimating, '.tally__mark');
       const added = await animating(on, '.tally__mark'), after = await tally(on);
       await motionSettled(on);
       await moveRuler(on, 50);
-      await frames(on, 3);
+      await until(on, marksAre, 27);
       const fewer = await animating(on, '.tally__mark'), less = await tally(on);
       check('tally: the first time it is in view all 32 marks are drawn, each once. Three more years on the ruler draws only the three new marks, and fewer years draws none',
         first.length === 32 && onlyMoves(first) && added.length === 3 && onlyMoves(added) && same(after.groups, [5, 5, 5, 5, 5, 5, 5]) && fewer.length === 0 && same(less.groups, [5, 5, 5, 5, 5, 2]), JSON.stringify([first.length, added.length, fewer.length, after.groups, less.groups]));
       await front(off);
       await off.evaluate(() => document.querySelector('#s1-formula .tally').scrollIntoView({ block: 'center' }));
       await moveRuler(off, 58);
-      await frames(off, 3);
+      await until(off, marksAre, 35);
       check('tally: with motion off the marks are simply there and follow the ruler', (await animating(off, '.tally__mark')).length === 0 && same((await tally(off)).groups, [5, 5, 5, 5, 5, 5, 5]), '');
       // A phone: the tally wraps inside its card and nothing scrolls sideways.
       const phone = await openAt(browser, QUIET_URL, { width: 320, height: 568, mobile: true });
@@ -211,12 +225,12 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
       await front(on);
       const none = await boxes(on);
       await moveRuler(on, 49);   // one more year, to 27 years, opens a full pension: the heads-up for staying appears
-      await frames(on, 3);
+      await until(on, isAnimating, '#s1-lead .caution');
       const inAnim = await animating(on, '#s1-lead .caution'), shown = await boxes(on);
       await motionSettled(on);
       const rested = await boxes(on);
       await moveRuler(on, 55);
-      await frames(on, 3);
+      await until(on, isAnimating, '.caution--leaving');
       const outAnim = await animating(on, '.caution--leaving'), going = await boxes(on);
       await motionSettled(on);
       const gone = await boxes(on);
@@ -228,7 +242,7 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
       await moveRuler(on, 49); await motionSettled(on);
       await goStep(on, 2); await frames(on, 3);
       const onStep = await animating(on, '.caution');
-      check('heads-up: opening a step does not play it, and with motion off it simply appears and goes', onStep.length === 0 && await (async () => { await front(off); await moveRuler(off, 49); await frames(off, 3); const a = await animating(off, '.caution'), b = await boxes(off); await moveRuler(off, 55); await frames(off, 3); const c = await boxes(off); return a.length === 0 && b.live.length === 1 && c.live.length === 0 && c.leaving.length === 0; })(), JSON.stringify(onStep));
+      check('heads-up: opening a step does not play it, and with motion off it simply appears and goes', onStep.length === 0 && await (async () => { await front(off); await moveRuler(off, 49); await until(off, () => !!document.querySelector('#s1-lead .caution')); const a = await animating(off, '.caution'), b = await boxes(off); await moveRuler(off, 55); await until(off, () => !document.querySelector('#s1-lead .caution')); const c = await boxes(off); return a.length === 0 && b.live.length === 1 && c.live.length === 0 && c.leaving.length === 0; })(), JSON.stringify(onStep));
       check('heads-up: no page errors', on.errors.length + off.errors.length === 0, on.errors.concat(off.errors).join('\n'));
       await on.close(); await off.close();
     } catch (err) { check('heads-up: ran to the end', false, err.stack || err); }
@@ -266,7 +280,7 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
       const seenDialogs = {};
       for (const id of ['dlg-about', 'dlg-rules']) {
         await on.evaluate((id) => document.querySelector(`.foot [data-open="${id}"]`).click(), id);
-        await frames(on, 2);
+        await until(on, isAnimating, '#' + id);
         seenDialogs[id] = await animating(on, '#' + id);
         await motionSettled(on);
         seenDialogs[id + ' open'] = await on.evaluate((id) => document.getElementById(id).open && getComputedStyle(document.getElementById(id)).opacity === '1', id);
@@ -284,7 +298,7 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
         await on.evaluate((sel) => { const d = document.querySelector(sel); if (d.open) d.open = false; d.scrollIntoView({ block: 'center' }); }, sel);
         await frames(on, 2);
         await on.click(sel + ' > summary');
-        await frames(on, 2);
+        await until(on, isAnimating, sel + ' > *:not(summary)');
         opens[name] = { open: await on.evaluate((sel) => document.querySelector(sel).open, sel), fading: await animating(on, sel + ' > *:not(summary)') };
         await motionSettled(on);
       }
@@ -316,9 +330,10 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
       await front(on);
       const rest = await look(on), at42 = await spot(on, 42), at55 = await spot(on, 55);
       await mouse(on, 'mouseMoved', at42, 0); await mouse(on, 'mousePressed', at42, 1);
-      // A slow machine can draw a few frames before the glide's clock starts, so read until the copy has left 55 (or a dozen frames have passed).
+      // Read a frame at a time until both things this check is about are under way: the copy has left 55 and the amount is counting
+      // (the count starts with the page's redraw, a frame after the click), or the copy has gone. At most twenty frames.
       let mid = null;
-      for (let i = 0; i < 12; i++) { await frames(on, 1); mid = await look(on); if (mid.ghost === null || mid.ghost < Math.round(at55.x)) break; }
+      for (let i = 0; i < 20; i++) { await frames(on, 1); mid = await look(on); if (mid.ghost === null || (mid.ghost < Math.round(at55.x) && mid.counts > 0)) break; }
       await mouse(on, 'mouseReleased', at42, 0);
       await motionSettled(on);
       const end = await look(on);
@@ -328,13 +343,13 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
       // A drag from the marker itself is not a click: no copy.
       const hold = await spot(on, 42), drag = await spot(on, 50);
       await mouse(on, 'mouseMoved', hold, 0); await mouse(on, 'mousePressed', hold, 1); await mouse(on, 'mouseMoved', { x: (hold.x + drag.x) / 2, y: hold.y }, 1); await mouse(on, 'mouseMoved', drag, 1);
-      await frames(on, 2);
+      await until(on, (v) => document.getElementById('ruler-age').value === v, '50');
       const dragged = await look(on);
       await mouse(on, 'mouseReleased', drag, 0);
       await front(off);
       const off42 = await spot(off, 42);
       await mouse(off, 'mouseMoved', off42, 0); await mouse(off, 'mousePressed', off42, 1);
-      await frames(off, 2);
+      await until(off, (v) => document.getElementById('ruler-age').value === v, '42');
       const offMid = await look(off);
       await mouse(off, 'mouseReleased', off42, 0);
       check('marker glide: dragging the marker does not make a copy, and with motion off a click simply moves it', dragged.value === '50' && dragged.ghost === null && !dragged.gliding && offMid.value === '42' && offMid.ghost === null && !offMid.gliding, JSON.stringify({ dragged, offMid }));
@@ -353,12 +368,12 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
       await front(on);
       const before = await save(on);
       await on.evaluate(() => document.querySelector('input[name="plan-step3"][value="B"]').click());
-      await frames(on, 3);
+      await until(on, () => document.querySelectorAll('#way-save-body .roll').length > 0);
       const mid = await save(on);
       await motionSettled(on);
       const after = await save(on);
       await on.evaluate(() => { const f = document.getElementById('f-returnPct'); f.value = '4'; f.dispatchEvent(new Event('input', { bubbles: true })); });
-      await frames(on, 3);
+      await until(on, () => document.querySelectorAll('#way-save-body .roll').length > 0);
       const mid2 = await save(on);
       await motionSettled(on);
       const after2 = await save(on);
@@ -464,7 +479,7 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
       // The figures in the two boxes count, as the table's do. They used to fade, because a line was written in several pieces.
       await goStep(on, 2); await motionSettled(on);
       await on.evaluate(() => document.getElementById('stop-up').click());
-      await frames(on, 3);
+      await until(on, () => document.querySelectorAll('#give-stay li .roll, #give-leave li .roll').length >= 2);
       const boxes = await on.evaluate(() => ({ counting: document.querySelectorAll('#give-stay li .roll, #give-leave li .roll').length, lines: document.querySelectorAll('#give-stay li, #give-leave li').length }));
       await motionSettled(on);
       check('review: in Step 2, a new stop age makes the figures in the two boxes count to their new values', boxes.counting >= 2 && boxes.lines >= 2, JSON.stringify(boxes));
@@ -484,15 +499,18 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
       await goStep(on, 2); await frames(on, 2);
       await on.evaluate(() => { const f = document.getElementById('f-stopAt'); f.dispatchEvent(new Event('change', { bubbles: true })); });
       await goStep(on, 1); await frames(on, 2);
-      await moveRuler(on, 55); await frames(on, 3);
+      await moveRuler(on, 55); await until(on, () => !!document.querySelector('.caution--leaving'));
       const ghost = await on.evaluate(() => [...document.querySelectorAll('.caution--leaving')].map((g) => { const r = g.getBoundingClientRect(), lead = document.getElementById('s1-lead').getBoundingClientRect(); return Math.round(r.top) >= Math.round(lead.top) - 2 && Math.round(r.bottom) <= Math.round(lead.bottom + r.height) + 2 && r.left >= lead.left - 2; }));
       await motionSettled(on);
       check('review: after moving between steps, a heads-up that goes away fades out where it stood in the step now showing', ghost.length === 1 && ghost[0] === true, JSON.stringify(ghost));
       // Two saves in a row: the second stamp shows.
+      // The second save comes while the first stamp is fully shown. The read waits until the stamp pressed by the second save
+      // is 300ms into its own clock, well past the frame on which the old defect hid it.
+      const stampFull = () => !document.getElementById('saved-stamp').hidden && getComputedStyle(document.getElementById('saved-stamp')).opacity === '1';
       await on.evaluate(() => { window.scrollTo(0, 0); document.getElementById('btn-save').click(); });
-      await sleep(250);
-      await on.evaluate(() => document.getElementById('btn-save').click());
-      await sleep(350);
+      await until(on, stampFull);
+      const second = await on.evaluate(() => { const t = document.timeline.currentTime; document.getElementById('btn-save').click(); return t; });
+      await until(on, (t0) => document.getAnimations().some((a) => a.effect && a.effect.target && a.effect.target.id === 'saved-stamp' && a.startTime !== null && a.startTime >= t0 && a.currentTime >= 300), second);
       const stamp = await on.evaluate(() => ({ shown: !document.getElementById('saved-stamp').hidden, opacity: getComputedStyle(document.getElementById('saved-stamp')).opacity }));
       await motionSettled(on);
       const stampEnd = await on.evaluate(() => document.getElementById('saved-stamp').hidden);
@@ -537,21 +555,26 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
           even: !document.getElementById('s2-even').hidden, leave: !document.querySelector('input[name="plan-step3"][value="B"]').disabled }));
         if (state.ruler) {
           await both('the ruler moves across a flag (roll, flags)', async (p) => { await moveRuler(p, Math.min(state.max, state.min + 3)); await settle(p); await moveRuler(p, state.max); await settle(p); await moveRuler(p, Math.max(state.min, state.max - 6)); });
-          await both('the chart and How This Pension Is Figured come into view (bars, show your work)', async (p) => { await p.evaluate(() => document.getElementById('s1-formula').scrollIntoView({ block: 'center' })); await sleep(120); await p.evaluate(() => window.scrollTo(0, 0)); },
+          // In view until its effects have started (with motion off, until the page has drawn), then back to the top.
+          await both('the chart and How This Pension Is Figured come into view (bars, show your work)', async (p) => { await p.evaluate(() => document.getElementById('s1-formula').scrollIntoView({ block: 'center' }));
+            if (p === on) await until(p, isAnimating, '#c1-plot .col, #s1-formula .facts > div'); else await settle(p); await p.evaluate(() => window.scrollTo(0, 0)); },
             async (p) => ({ 'step 1': await seenText(p) }));
         }
         if (state.even) {
           await both('Stop Working At and the Social Security picker change (glide)', async (p) => { await goStep(p, 2); await p.evaluate(() => { document.getElementById('even-all').open = true; document.getElementById('stop-up').click(); }); await settle(p);
             await p.evaluate(() => document.querySelector('#claim-seg input[value="62"]').click()); }, async (p) => ({ 'step 2': await seenText(p) }));
           // The example runs Play The Years to its end. The others are taken over part way with the End key, which also ends at 85.
+          // With motion on: the example waits for the run to end by itself, the others for the marker to be under way before End takes over.
+          // With motion off the button has already put the marker at 85.
           await both('Play The Years runs' + (plan.key === 'example' ? ' to 85' : ' and the End key takes over'), async (p) => {
             await p.evaluate(() => document.getElementById('years-play').click());
-            if (plan.key === 'example') await sleep(p === on ? 6300 : 50);
-            else { await sleep(300); await p.evaluate(() => document.getElementById('years-age').focus()); await p.press('End'); }
+            if (plan.key === 'example') { if (p === on) await p.waitFor(() => document.getElementById('years-play').textContent === 'Replay' && !document.getAnimations().some((a) => a.effect.target.classList && a.effect.target.classList.contains('years__mark')), { timeout: 15000 }); }
+            else { if (p === on) await until(p, () => document.getElementById('years-tab').textContent !== document.getElementById('years-age').min); await p.evaluate(() => document.getElementById('years-age').focus()); await p.press('End'); }
           }, async (p) => ({ 'step 2': await seenText(p), marker: await p.evaluate(() => document.getElementById('years-age').value + ' ' + document.getElementById('years-tab').textContent) }));
         }
         if (state.leave) await both('Leave is picked in the summary and in Step 3 (bars)', async (p) => { await goStep(p, 3); await p.evaluate(() => document.querySelector('input[name="plan-step3"][value="B"]').click()); });
-        await both('the plan is saved (stamp)', async (p) => { await p.evaluate(() => window.scrollTo(0, 0)); await p.click('#btn-save'); await p.waitForDownload({ timeout: 10000 }); if (p === on) await sleep(1500); });
+        // both() waits for every effect to end after the act, the stamp included.
+        await both('the plan is saved (stamp)', async (p) => { await p.evaluate(() => window.scrollTo(0, 0)); await p.click('#btn-save'); await p.waitForDownload({ timeout: 10000 }); });
         const left = await on.evaluate(() => ({ overlays: document.querySelectorAll('.roll, .rolltext, .ghost').length, stamp: !document.getElementById('saved-stamp').hidden, running: window.fullCreditKY.motion().running, anims: document.getAnimations().length }));
         check(`parity, ${plan.name}: after each effect settles the visible text is the same with motion on and off (${stages.length} stages: ${stages.join('; ')})`,
           problems.length === 0 && start['step 1'].length > 500 && same(left, { overlays: 0, stamp: false, running: 0, anims: 0 }), problems.slice(0, 4).join('\n') || JSON.stringify(left));
@@ -628,6 +651,11 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
         await install(off);
         await front(on);
         await on.goto(MOTION_URL);
+        // The page fills in its content as it loads, and the browser reports that as a layout shift (the cover's label and
+        // the big number move down) on the first frame it draws after the load, with motion off as well as on. That is the
+        // page arriving, not an effect, and on a fast machine the load event can come just before it. So the watch starts
+        // once the page has drawn that frame: the second of two animation frames runs after the first one has been drawn.
+        await settle(on);
         await install(on);
         const opening = await on.evaluate((sels) => window.__watch.run(sels, 3600), FIRST), plain = await off.evaluate((sels) => window.__watch.boxes(sels), FIRST);
         const openDiff = FIRST.filter((sel) => opening.last[sel] !== plain[sel]);
@@ -635,7 +663,8 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
           JSON.stringify({ moved: opening.moved.slice(0, 4), shifts: opening.shifts.slice(0, 3), openDiff }));
         const span = await on.evaluate(() => [Number(document.getElementById('ruler-age').min), Number(document.getElementById('ruler-age').max)]);
         await during('while the amounts roll after the ruler moves down', size, on, off, FIRST, (p) => moveRuler(p, 49));
-        await during('while a flag pops on the way up and the amounts roll again from a second move made mid-count', size, on, off, FIRST, async (p) => { await moveRuler(p, span[1]); await sleep(90); await moveRuler(p, 52); });
+        // The second move is made once the first count is under way (with motion off there is none, so once the page has drawn).
+        await during('while a flag pops on the way up and the amounts roll again from a second move made mid-count', size, on, off, FIRST, async (p) => { await moveRuler(p, span[1]); if (p === on) await until(p, () => document.querySelectorAll('.roll').length > 0); else await settle(p); await moveRuler(p, 52); });
         // A count is drawn in the finished amount's box. Coming down from a longer number ($1,607 to $789) it must still fit, or it would run over the words after it.
         {
           await moveRuler(on, 49); await settle(on); await motionSettled(on);
@@ -854,7 +883,9 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
         marks: [...document.querySelectorAll('.years__mark')].map((m) => m.style.transform).join(' ') }));
       await front(off); await stir(off); await settle(off);
       await front(on); await stir(on);
-      await on.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 120)))));
+      // Wait until everything set going is under way: counts and copies on the page, the stamp showing, Play The Years moving.
+      await until(on, () => document.querySelectorAll('.roll, .ghost').length > 3 && !document.getElementById('saved-stamp').hidden
+        && document.getAnimations().some((a) => a.effect.target.classList && a.effect.target.classList.contains('years__mark') && a.currentTime > 0));
       const mid = await on.evaluate(() => ({ anims: document.getAnimations().length, running: window.fullCreditKY.motion().running, overlays: document.querySelectorAll('.roll, .ghost').length, stamp: !document.getElementById('saved-stamp').hidden, tab: document.getElementById('years-tab').textContent }));
       // Press Pause Motion and look in the same breath, before another frame can be drawn.
       const paused = await on.evaluate(() => { document.querySelector('.bar__nav > [data-motion-toggle]').click();
@@ -1144,18 +1175,35 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
       const opened = await run(`({ origin: (() => { try { return String(window.origin); } catch (e) { return 'unknown'; } })(), motion: document.documentElement.getAttribute('data-motion'), hero: document.getElementById('hero-num').textContent, toggle: document.querySelector('.bar__nav > [data-motion-toggle]').textContent,
         years: document.getElementById('years-tab').textContent, stop: document.getElementById('years-age').min, strip: document.getElementById('strip-pension').textContent,
         intro: !!document.getElementById('intro') && document.getElementById('intro').getBoundingClientRect().top === document.getElementById('notice-top').getBoundingClientRect().bottom })`);
+      // Each step waits, a frame at a time and at most 120 frames, for what it is about, not for a set number of frames.
       const moving = await run(`new Promise((done) => { const r = document.getElementById('ruler-age'); r.value = '49'; r.dispatchEvent(new Event('input', { bubbles: true }));
-        requestAnimationFrame(() => requestAnimationFrame(() => done({ counts: document.querySelectorAll('.roll').length, anims: document.getAnimations().length, under: document.querySelector('#hero-num .rollbox__final') ? document.querySelector('#hero-num .rollbox__final').textContent : null }))); })`);
+        let n = 0; const tick = () => { const counts = document.querySelectorAll('.roll').length;
+          if (counts || ++n >= 120) done({ counts, anims: document.getAnimations().length, under: document.querySelector('#hero-num .rollbox__final') ? document.querySelector('#hero-num .rollbox__final').textContent : null }); else requestAnimationFrame(tick); };
+        requestAnimationFrame(tick); })`);
       const paused = await run(`(() => { document.querySelector('.bar__nav > [data-motion-toggle]').click(); return { motion: document.documentElement.getAttribute('data-motion'), counts: document.querySelectorAll('.roll').length, anims: document.getAnimations().length,
         toggle: document.querySelector('.bar__nav > [data-motion-toggle]').textContent, hero: document.getElementById('hero-num').textContent, intro: document.querySelectorAll('#intro, .intro').length }; })()`);
+      // Play Motion and a ruler move: wait for the amounts to count. Then Step 2 and Play The Years: wait until the run is under
+      // way (both halves of the marker animating, their clocks started), or has been gone for a few frames, which it would
+      // stay. The button and the marker's tab are reported too, so a failure says how the run ended.
       const again = await run(`new Promise((done) => { document.querySelector('.bar__nav > [data-motion-toggle]').click(); const r = document.getElementById('ruler-age'); r.value = '60'; r.dispatchEvent(new Event('input', { bubbles: true }));
-        requestAnimationFrame(() => requestAnimationFrame(() => { const counts = document.querySelectorAll('.roll').length; document.querySelector('.stepbtn[data-step="2"]').click(); document.getElementById('years-play').click();
-          requestAnimationFrame(() => requestAnimationFrame(() => done({ motion: document.documentElement.getAttribute('data-motion'), counts, playing: document.getAnimations().filter((a) => a.effect.target.classList && a.effect.target.classList.contains('years__mark')).length }))); })); })`);
+        const marks = () => document.getAnimations().filter((a) => a.effect.target.classList && a.effect.target.classList.contains('years__mark'));
+        let n = 0, counts = 0, pressed = false;
+        const tick = () => {
+          if (!pressed) {
+            counts = document.querySelectorAll('.roll').length;
+            if (counts || n >= 120) { pressed = true; n = 0; document.querySelector('.stepbtn[data-step="2"]').click(); document.getElementById('years-play').click(); }
+          } else {
+            const m = marks(), going = m.length === 2 && m.every((a) => a.currentTime > 0);
+            if (going || (m.length === 0 && n >= 3) || n >= 120) { done({ motion: document.documentElement.getAttribute('data-motion'), counts, playing: m.length, going, button: document.getElementById('years-play').textContent, tab: document.getElementById('years-tab').textContent }); return; }
+          }
+          n++; requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick); })`);
       const want49 = usd(TG.pensionAt(workOut(EXAMPLE).s, 49).monthly);
       check('sealed frame: inside a sandboxed frame that allows scripts only, the page opens with motion on and its numbers worked out, and the opening plays under the top line',
         opened.origin === 'null' && opened.motion === 'on' && opened.hero === '$3,342' && opened.toggle === 'Pause Motion' && opened.years === opened.stop && Number(opened.stop) < 85 && opened.intro, JSON.stringify(opened));
       check('sealed frame: motion plays there (amounts count after a ruler move, Play The Years runs) and Pause Motion stops it at once, the opening with it, then Play Motion brings it back',
-        moving.counts > 0 && moving.anims > 0 && moving.under === want49 && same(paused, { motion: 'off', counts: 0, anims: 0, toggle: 'Play Motion', hero: want49, intro: 0 }) && again.motion === 'on' && again.counts > 0 && again.playing === 2, JSON.stringify({ moving, paused, again }));
+        moving.counts > 0 && moving.anims > 0 && moving.under === want49 && same(paused, { motion: 'off', counts: 0, anims: 0, toggle: 'Play Motion', hero: want49, intro: 0 }) && again.motion === 'on' && again.counts > 0 && again.playing === 2 && again.going, JSON.stringify({ moving, paused, again }));
       await sleep(300);
       check('sealed frame: no page errors and nothing written to the console as an error', page.errors.length === 0 && logs.length === 0, page.errors.concat(logs).join('\n'));
       await page.close();
@@ -1306,7 +1354,8 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
         const keptAll = await showing(desk);
         await desk.waitFor(() => !document.getElementById('intro'), { timeout: 8000 });
         // The same wheel once it has gone does scroll, so the test above means something.
-        await desk._send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: mid.x, y: mid.y, deltaX: 0, deltaY: 500 }); await sleep(250);
+        await desk._send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: mid.x, y: mid.y, deltaX: 0, deltaY: 500 });
+        await until(desk, () => scrollY > 0, null, 60);
         const wheelLater = (await widths(desk)).y;
         check('opening: a click on it, the mouse wheel and the keys x, Enter, Space, Page Down, Arrow Down and End do not end it, and the page stays at the top (the same wheel scrolls the page once it has gone)',
           tries.every((t) => t[1] === true && t[2] === 0) && keptAll && wheelLater > 0, JSON.stringify({ tries, wheelLater }));
@@ -1317,6 +1366,7 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
         taps.push(['swipe', await showing(phone), (await widths(phone)).y]);
         await phone.waitFor(() => !document.getElementById('intro'), { timeout: 8000 });
         await swipe(phone, Math.round(pm.x), Math.round(pm.y + 150), Math.round(pm.y - 150));
+        await until(phone, () => scrollY > 0, null, 60);
         const swipeLater = (await widths(phone)).y;
         check('opening: on a phone a tap on it and a swipe do not end it, and the page stays at the top (the same swipe scrolls the page once it has gone)', taps.every((t) => t[1] === true && t[2] === 0) && swipeLater > 0, JSON.stringify({ taps, swipeLater }));
         check('opening: no page errors while it was clicked, scrolled and typed at', desk.errors.length + phone.errors.length === 0, desk.errors.concat(phone.errors).join('\n'));

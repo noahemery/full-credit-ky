@@ -126,7 +126,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launch, fileUrl, readPng } from './cdp.mjs';
-import { motionChecks, endIntro } from './motion.mjs';
+import { motionChecks, endIntro, until } from './motion.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PAGE_FILE = path.resolve(here, '..', 'full-credit-ky.html');
@@ -3859,7 +3859,9 @@ try {
         going.every((f) => f.said === at85[0] && f.value === '85' && f.button === 'Play The Years') && !!took && took.tab === 85 && took.button === 'Replay' && same(took.sums, at85), JSON.stringify(took));
       // A hand on the marker takes over from a run. Arrow keys move it a year at a time.
       await yp.click('#years-play');
-      await new Promise((r) => setTimeout(r, 1500));
+      // Take over once the run is well under way: the marker three ages past the stop age, still running.
+      await until(yp, () => Number(document.getElementById('years-tab').textContent) >= Number(document.getElementById('years-age').min) + 3
+        && document.getAnimations().filter((a) => a.effect.target.classList && a.effect.target.classList.contains('years__mark')).length === 2, null, 600);
       await yp.evaluate(() => document.getElementById('years-age').focus());
       const midRun = await read(yp);
       await yp.press('ArrowRight');
@@ -3921,7 +3923,8 @@ try {
         await front(phone);
         const seen = await read(phone);
         await phone.click('#years-play');
-        await new Promise((r) => setTimeout(r, 700));
+        // Read while it runs: once the marker has moved past the stop age.
+        await until(phone, () => document.getElementById('years-tab').textContent !== document.getElementById('years-age').min, null, 600);
         const mid = await phone.evaluate(() => ({ sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth, marks: [...document.querySelectorAll('.years__mark')].map((m) => { const r = m.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; }),
           wide: document.documentElement.clientWidth, names: [...document.querySelectorAll('#years text.yname')].every((t) => { const r = t.getBoundingClientRect(), s = t.ownerSVGElement.getBoundingClientRect(); return r.left >= s.left - 0.5 && r.right <= s.right + 0.5; }) }));
         check(`play the years: at ${width} wide it fits with no sideways scroll, at rest and while it runs, and every band name stays on its track`,
@@ -4016,9 +4019,10 @@ try {
       await front(page);
       const rest = await stampNow(page);
       const saved = await saveAndRead(page);
-      await new Promise((r) => setTimeout(r, 350));
+      // Read it once it has landed and is held (fully shown, past the press), then once it has gone (its animation is 1.4 seconds, checked below).
+      await until(page, () => { const s = document.getElementById('saved-stamp'), a = document.getAnimations().find((x) => x.effect && x.effect.target === s); return !s.hidden && getComputedStyle(s).opacity === '1' && !!a && a.currentTime >= 200; });
       const held = await stampNow(page);
-      await new Promise((r) => setTimeout(r, 1500));
+      await until(page, () => document.getElementById('saved-stamp').hidden && !document.getAnimations().some((x) => x.effect && x.effect.target && x.effect.target.id === 'saved-stamp'), null, 300);
       const gone = await stampNow(page);
       check('stamp: after a save, "Saved" is pressed on just under the Save button, fixed to the window, fully shown, hidden from screen readers, and it lets clicks through',
         !rest.shown && saved.json !== null && held.shown && held.text === 'Saved' && held.hidden === 'true' && held.fixed === 'fixed' && held.opacity === 1 && held.below >= 0 && held.below <= 12 && held.across <= 24 && held.events === 'none' && held.running === '1 1400',
@@ -4044,15 +4048,17 @@ try {
       await quiet.waitFor(() => !!window.fullCreditKY);
       const mouse = (p, type, at, down) => p._send('Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button: down ? 'left' : 'none', buttons: type === 'mousePressed' ? 1 : 0, clickCount: down ? 1 : 0 });
       const shift = (p, sel) => p.evaluate((sel) => { const t = getComputedStyle(document.querySelector(sel)).transform; return t === 'none' ? 0 : new DOMMatrix(t).f; }, sel);
-      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      // After the pointer changes, wait for the page to have drawn it (two frames, so any transition has begun) and then for the
+      // element's own transition to have ended, if it has one, before reading where it sits.
+      const still = async (p, sel) => { await settle(p); await until(p, (sel) => !document.getAnimations().some((a) => a.effect && a.effect.target === document.querySelector(sel)), sel, 120); };
       // Returns how far the element sits from its place: under the pointer, pressed, and after the pointer has left.
       const feel = async (p, sel) => {
         const at = await p._locate(sel, 'hover');
-        await mouse(p, 'mouseMoved', at); await wait(260);
+        await mouse(p, 'mouseMoved', at); await still(p, sel);
         const hover = await shift(p, sel);
-        await mouse(p, 'mousePressed', at, true); await wait(260);
+        await mouse(p, 'mousePressed', at, true); await still(p, sel);
         const press = await shift(p, sel);
-        await mouse(p, 'mouseMoved', { x: 2, y: 2 }); await mouse(p, 'mouseReleased', { x: 2, y: 2 }, true); await wait(260);
+        await mouse(p, 'mouseMoved', { x: 2, y: 2 }); await mouse(p, 'mouseReleased', { x: 2, y: 2 }, true); await still(p, sel);
         return [hover, press, await shift(p, sel)];
       };
       const loadCash = (p) => p.evaluate(() => { document.querySelector('.stepbtn[data-step="2"]').click(); document.querySelector('input[name="acctChoice"][value="cash"]').click(); });
