@@ -106,9 +106,9 @@
 //      ending on the pension, in about 1.2 seconds. Every row is in the page from the start.
 //      Play The Years: the block sits between the two boxes and See Every Number, with a track for each path from the
 //      stop age to 85. Each band is named in words and starts at the age calc.js starts that check. The marker rests
-//      at 85 with each path's total from calc.js. The button runs it from the stop age to 85 in about six seconds,
-//      once, then reads Replay. Arrow keys and dragging move it, and take over from a run. With motion off the
-//      button puts the marker at 85. It is hidden with the comparison and fits 320 and 390 wide.
+//      at the stop age with each path's total from calc.js. The button runs it from there to 85 in about six seconds,
+//      once, then reads Replay. Arrow keys and dragging move it, and take over from a run. With motion off the marker
+//      rests at the stop age too and the button puts it at 85. It is hidden with the comparison and fits 320 and 390 wide.
 //      The label gets written: as the page opens the name is shown from left to right and the rule under the text is
 //      drawn, once, in under a second, with the name itself never moving. Afterwards the label is the plain one.
 //      The Saved stamp: after a save the word Saved is pressed on just under the Save button, fixed to the window,
@@ -3774,9 +3774,10 @@ try {
         same(still.stay.bands, wantBands(e.stay, stop)) && same(still.leave.bands, wantBands(e.leave, stop)) && still.stay.names.length === still.stay.classes.length && still.leave.names.length === still.leave.classes.length
         && still.leave.names.includes('Social Security') && still.leave.classes.includes('f-left') && still.stay.names.every((n) => Object.values(NAMES).includes(n)),
         `${still.stay.bands.join('; ')}\nwant ${wantBands(e.stay, stop).join('; ')}\n${still.leave.bands.join('; ')}\nwant ${wantBands(e.leave, stop).join('; ')}`);
-      check(`play the years: the marker rests at 85 and each track gives that path's total there from calc.js, ${usd(e.stay.at(85).total)} and ${usd(e.leave.at(85).total)}, the same as the table's row at 85`,
-        still.value === '85' && still.tab === '85' && same(still.sums, [usd(e.stay.at(85).total), usd(e.leave.at(85).total)]) && same(still.said, still.sums) && same(still.table85, still.sums)
-        && still.valuetext === `Age 85. Stay Teaching ${still.sums[0]} a month. Leave Teaching ${still.sums[1]} a month.` && still.labelled === 'years-title' && still.marks.every((m) => Math.abs(m - still.markAge) <= 0.6),
+      const at85 = [usd(e.stay.at(85).total), usd(e.leave.at(85).total)];
+      check(`play the years: the marker rests at the stop age, ${stop}, and each track gives that path's total there from calc.js, ${usd(e.stay.at(stop).total)} and ${usd(e.leave.at(stop).total)}`,
+        still.value === String(stop) && still.tab === String(stop) && same(still.sums, [usd(e.stay.at(stop).total), usd(e.leave.at(stop).total)]) && same(still.said, still.sums) && same(still.table85, at85)
+        && still.valuetext === `Age ${stop}. Stay Teaching ${still.sums[0]} a month. Leave Teaching ${still.sums[1]} a month.` && still.labelled === 'years-title' && still.marks.every((m) => Math.abs(m - still.markAge) <= 0.6),
         JSON.stringify({ sums: still.sums, said: still.said, table: still.table85, valuetext: still.valuetext, marks: still.marks, at: still.markAge }));
       // Press the button and read the run every 400ms.
       await yp.click('#years-play');
@@ -3790,8 +3791,8 @@ try {
         going.length >= 10 && going.every((f) => same(f.running, ['6000 linear 1', '6000 linear 1'])) && going[0].tab <= stop + 3 && going.every((f, i) => i === 0 || f.tab >= going[i - 1].tab)
         && going.every((f) => same(f.sums, [usd(e.stay.at(f.tab).total), usd(e.leave.at(f.tab).total)])) && !!took && took.t >= 5500 && took.t <= 7500,
         JSON.stringify(run.map((f) => [f.t, f.tab, f.sums.join(' '), f.running.length])));
-      check('play the years: while it runs, what a screen reader is given stays at the figures for 85. When it ends the marker is at 85, nothing is running and the button reads "Replay"',
-        going.every((f) => f.said === still.sums[0] && f.value === '85' && f.button === 'Play The Years') && !!took && took.tab === 85 && took.button === 'Replay' && same(took.sums, still.sums), JSON.stringify(took));
+      check('play the years: while it runs, what a screen reader is given is already the figures for 85, where the run ends. When it ends the marker is at 85, nothing is running and the button reads "Replay"',
+        going.every((f) => f.said === at85[0] && f.value === '85' && f.button === 'Play The Years') && !!took && took.tab === 85 && took.button === 'Replay' && same(took.sums, at85), JSON.stringify(took));
       // A hand on the marker takes over from a run. Arrow keys move it a year at a time.
       await yp.click('#years-play');
       await new Promise((r) => setTimeout(r, 1500));
@@ -3827,19 +3828,19 @@ try {
       await yp.evaluate(() => { const i = document.getElementById('years-age'); i.value = '66'; i.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('#claim-seg input[value="62"]').click(); });
       await motionSettled(yp);
       const picked = await read(yp), e3 = paths(stop + 1, 62);
-      check('play the years: a new stop age starts it over from that age with the marker at 85 and the button reading "Play The Years" again',
-        moved.min === String(stop + 1) && moved.tab === '85' && moved.button === 'Play The Years' && same(moved.sums, [usd(e2.stay.at(85).total), usd(e2.leave.at(85).total)]) && same(moved.leave.bands, wantBands(e2.leave, stop + 1)), JSON.stringify([moved.min, moved.tab, moved.button, moved.sums]));
+      check('play the years: a new stop age starts it over with the marker resting on that age and the button reading "Play The Years" again',
+        moved.min === String(stop + 1) && moved.tab === String(stop + 1) && moved.value === String(stop + 1) && moved.button === 'Play The Years' && same(moved.sums, [usd(e2.stay.at(stop + 1).total), usd(e2.leave.at(stop + 1).total)]) && same(moved.leave.bands, wantBands(e2.leave, stop + 1)), JSON.stringify([moved.min, moved.tab, moved.button, moved.sums]));
       check('play the years: the Social Security picker moves the Social Security band to the age picked and the totals with it, and the marker stays on its age',
         picked.tab === '66' && same(picked.leave.bands, wantBands(e3.leave, stop + 1)) && picked.leave.bands.includes('Social Security from 62') && same(picked.sums, [usd(e3.stay.at(66).total), usd(e3.leave.at(66).total)]), JSON.stringify([picked.tab, picked.leave.bands, picked.sums]));
-      // Motion off: still, the marker at 85, and it can be moved. The button goes straight to the end.
+      // Motion off: still, the marker at the stop age, and it can be moved. The button goes straight to where a run ends.
       await front(yq);
       const off = await read(yq);
       await yq.evaluate(() => { const i = document.getElementById('years-age'); i.value = '64'; i.dispatchEvent(new Event('input', { bubbles: true })); });
       const offMoved = await read(yq);
       await yq.click('#years-play');
       const offPlayed = await read(yq);
-      check('play the years: with motion off the block is still, the marker at 85. It can be moved, and the button puts it straight back at 85 and reads "Replay", with nothing running',
-        off.tab === '85' && same(off.sums, still.sums) && same(off.stay.bands, still.stay.bands) && offMoved.tab === '64' && same(offMoved.sums, [usd(e.stay.at(64).total), usd(e.leave.at(64).total)])
+      check(`play the years: with motion off the block is still, the marker resting at the stop age, ${stop}, with the button reading "Play The Years". It can be moved, and the button puts it straight at 85 and reads "Replay", with nothing running`,
+        off.tab === String(stop) && off.value === String(stop) && off.button === 'Play The Years' && same(off.sums, still.sums) && same(off.stay.bands, still.stay.bands) && offMoved.tab === '64' && same(offMoved.sums, [usd(e.stay.at(64).total), usd(e.leave.at(64).total)])
         && offPlayed.tab === '85' && offPlayed.button === 'Replay' && off.running.length + offMoved.running.length + offPlayed.running.length === 0, JSON.stringify([off.tab, offMoved.tab, offMoved.sums, offPlayed.tab, offPlayed.button]));
       // Hidden with the comparison, and inside the yp at phone widths with motion on.
       await yq.click('#btn-new');

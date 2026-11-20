@@ -910,14 +910,14 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
       const before = await on.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r({ anims: document.getAnimations().length, counts: document.querySelectorAll('.roll').length, tab: document.getElementById('years-tab').textContent })))));
       await on.setInputFiles('#file-input', [file]);
       await on.waitFor((want) => JSON.stringify(window.fullCreditKY.snapshot().data) === want, { timeout: 4000 }, JSON.stringify(other.data));
-      const atOnce = await on.evaluate(() => ({ counts: document.querySelectorAll('.roll, .rolltext, .ghost').length, running: window.fullCreditKY.motion().running, years: document.getElementById('years-tab').textContent + ' ' + document.getElementById('years-play').textContent,
+      const atOnce = await on.evaluate(() => ({ counts: document.querySelectorAll('.roll, .rolltext, .ghost').length, running: window.fullCreditKY.motion().running, years: document.getElementById('years-tab').textContent + ' ' + document.getElementById('years-play').textContent, stop: document.getElementById('years-age').min,
         status: document.getElementById('file-status').textContent }));
       await settle(on); await motionSettled(on);
       const ta = await allText(on);
       await front(off);
       const tb = await allText(off), diffs = textDiffs(ta, tb);
-      check(`save and open: a file opened mid-effect (${before.anims} animations, ${before.counts} amounts counting, Play The Years at ${before.tab}) ends every effect, and the page is then the opened plan, the same as with motion off`,
-        before.anims > 5 && before.counts > 0 && Number(before.tab) < 85 && atOnce.counts === 0 && atOnce.running === 0 && atOnce.years === '85 Play The Years' && atOnce.status === 'Opened motion-open-mid.json.' && diffs.length === 0 && same((await snapshot(on)).data, other.data),
+      check(`save and open: a file opened mid-effect (${before.anims} animations, ${before.counts} amounts counting, Play The Years at ${before.tab}) ends every effect, Play The Years rests at the new plan's stop age, and the page is then the opened plan, the same as with motion off`,
+        before.anims > 5 && before.counts > 0 && Number(before.tab) < 85 && atOnce.counts === 0 && atOnce.running === 0 && atOnce.years === atOnce.stop + ' Play The Years' && Number(atOnce.stop) < 85 && atOnce.status === 'Opened motion-open-mid.json.' && diffs.length === 0 && same((await snapshot(on)).data, other.data),
         diffs.slice(0, 3).join('\n') || JSON.stringify({ before, atOnce }));
       // A file the page cannot use, opened mid-effect, changes nothing.
       const junk = path.join(tmp, 'motion-junk.json');
@@ -976,7 +976,9 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
           const turned = [...document.body.querySelectorAll('.col, .part, .meter rect, #years rect, .years__mark, .flag b, .ink, .ink__in, .rollbox, #s1-formula .facts > div')].filter((el) => el.getClientRects().length && getComputedStyle(el).transform !== 'none').length;
           return { bars: all('#c1-plot path.col').map(size), parts: all('.cov__bar .part').map(size), credits: all('.meter rect').map(size), bands: all('#years rect[class^="f-"]').map(size), faded, turned,
             extras: all('.roll, .ghost, .stamp, .years__range, #years-play').length, years: document.getElementById('years-tab').textContent + ' ' + document.getElementById('years-sum-stay').textContent + ' ' + document.getElementById('years-sum-leave').textContent,
-            mark: all('.years__mark').map((m) => Math.round(m.getBoundingClientRect().right - m.parentNode.getBoundingClientRect().right)), anims: document.getAnimations().length, running: window.fullCreditKY.motion().running,
+            // How far each half of the marker stands from the tick of the age on its tab.
+            mark: all('.years__mark').map((m) => { const ticks = [...m.parentNode.querySelectorAll('line.ytick')], t = ticks[Number(document.getElementById('years-tab').textContent) - Number(document.getElementById('years-age').min)].getBoundingClientRect(), r = m.getBoundingClientRect();
+              return Math.round(Math.abs((r.left + r.width / 2) - (t.left + t.width / 2))); }), tab: document.getElementById('years-tab').textContent, stop: document.getElementById('years-age').min, anims: document.getAnimations().length, running: window.fullCreditKY.motion().running,
             steps: all('.step').length, text: ['#notice-top', 'main', '.foot'].map((s) => document.querySelector(s).innerText).join('\n').replace(/\s+/g, ' ').trim() };
         });
         await p.emulateMedia({ media: '' });
@@ -989,11 +991,23 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
       check(`print: every bar and band is at its full size on paper: ${a.seen.bars.length} chart bars, ${a.seen.parts.length} income bar parts, ${a.seen.credits.length} credits bars and ${a.seen.bands.length} Play The Years bands, each the size it has with motion off`,
         a.seen.steps === 3 && a.seen.bars.length > 10 && a.seen.parts.length > 5 && a.seen.bands.length >= 6 && same(a.seen.bars, b.seen.bars) && same(a.seen.parts, b.seen.parts) && same(a.seen.credits, b.seen.credits) && same(a.seen.bands, b.seen.bands),
         `bars ${a.seen.bars.slice(0, 5)} | off ${b.seen.bars.slice(0, 5)}\nparts ${a.seen.parts.slice(0, 5)} | off ${b.seen.parts.slice(0, 5)}\nbands ${a.seen.bands} | off ${b.seen.bands}`);
-      check('print: nothing on paper has opacity below 1, Play The Years prints with its marker at 85 at the right end, and the printed words are the same as with motion off',
-        a.seen.faded.length === 0 && b.seen.faded.length === 0 && a.seen.years.startsWith('85 ') && a.seen.years === b.seen.years && a.seen.mark.every((m) => m === 0) && a.seen.text === b.seen.text,
+      check('print: nothing on paper has opacity below 1, a Play The Years run that was in flight prints ended, with its marker on the tick for 85, and the printed words are the same as with motion off',
+        a.seen.faded.length === 0 && b.seen.faded.length === 0 && a.seen.years.startsWith('85 ') && a.seen.years === b.seen.years && a.seen.mark.length === 2 && a.seen.mark.every((m) => m <= 1) && b.seen.mark.every((m) => m <= 1) && a.seen.text === b.seen.text,
         `faded: ${a.seen.faded.slice(0, 8).join(', ')}\noff: ${b.seen.faded.slice(0, 8).join(', ')}\n${a.seen.years} | ${b.seen.years} | ${a.seen.mark}\n` + (a.seen.text === b.seen.text ? '' : firstDiff(a.seen.text, b.seen.text)));
       check('print: no page errors', on.errors.length + off.errors.length === 0, on.errors.concat(off.errors).join('\n'));
       await on.close(); await off.close();
+      // A page where Play The Years has not been run prints the marker where it rests, on the stop age.
+      {
+        const rest = await openAt(browser, MOTION_URL + '#step-2');
+        await rest.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+        await rest.emulateMedia({ media: 'print' });
+        const seen = await rest.evaluate(() => { const stop = document.getElementById('years-age').min, tab = document.getElementById('years-tab').textContent;
+          return { stop, tab, off: [...document.querySelectorAll('.years__mark')].map((m) => { const t = m.parentNode.querySelector('line.ytick').getBoundingClientRect(), r = m.getBoundingClientRect(); return Math.round(Math.abs((r.left + r.width / 2) - (t.left + t.width / 2))); }) }; });
+        await rest.emulateMedia({ media: '' });
+        await rest.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+        check(`print: a page where Play The Years has not been run prints its marker where it rests, on the tick for the stop age (${seen.stop})`, seen.tab === seen.stop && Number(seen.stop) < 85 && seen.off.length === 2 && seen.off.every((d) => d <= 1), JSON.stringify(seen));
+        await rest.close();
+      }
 
       // Scripts off. The page cannot work, but nothing may be hidden or waiting on an effect that will never come.
       for (const [width, height] of [[1280, 800], [390, 664]]) {
@@ -1094,7 +1108,7 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
       };
       for (let i = 0; i < 50; i++) { if (await run(`!!document.getElementById('hero-num') && document.getElementById('hero-num').textContent.length > 0`).catch(() => false)) break; await sleep(100); }
       const opened = await run(`({ origin: (() => { try { return String(window.origin); } catch (e) { return 'unknown'; } })(), motion: document.documentElement.getAttribute('data-motion'), hero: document.getElementById('hero-num').textContent, toggle: document.querySelector('.bar__nav > [data-motion-toggle]').textContent,
-        years: document.getElementById('years-tab').textContent, strip: document.getElementById('strip-pension').textContent, label: document.querySelector('.plate').hasAttribute('data-inked') || document.getAnimations().length > 0 })`);
+        years: document.getElementById('years-tab').textContent, stop: document.getElementById('years-age').min, strip: document.getElementById('strip-pension').textContent, label: document.querySelector('.plate').hasAttribute('data-inked') || document.getAnimations().length > 0 })`);
       const moving = await run(`new Promise((done) => { const r = document.getElementById('ruler-age'); r.value = '49'; r.dispatchEvent(new Event('input', { bubbles: true }));
         requestAnimationFrame(() => requestAnimationFrame(() => done({ counts: document.querySelectorAll('.roll').length, anims: document.getAnimations().length, under: document.querySelector('#hero-num .rollbox__final') ? document.querySelector('#hero-num .rollbox__final').textContent : null }))); })`);
       const paused = await run(`(() => { document.querySelector('.bar__nav > [data-motion-toggle]').click(); return { motion: document.documentElement.getAttribute('data-motion'), counts: document.querySelectorAll('.roll').length, anims: document.getAnimations().length,
@@ -1104,7 +1118,7 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
           requestAnimationFrame(() => requestAnimationFrame(() => done({ motion: document.documentElement.getAttribute('data-motion'), counts, playing: document.getAnimations().filter((a) => a.effect.target.classList && a.effect.target.classList.contains('years__mark')).length }))); })); })`);
       const want49 = usd(TG.pensionAt(workOut(EXAMPLE).s, 49).monthly);
       check('sealed frame: inside a sandboxed frame that allows scripts only, the page opens with motion on and its numbers worked out',
-        opened.origin === 'null' && opened.motion === 'on' && opened.hero === '$3,342' && opened.toggle === 'Pause Motion' && opened.years === '85' && opened.label, JSON.stringify(opened));
+        opened.origin === 'null' && opened.motion === 'on' && opened.hero === '$3,342' && opened.toggle === 'Pause Motion' && opened.years === opened.stop && Number(opened.stop) < 85 && opened.label, JSON.stringify(opened));
       check('sealed frame: motion plays there (amounts count after a ruler move, Play The Years runs) and Pause Motion stops it at once, then Play Motion brings it back',
         moving.counts > 0 && moving.anims > 0 && moving.under === want49 && same(paused, { motion: 'off', counts: 0, anims: 0, toggle: 'Play Motion', hero: want49 }) && again.motion === 'on' && again.counts > 0 && again.playing === 2, JSON.stringify({ moving, paused, again }));
       await sleep(300);
