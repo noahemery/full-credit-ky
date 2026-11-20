@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Noah Emery, Noah Crider, and Jackson Hall. Released under the MIT License. -->
+<!-- Copyright (c) 2026 Noah Emery and Noah Crider. Released under the MIT License. -->
 <!--
   Full Credit KY: a retirement planning page for Kentucky public school teachers.
   One self-contained file. It makes no network requests and keeps your numbers on your device.
@@ -15,7 +15,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <title>Full Credit: Kentucky Teacher Pension Planner</title>
-<meta name="description" content="See what a Kentucky Teachers' Retirement System pension pays at each retirement age, what changes if you leave early, and how to cover the rest. For education only.">
+<meta name="description" content="See what a Kentucky Teachers' Retirement System pension pays at each retirement age, what changes if you leave teaching, and how to cover the rest. For education only.">
 <meta name="theme-color" content="#ffffff">
 <meta name="color-scheme" content="light">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2314171a'/%3E%3Cpath d='M9 16.5l4.5 4.5L23 11' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
@@ -291,7 +291,7 @@ p, li, dd { text-wrap: pretty; }
   .bar__wide { display: none; }
   .bar__more { display: block; }
   .book { grid-template-columns: minmax(0, 1fr); margin-top: 8px; }
-  .cover { padding: 17px 16px 17px 36px; min-height: 0; }
+  .cover { padding: 12px 16px 12px 36px; min-height: 0; }
   .cover::before { width: 16px; }
   .plate { padding: 12px 15px 11px; border-radius: 11px; box-shadow: 0 0 0 4px #fdfdfb, 0 0 0 5.5px var(--ink); }
   .plate h1 { font-size: 33px; margin-bottom: 6px; }
@@ -330,6 +330,33 @@ p, li, dd { text-wrap: pretty; }
   .tile__label { white-space: normal; align-items: flex-start; gap: 4px; }
   .tile__label .sw { margin-top: 3px; }
   .tile__value { margin-top: auto; padding-top: 2px; }
+}
+
+/* A phone first screen: the Stay and Leave amounts sit above the fold, under the whole ruler. Below 480 wide the
+   spacing from the top line to the cards is trimmed (no text gets smaller), and each card opens on its title alone,
+   with the amount under it and the detail lines below. The example banner just above already says these are
+   example numbers, so the cards' own Example tags are left out here. The laptop layout does not change. */
+@media (max-width: 479px) {
+  .bar .wrap { padding-top: 3px; padding-bottom: 0; }
+  .book { margin-top: 4px; }
+  .cover { padding-top: 8px; padding-bottom: 8px; }
+  .plate { padding: 9px 15px 8px; }
+  .plate h1 { margin-bottom: 4px; }
+  .plate__lede { line-height: 1.3; }
+  .plate__for { margin-top: 6px; padding-top: 5px; line-height: 1.3; }
+  .page { padding-top: 6px; }
+  .example { gap: 4px 10px; margin-bottom: 4px; }
+  .say { margin-top: 2px; line-height: 1.35; }
+  .pick { padding-top: 4px; padding-bottom: 0; }
+  .pick label { margin-bottom: 30px; line-height: 1.3; }
+  .ruler { height: 48px; }
+  .ruler input::-webkit-slider-thumb { height: 64px; }
+  .ruler input::-moz-range-thumb { height: 60px; }
+  .ruler__ticks i span { top: 19px; }
+  .paths { margin-top: 30px; }
+  .path { padding: 6px 10px 8px; }
+  .path__head .tag { display: none; }
+  .path__big { margin-top: 0; }
 }
 
 /* ===== Step panels ===== */
@@ -450,7 +477,9 @@ p, li, dd { text-wrap: pretty; }
 .choice:has(input:disabled) { cursor: not-allowed; background: var(--surface); }
 .choice:has(input:disabled) .choice__title { color: var(--muted); }
 .choice:has(input:disabled) .choice__title::before { border-color: var(--edge); background: var(--surface); }
-.choice__big, .choice__text { display: block; }
+.choice__big, .choice__when, .choice__text { display: block; }
+.choice__when { margin-top: 2px; font-size: 15px; font-weight: 600; line-height: 1.4; }
+.choice__when:empty { display: none; }
 .choice__big { margin-top: 10px; font-family: var(--display); font-variant-numeric: lining-nums; font-size: 21px; font-weight: 700; line-height: 1.3; }
 .choice__text { margin-top: 4px; font-size: 15px; line-height: 1.5; }
 /* What happens if you come back to teaching: a second paragraph in the card it belongs to. */
@@ -560,6 +589,8 @@ p, li, dd { text-wrap: pretty; }
 .evenpick .agepick .label { font-weight: 600; }
 .evenpick .seg label { min-height: 44px; padding: 0 16px; font-size: 16px; font-variant-numeric: tabular-nums; }
 .even__say { margin-top: 16px; font: 700 20px/1.3 var(--display); font-variant-numeric: lining-nums; max-width: 34em; }
+.even__line { display: block; }
+.even__line + .even__line { margin-top: 2px; }
 .even__where { margin-top: 6px; font-size: 14.5px; line-height: 1.45; color: var(--muted); max-width: 46em; }
 /* What each path gives: two boxes of the same size and style, side by side, and stacked on a phone. */
 .even__gives { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
@@ -899,7 +930,8 @@ dialog[open] { display: flex; flex-direction: column; }
         <p class="example" id="example-banner" hidden>
           <span id="example-text">Example numbers, not yours.</span>
           <button type="button" id="btn-clear-example">Clear Example</button>
-          <button type="button" id="btn-mine">These Are Mine</button>
+          <button type="button" id="btn-mine" title="Keeps these numbers as your own starting point." aria-describedby="btn-mine-hint">These Are Mine</button>
+          <span class="sr" id="btn-mine-hint">Keeps these numbers as your own starting point.</span>
         </p>
         <p class="print-only" id="print-example" hidden></p>
         <p class="filestatus" id="file-status" role="status"></p>
@@ -970,7 +1002,7 @@ dialog[open] { display: flex; flex-direction: column; }
           <dd class="tile__note" id="strip-savings-note"></dd>
         </div>
         <div class="tile tile--wide">
-          <dt class="tile__label">Income Wanted</dt>
+          <dt class="tile__label">Target</dt>
           <dd class="tile__value" id="strip-want">&ndash;</dd>
           <dd class="tile__note" id="strip-want-note"></dd>
         </div>
@@ -1099,7 +1131,7 @@ dialog[open] { display: flex; flex-direction: column; }
           <p class="card evenneed" id="s2-even-need" hidden></p>
           <figure class="chart" id="s2-even" aria-labelledby="even-title" hidden>
             <h3 class="chart__title" id="even-title">Stay Or Leave, Stopping Work At The Same Age</h3>
-            <p class="chart__sub">What each path brings in when work stops at the same age. This is a what-if. It does not change your plans or the file you save.</p>
+            <p class="chart__sub">What each path brings in when work stops at the same age. Taxes and health costs are not subtracted. This is a what-if. It does not change your plans or the file you save.</p>
             <div class="evenpick">
               <div class="evenpick__one">
                 <div class="agepick">
@@ -1124,6 +1156,7 @@ dialog[open] { display: flex; flex-direction: column; }
             </div>
             <p class="even__say" id="even-say"></p>
             <p class="even__where" id="even-where"></p>
+            <p class="even__where" id="even-same" hidden>About the same means within 5%.</p>
             <p class="even__where" id="even-only">Through 85 only. A longer life adds more to the path that pays more later.</p>
             <!-- What each path gives at this stop age that the other does not. Two boxes of the same size and style. -->
             <div class="even__gives">
@@ -1153,13 +1186,13 @@ dialog[open] { display: flex; flex-direction: column; }
           <div class="stack" id="s2-main" hidden>
             <figure id="c3" aria-labelledby="c3-title">
               <h3 class="chart__title" id="c3-title">Plan A Beside Plan B</h3>
-              <p class="chart__sub">Monthly income in today's dollars, set against your income target. Staying, leaving and changing careers are all workable plans; this shows what each one pays.</p>
+              <p class="chart__sub">Monthly income in today's dollars, set against your income target. Staying, leaving and changing careers are all workable plans; this shows what each one pays. Taxes and health costs are not subtracted.</p>
               <ul class="legend" style="margin-bottom:16px">
                 <li><svg viewBox="0 0 14 14" aria-hidden="true"><rect class="f-pension" width="14" height="14" rx="2"/></svg>Pension</li>
                 <li><svg viewBox="0 0 14 14" aria-hidden="true"><rect class="f-ss" width="14" height="14" rx="2"/></svg>Social Security</li>
                 <li><svg viewBox="0 0 14 14" aria-hidden="true"><rect class="f-savings" width="14" height="14" rx="2"/></svg>Savings</li>
                 <li><svg viewBox="0 0 14 14" aria-hidden="true"><rect class="f-left" x=".5" y=".5" width="13" height="13" rx="2"/></svg>Left To Plan For</li>
-                <li><svg class="key-line" viewBox="0 0 18 14" aria-hidden="true"><line class="wantline" x1="9" y1="0" x2="9" y2="14"/></svg>Income Wanted</li>
+                <li><svg class="key-line" viewBox="0 0 18 14" aria-hidden="true"><line class="wantline" x1="9" y1="0" x2="9" y2="14"/></svg>Target</li>
               </ul>
               <div class="plans" id="s2-plans"></div>
               <details class="tview">
@@ -1171,8 +1204,8 @@ dialog[open] { display: flex; flex-direction: column; }
               <h3 id="s2-account-title">Your TRS Account If You Leave</h3>
               <p id="s2-account-intro"></p>
               <div class="choices choices--3" role="radiogroup" aria-labelledby="s2-account-title" style="margin-top:16px">
-                <label class="choice"><input type="radio" name="acctChoice" value="leave"><span class="choice__title">Leave It In TRS</span><span class="choice__big" id="acct-leave-big"></span><span class="choice__text" id="acct-leave-text"></span><span class="choice__text choice__back" id="acct-leave-back" hidden></span></label>
-                <label class="choice"><input type="radio" name="acctChoice" value="rollover"><span class="choice__title">Roll It Over</span><span class="choice__big" id="acct-rollover-big"></span><span class="choice__text" id="acct-rollover-text"></span><span class="choice__text choice__back" id="acct-rollover-back"></span></label>
+                <label class="choice"><input type="radio" name="acctChoice" value="leave"><span class="choice__title">Leave It In TRS</span><span class="choice__big" id="acct-leave-big"></span><span class="choice__when" id="acct-leave-when"></span><span class="choice__text" id="acct-leave-text"></span><span class="choice__text choice__back" id="acct-leave-back" hidden></span></label>
+                <label class="choice"><input type="radio" name="acctChoice" value="rollover"><span class="choice__title">Roll It Over</span><span class="choice__big" id="acct-rollover-big"></span><span class="choice__when" id="acct-rollover-when"></span><span class="choice__text" id="acct-rollover-text"></span><span class="choice__text choice__back" id="acct-rollover-back"></span></label>
                 <label class="choice"><input type="radio" name="acctChoice" value="cash"><span class="choice__title">Take It As Cash</span><span class="choice__big" id="acct-cash-big"></span><span class="choice__text" id="acct-cash-text"></span><span class="choice__text choice__back" id="acct-cash-back"></span></label>
               </div>
               <div id="s2-account-notes" style="margin-top:16px"></div>
@@ -1207,7 +1240,7 @@ dialog[open] { display: flex; flex-direction: column; }
               <p class="hint" id="s3-plan-note" style="margin-top:8px"></p>
             </fieldset>
             <fieldset class="fieldset">
-              <legend>Income Wanted</legend>
+              <legend>Target</legend>
               <div class="fields" data-fields="targetPct"></div>
             </fieldset>
             <fieldset class="fieldset">
@@ -1226,13 +1259,13 @@ dialog[open] { display: flex; flex-direction: column; }
           <div class="stack" id="s3-main" hidden>
             <figure class="chart" id="c4" aria-labelledby="c4-title">
               <h3 class="chart__title" id="c4-title">Income Against Your Target</h3>
-              <p class="chart__sub" id="c4-sub">A month, in today's dollars, at each age the page checks.</p>
+              <p class="chart__sub" id="c4-sub">A month, in today's dollars, at each age the page checks. Taxes and health costs are not subtracted.</p>
               <ul class="legend" style="margin-bottom:20px">
                 <li><svg viewBox="0 0 14 14" aria-hidden="true"><rect class="f-pension" width="14" height="14" rx="2"/></svg>Pension</li>
                 <li><svg viewBox="0 0 14 14" aria-hidden="true"><rect class="f-ss" width="14" height="14" rx="2"/></svg>Social Security</li>
                 <li><svg viewBox="0 0 14 14" aria-hidden="true"><rect class="f-savings" width="14" height="14" rx="2"/></svg>Savings</li>
                 <li><svg viewBox="0 0 14 14" aria-hidden="true"><rect class="f-left" x=".5" y=".5" width="13" height="13" rx="2"/></svg>Left To Plan For</li>
-                <li><svg class="key-line" viewBox="0 0 18 14" aria-hidden="true"><line class="wantline" x1="9" y1="0" x2="9" y2="14"/></svg>Income Wanted</li>
+                <li><svg class="key-line" viewBox="0 0 18 14" aria-hidden="true"><line class="wantline" x1="9" y1="0" x2="9" y2="14"/></svg>Target</li>
               </ul>
               <div class="cov" id="c4-rows"></div>
               <details class="tview">
@@ -1291,8 +1324,8 @@ dialog[open] { display: flex; flex-direction: column; }
       <button type="button" class="linkbtn" data-open="dlg-rules">Rules And Sources</button>
       <button type="button" class="linkbtn" data-open="dlg-about">About And License</button>
     </div>
-    <p>Rules checked November 12, 2026. Your numbers stay on this device: the page has no accounts and sends nothing anywhere.</p>
-    <p>Copyright &copy; 2026 Noah Emery, Noah Crider, and Jackson Hall. Released under the MIT License.</p>
+    <p>Rules last reviewed November 12, 2026, and KRS 161.470 rules on November 18, 2026. Some come from Kentucky statute rather than a TRS fact sheet. Your numbers stay on this device: the page has no accounts and sends nothing anywhere.</p>
+    <p>Copyright &copy; 2026 Noah Emery and Noah Crider. Released under the MIT License.</p>
   </div>
 </footer>
 
@@ -1303,7 +1336,7 @@ dialog[open] { display: flex; flex-direction: column; }
     <button type="button" class="btn btn--quiet" data-close aria-label="Close Rules And Sources"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
   </div>
   <div class="dlg__body">
-    <p class="checked">Checked November 12, 2026</p>
+    <p class="checked">Last reviewed November 12, 2026. KRS 161.470 rules reviewed November 18, 2026.</p>
     <p>These are the rules this page uses. They match its calculation engine. TRS and the Social Security Administration have the final word on your own account. TRS phone: <span class="nowrap">800-618-1687</span>.</p>
 
     <h3>Account Types By First Day In TRS</h3>
@@ -1375,7 +1408,7 @@ dialog[open] { display: flex; flex-direction: column; }
     <h3>Social Security, 2026</h3>
     <ul>
       <li>You need 40 credits. Each $1,890 of covered pay earns one credit, up to 4 a year. Covered pay is pay that has Social Security tax taken out.</li>
-      <li>The benefit uses your 35 highest years of covered pay. Teaching years count as zeros.</li>
+      <li>The benefit uses your 35 highest years of covered pay. Teaching pay is not covered pay, so teaching years add nothing to that average. The pension covers those years.</li>
       <li>It pays 90% of the first $1,286 of average monthly earnings, 32% up to $7,749 and 15% above.</li>
       <li>Claiming at 62 pays 70%, at 67 100%, at 70 124%.</li>
       <li>The Social Security Fairness Act, signed January 5, 2025, ended two older rules for benefits after December 2023: the Windfall Elimination Provision (WEP) and the Government Pension Offset (GPO). A teacher pension no longer reduces your own, spousal or survivor benefits.</li>
@@ -1437,7 +1470,8 @@ dialog[open] { display: flex; flex-direction: column; }
     <button type="button" class="btn btn--quiet" data-close aria-label="Close About"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
   </div>
   <div class="dlg__body">
-    <p>Full Credit is a planning page for Kentucky public school teachers (K-12) in the Teachers' Retirement System (TRS). Service credit is TRS's term for the years you have worked. The page shows what those years have earned, what changes if you leave early or change careers, and how to cover whatever the pension does not.</p>
+    <p>Full Credit is a planning page for Kentucky public school teachers (K-12) in the Teachers' Retirement System (TRS). Service credit is TRS's term for the years you have worked. The page shows what those years have earned, what changes if you leave teaching or change careers, and how to cover whatever the pension does not.</p>
+    <p>TRS estimates the pension and Social Security estimates its benefit. This page puts both next to your savings and shows what a career change does to all three.</p>
     <p>The math runs through more than 100 automated checks against the published TRS and Social Security rules, and the page through more than 300 browser checks.</p>
 
     <h3>For Education Only</h3>
@@ -1447,13 +1481,14 @@ dialog[open] { display: flex; flex-direction: column; }
     <p>Your numbers stay on this device. The page has no accounts, never asks for a password or login, and sends nothing anywhere. A security rule built into the file blocks it from loading or sending anything over the network. Save writes a small file to your own device, and Open reads it back.</p>
 
     <h3>Credits</h3>
-    <p>Made by Noah Emery, Noah Crider, and Jackson Hall for the Kentucky PFM Challenge.</p>
+    <p>Made by Noah Emery and Noah Crider for the Kentucky PFM Challenge.</p>
+    <p>Built with help from Claude by Anthropic.</p>
     <p>Third-party libraries: none. The fonts are your device's own. The charts and icons are drawn inside this file. The calculation engine is the authors' own work.</p>
 
     <h3>License</h3>
 <pre>MIT License
 
-Copyright (c) 2026 Noah Emery, Noah Crider, and Jackson Hall
+Copyright (c) 2026 Noah Emery and Noah Crider
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
 
@@ -1501,9 +1536,11 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <!-- ENGINE START: calc.js, included unchanged. `node test.js` checks this same code. -->
 <script id="engine">
 /* ===== Full Credit KY: calculation engine (no page access) =====
-   Every rule below was checked against TRS, Kentucky statutes, the Social
-   Security Administration and the IRS on November 12, 2026. Sources are
-   listed in the Rules And Sources dialog on the page. */
+   Every rule below was last reviewed against TRS, Kentucky statutes, the
+   Social Security Administration and the IRS on November 12, 2026, and the
+   KRS 161.470 rules on November 18, 2026. Some come from Kentucky statute
+   rather than a TRS fact sheet. Sources are listed in the Rules And Sources
+   dialog on the page. */
 var TG = (function () {
   'use strict';
 
@@ -1853,7 +1890,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     fedBracket: 12, balance: 4000, monthly: 100, returnPct: 6, targetPct: 80, drawPct: 4, plan: 'A'
   };
   /* The Built For line on the cover's label. It describes the example teacher above, so change the two together. */
-  var BUILT_FOR = 'Built for a Kentucky public school teacher in year 7, deciding whether to stay in the classroom.';
+  var BUILT_FOR = 'Built for a Kentucky public school teacher deciding whether to stay in the classroom. The example teacher has finished ' + EXAMPLE.service + ' school years.';
 
   /* What "New" and "Clear Example" start from: no personal numbers, only
      starting assumptions the teacher can change. The yearly return is one
@@ -1926,7 +1963,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       hint: 'The page raises it with inflation each year.' },
     returnPct: { label: 'Yearly Return', kind: 'pct', min: 0, max: 12, blank: true,
       hint: 'Starts at 6%, an assumption you can change.' },
-    targetPct: { label: 'Income Wanted', kind: 'pct', min: 10, max: 150, post: '% of pay', full: true },
+    targetPct: { label: 'Target', kind: 'pct', min: 10, max: 150, post: '% of pay', full: true },
     drawPct: { label: 'Yearly Withdrawal', kind: 'pct', min: 1, max: 10,
       hint: 'The share of your savings you take out each year once work stops.' },
     plan: { label: 'Plan Shown', kind: 'enum', options: ['A', 'B'] }
@@ -2932,7 +2969,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     ]));
   }
 
-  /* ---- Coverage bars: income from each source against the income wanted ---- */
+  /* ---- Coverage bars: income from each source against the target ---- */
   var covJobs = [];
   function covSvg(x, target, scaleMax, W, label) {
     var H = 28, bh = 20, y0 = 4, usable = W - 2;
@@ -2960,7 +2997,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     var tx = clamp(X(target), 2, W - 2);
     if (!hasLeft) svg.appendChild(sv('line', { x1: tx, x2: tx, y1: 0, y2: H, class: 's-paper', 'stroke-width': 6 }));
     var tick = sv('line', { class: 'wantline', x1: tx, x2: tx, y1: 0, y2: H });
-    tick.appendChild(sv('title', { text: 'Income wanted: ' + usd(target) + ' a month' }));
+    tick.appendChild(sv('title', { text: 'Target: ' + usd(target) + ' a month' }));
     svg.appendChild(tick);
     return svg;
   }
@@ -2969,7 +3006,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     if (x.pension >= 0.5) bits.push('pension ' + usd(x.pension));
     if (x.ss >= 0.5) bits.push('Social Security ' + usd(x.ss));
     if (x.savings >= 0.5) bits.push('savings ' + usd(x.savings));
-    return 'At ' + x.age + ': ' + (bits.length ? bits.join(', ') : 'no income yet') + '. Total ' + usd(x.total) + ' of ' + usd(target) + ' wanted. ' +
+    return 'At ' + x.age + ': ' + (bits.length ? bits.join(', ') : 'no income yet') + '. Total ' + usd(x.total) + ' against a target of ' + usd(target) + '. ' +
       (x.gap >= 0.5 ? usd(x.gap) + ' left to plan for.' : 'Nothing left to plan for.');
   }
   /* One row: a title, the bar, each amount in words, and a one-line sum. */
@@ -3030,7 +3067,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
         line('Social Security', function (c) { return usd(c.x.ss); }),
         line('Savings', function (c) { return usd(c.x.savings); }),
         line('All Income', function (c) { return usd(c.x.total); }, 'is-total'),
-        line('Income Wanted', function (c) { return usd(c.e.target); }),
+        line('Target', function (c) { return usd(c.e.target); }),
         line('Left To Plan For', function (c) { return usd(c.x.gap); }, 'is-total')
       ])
     ]);
@@ -3091,6 +3128,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
 
   /* calc.js writes each milestone for a teacher who reaches it young. When the age it names has already
      passed by the time the service is reached, say the same thing without that age. */
+  /* calc.js says a new multiplier applies "on every year". Say plainly that this includes the years already worked. */
+  function allYears(t) { return t.replace(' on every year', ' on all your years, including ones already worked'); }
   function milestoneText(m, reachAge) {
     var tier = D.tier;
     if (m.at === 5 && tier <= 3 && reachAge > 60) return 'You are vested. A pension is owed to you even if you leave.';
@@ -3102,8 +3141,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       if (reachAge >= 65) return 'No change at this age: a full pension already starts at 65.';
       return reachAge >= 60 ? 'You can draw a full pension right away instead of waiting for 65.' : 'You can draw a full pension at 60 instead of 65, or a reduced one right away.';
     }
-    if (m.at === 30 && tier === 4 && reachAge > 57) return 'The career factor rises to 0.5% on every year.';
-    return m.text;
+    if (m.at === 30 && tier === 4 && reachAge > 57) return allYears('The career factor rises to 0.5% on every year.');
+    return allYears(m.text);
   }
 
   /* One more year: does it cross a service milestone, end a reduction, or change the salary average?
@@ -3240,16 +3279,19 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
   }
   var START_NAME = { pension: 'pension', ss: 'Social Security', savings: 'savings' };
   /* The same, as one short line for a first-screen card, whose amount is given at one age, `at`. A start before
-     that age reads "Paid since 55.", so the start age is not taken for the age of the amount. A start at that age
-     reads "Starts at 67." When one check starts first: "Pension paid since 60, the rest from 67." null when there
-     is no income to speak of. */
+     that age reads "The pension has been paying since 55.", so the start age is not taken for the age of the
+     amount. A start at that age reads "Starts at 67." When one check starts first: "The pension has been paying
+     since 60, the rest from 67." null when there is no income to speak of. */
   function startLine(groups, at) {
-    function names(g) { return joinAnd(g.names.map(function (n) { return START_NAME[n]; })); }
-    function when(g, paid) { return (g.age < at ? paid + 'since ' : ' from ') + g.age; }
+    function names(g) { return joinAnd(g.names.map(function (n) { return n === 'pension' ? 'the pension' : START_NAME[n]; })); }
+    /* "The pension has been paying since 55": a start before the card's age is said as something already running. */
+    function paying(g) { return (g.names.length === 1 && g.names[0] !== 'savings' ? ' has' : ' have') + ' been paying since ' + g.age; }
+    function when(g) { return g.age < at ? paying(g) : ' from ' + g.age; }
     if (!groups.length) return null;
-    if (groups.length === 1) return (groups[0].age < at ? 'Paid since ' : 'Starts at ') + groups[0].age + '.';
-    var text = groups.length === 2 ? names(groups[0]) + when(groups[0], ' paid ') + ', the rest' + when(groups[1], ' ')
-      : groups.map(function (g) { return names(g) + when(g, ' paid '); }).join(', ');
+    if (groups.length === 1 && groups[0].age >= at) return 'Starts at ' + groups[0].age + '.';
+    var text = groups.length === 1 ? names(groups[0]) + paying(groups[0])
+      : groups.length === 2 ? names(groups[0]) + when(groups[0]) + ', the rest' + (groups[1].age < at ? ' since ' : ' from ') + groups[1].age
+      : groups.map(function (g) { return names(g) + when(g); }).join(', ');
     return text.charAt(0).toUpperCase() + text.slice(1) + '.';
   }
   function pathLine(tpl, v) { return P('path__line', tpl, v); }
@@ -3340,7 +3382,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     var svc0 = num(D.s.service), picked = [];
     var list = D.miles.map(function (m) {
       var full = /no reduction|full pension/.test(m.text), mult = /multiplier|career factor|counts at/.test(m.text);
-      return { at: m.at, age: D.age0 + (m.at - svc0), full: full, ok: (full || mult) && m.at > svc0 };
+      /* A step "past" a number of years (the multiplier past 10 or 20) takes effect a year after that number is reached,
+         so its flag stands at the age the rise actually starts. */
+      var past = !!m.past, at = m.at + (past ? 1 : 0);
+      return { at: m.at, past: past, age: D.age0 + (at - svc0), full: full, ok: (full || mult) && at > svc0 };
     }).filter(function (f) { return f.ok && f.age > min && f.age <= max; });
     list.filter(function (f) { return f.full; }).concat(list.filter(function (f) { return !f.full; })).forEach(function (f) {
       if (picked.length < 3 && !picked.some(function (q) { return Math.abs(q.age - f.age) < 3; })) picked.push(f);
@@ -3368,7 +3413,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       /* Drawn in age order; fitFlags walks them in the order they were chosen. */
       fill($('ruler-flags'), flagNodes.slice().sort(function (x, y) { return parseFloat(x.style.left) - parseFloat(y.style.left); }));
       $('ruler-miles').textContent = flags.length ? 'Marked on the ruler: ' + joinAnd(flags.slice().sort(function (x, y) { return x.age - y.age; }).map(function (f) {
-        return yrs(f.at) + ' of service' + (f.opens ? ' and a full pension' : '') + ' at age ' + f.age;
+        return (f.past ? 'more than ' : '') + yrs(f.at) + ' of service' + (f.opens ? ' and a full pension' : '') + ' at age ' + f.age;
       })) + '.' : '';
       input.min = String(min);
       input.max = String(max);
@@ -3482,17 +3527,17 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
   function formulaCard() {
     var p = D.pA, kids = [];
     if (!p.vested) {
-      kids.push(P(null, 'A pension is your years of service credit, times a multiplier, times your final average salary. It starts once you have 5 years of service credit.'));
+      kids.push(P(null, 'A pension is your years of service credit, times a multiplier, times your final average salary: the average of your highest yearly salaries. It starts once you have 5 years of service credit.'));
       kids.push(el('dl', { class: 'facts', style: 'margin-top:16px' }, [fact('Years of service credit at ' + p.sepAge, yrs(p.service))]));
       return kids;
     }
     var m = TG.mult(D.tier, p.drawAge, p.service), rate = pctText(p.rate * 100, 2), rows = [];
-    kids.push(P(null, 'Years of service credit, times a multiplier, times your final average salary. The multiplier is the share of that salary each year of service earns.'));
+    kids.push(P(null, 'Years of service credit, times a multiplier, times your final average salary: the average of your ' + p.fasYears + ' highest yearly salaries. The multiplier is the share of that salary each year of service earns.'));
     rows.push(fact('Years of service credit at ' + p.sepAge, String(p.service)));
     rows.push(fact('Multiplier', D.tier === 4 ? rate + '% a year' : (m.over30 > 0 ? rate + '%, then 3.0%' : rate + '% a year'),
       (D.tier === 4 ? 'The TRS 4 rate at age ' + p.drawAge + ' with ' + yrs(p.service) + '. ' : (m.over30 > 0 ? rate + '% for the first 30 years and 3.0% for each year past 30. ' : '')) +
       'Together that is ' + pctText(p.pct * 100, 1) + '% of your final average salary.'));
-    rows.push(fact('Final average salary', usd(p.fasToday), 'The average of your ' + p.fasYears + ' highest yearly salaries, in today’s dollars.'));
+    rows.push(fact('Final average salary', usd(p.fasToday), 'The average of your ' + p.fasYears + ' highest yearly salaries. In today’s dollars, so it can read lower than your current pay.'));
     if (p.cut > 0) rows.push(fact('Early-retirement reduction', pctText(p.cut * 100, 0) + '%', D.tier === 4 ? 'An estimate. TRS states the TRS 4 reduction as up to 18%.' : null));
     if (p.deferred) {
       rows.push(fact('Years it waits in TRS', String(p.drawAge - p.sepAge), 'It gets no inflation increase while it waits, so it buys less by the time it starts at ' + p.drawAge + '.'));
@@ -3570,16 +3615,23 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     var at = Math.max(A.allAge, B.allAge);
     v.at = at; v.totA = usd(A.at(at).total); v.totB = usd(B.at(at).total);
     t = 'At {at}, staying until {ageA} brings in about {*totA} a month and ' + (B.sepAge === D.age0 ? 'leaving now' : 'leaving at {ageB}') + ' about {*totB}.';
-    function startSay(who, groups) {
+    /* job is the age the new job ends when leaving has one: the Leave path is on a paycheck until then, and the
+       sentence says so before it says when the checks start. */
+    function startSay(who, groups, job) {
       function names(g) { return joinAnd(g.names.map(function (n) { return n === 'pension' ? 'the pension' : START_NAME[n]; })); }
       function verb(g) { return g.names.length === 1 && g.names[0] !== 'savings' ? ' starts' : ' start'; }
-      if (!groups.length) return '';
-      if (groups.length === 1) return (who === 'stay' ? ' Staying' : ' Leaving') + ' pays from ' + groups[0].age + '.';
-      var first = ' If you ' + who + ', ' + names(groups[0]) + verb(groups[0]) + ' at ' + groups[0].age;
-      if (groups.length === 2) return first + ' and the rest at ' + groups[1].age + '.';
-      return first + ', ' + joinAnd(groups.slice(1).map(function (g) { return names(g) + ' at ' + g.age; })) + '.';
+      if (!groups.length) return job ? ' If you leave, you work your new job until ' + job + '.' : '';
+      if (groups.length === 1 && !job) return (who === 'stay' ? ' Staying' : ' Leaving') + ' pays from ' + groups[0].age + '.';
+      var parts = job ? ['you work your new job until ' + job] : [];
+      if (groups.length === 1) parts.push('your retirement income starts at ' + groups[0].age);
+      else {
+        parts.push(names(groups[0]) + verb(groups[0]) + ' at ' + groups[0].age);
+        if (groups.length === 2) parts.push('the rest at ' + groups[1].age);
+        else groups.slice(1).forEach(function (g) { parts.push(names(g) + ' at ' + g.age); });
+      }
+      return ' If you ' + who + ', ' + (parts.length > 2 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts.join(job && groups.length === 1 ? ', and ' : ' and ')) + '.';
     }
-    t += startSay('stay', incomeStart(A)) + startSay('leave', incomeStart(B));
+    t += startSay('stay', incomeStart(A)) + startSay('leave', incomeStart(B), B.hasNext && B.stopAge > B.sepAge ? B.stopAge : null);
     if (account) t += ' ' + account;
     return [P('result', t, v)];
   }
@@ -3620,7 +3672,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     ];
     if (e.hasNext) rows.push(fact(which === 'A' ? 'Work after teaching' : 'New work', usdRound(e.nextPay) + ' a year', 'Until age ' + e.stopAge + '.'));
     else if (which === 'B') rows.push(fact('New work', 'None', 'This plan treats leaving at ' + e.sepAge + ' as the end of paid work.'));
-    rows.push(fact('Income wanted', usd(e.target) + ' a month', pctText(D.s.targetPct, 2) + '% of ' + usdRound(e.basePay) + ' a year.'));
+    rows.push(fact('Target', usd(e.target) + ' a month', pctText(D.s.targetPct, 2) + '% of ' + usdRound(e.basePay) + ' a year.'));
     return el('section', { class: 'card plan' + (on ? ' is-on' : ''), 'aria-labelledby': 'plan-' + which + '-title' }, [
       head,
       el('dl', { class: 'facts' }, rows),
@@ -3675,11 +3727,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     fill($('s2-account-intro'), rich('When you leave at {age}, your TRS account holds your own contributions plus interest: about {*amt} in today’s dollars{est}. It never includes the health contribution or the state’s money. You choose what happens to it.',
       { age: B.sepAge, amt: usdRound(B.refundToday), est: B.acct.estimated ? ', estimated from your salary' : '' }));
     if (vested) {
-      $('acct-leave-big').textContent = usd(p.monthly) + ' a month';
-      $('acct-leave-text').textContent = 'For life, from age ' + p.drawAge + '. Your account stays in TRS. The pension gets no inflation increase while it waits, and this amount already counts that.';
+      /* Each card names the age its income starts, and the pension says it is for life. */
+      $('acct-leave-big').textContent = usd(p.monthly) + ' a month for life';
+      $('acct-leave-when').textContent = 'Pension starts at ' + p.drawAge;
+      $('acct-leave-text').textContent = 'Your account stays in TRS. The pension gets no inflation increase while it waits, and this amount already counts that.';
       $('acct-leave-back').textContent = 'Your years stay in TRS while you are away. If you come back to a Kentucky classroom, they still count.';
     } else {
       $('acct-leave-big').textContent = 'Opens at 5 years';
+      $('acct-leave-when').textContent = '';
       $('acct-leave-text').textContent = 'Leaving money in TRS for a pension takes 5 years of service credit. You would have ' + yrs(p.service) + '.';
       $('acct-leave-back').textContent = '';
     }
@@ -3689,13 +3744,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     $('acct-rollover-back').textContent = 'A rollover also ends your TRS years, the same as cash. If you come back, you return as a new member. After a year back you can repay the amount with interest to restore these years.';
     $('acct-cash-back').textContent = 'If you come back, you return as a new member. After a year back you can repay the refund with interest to restore these years.';
     $('acct-rollover-big').textContent = usdRound(eRoll.refundToday) + ' moves with you';
+    $('acct-rollover-when').textContent = D.bOpen ? 'Income starts when work stops' : 'Income starts at ' + eRoll.stopAge;
     /* What a rollover could pay depends on when work stops, so it waits until Plan B has its pay. */
     $('acct-rollover-text').textContent = 'Into your own retirement account, with no tax now.' + (D.bOpen ? '' : ' ' +
       (D.d.returnPct !== null ? 'At your ' + pctText(s.returnPct, 2) + '% yearly return' : 'With no yearly return entered') +
       ' it could pay about ' + usd(rollM) + ' a month from age ' + eRoll.stopAge + '.');
     $('acct-cash-big').textContent = usdRound(net) + ' to spend';
     $('acct-cash-text').textContent = 'After about ' + usdRound(eCash.cashLost) + ' goes to ' + (eCash.penaltyRate > 0 ? 'the 10% federal penalty and ' : '') +
-      'income tax at your ' + pctText(s.fedBracket, 0) + '% bracket. It adds nothing to your retirement income.';
+      'income tax at your ' + pctText(s.fedBracket, 0) + '% bracket. The page counts it as spent, so it is not in your retirement income.';
     var notes = [];
     if (vested && effective !== 'leave') {
       var paras = [P(null, 'A refund ends your TRS membership. The pension that would wait for you, about {*amt} a month for life from age {draw}, ends with it.', { amt: usd(p.monthly), draw: p.drawAge })];
@@ -3784,9 +3840,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
      same have no leader, so a switch can run across them. The box starts at the age just before a switch. With
      several switches it is the one whose starting age is nearest the ruler's age, and the later one on a tie. When
      the lead never switches the box starts at the ruler's age.
-     The line says only what the totals say. It walks every range in age order: who is ahead first, then each age
+     The line says only what the totals say. It walks every range in age order: which path brings in more first, then each age
      at which that changes. */
-  var EVEN_AHEAD = { stay: 'staying is ahead', leave: 'leaving is ahead', same: 'the two are about the same' };
+  var EVEN_AHEAD = { stay: 'staying brings in more', leave: 'leaving brings in more', same: 'the two are about the same' };
   function evenStudy(list, rulerAge) {
     var min = list[0].age, max = list[list.length - 1].age, runs = evenRuns(list), parts = [], switches = [], leader = null;
     runs.forEach(function (run, i) {
@@ -3804,7 +3860,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       var pick = switches[0];
       switches.forEach(function (sw) { if (Math.abs(sw.from - 1 - rulerAge) <= Math.abs(pick.from - 1 - rulerAge)) pick = sw; });
       out.age = pick.from - 1;
-      /* Why there, in the words of the line above: the end of a close stretch, or the last age before the other path is ahead. */
+      /* Why there, in the words of the line above: the end of a close stretch, or the last age before the other path brings in more. */
       out.why = list[out.age - min].side === 'same' ? 'the last stop age where the two are about the same' : 'the last stop age before ' + EVEN_AHEAD[pick.side];
     } else {
       out.age = clamp(rulerAge, min, max);
@@ -3812,11 +3868,21 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     }
     return out;
   }
-  /* The sentence for the age in the box: which path brings in more from that stop age through 85, and by how much.
-     The amount is the difference between the two totals as the table shows them. It gives no verdict. */
-  function evenSay(r) {
-    var v = { age: r.age, end: EVEN_END, who: EVEN_WORD[r.side], more: usd(Math.abs(r.diff)) };
-    return rich(r.side === 'same' ? 'Stopping at {age}, the two paths bring in about the same through age {end}.' : 'Stopping at {age}, {who} brings in about {*more} more through age {end}.', v);
+  /* The headline for the age in the box, two lines. The first: which path brings in more from that stop age through
+     85, and by how much: the difference between the two totals as the table shows them. The second, when the pay
+     until then differs by more than 5%: which path pays more in paychecks over the years the two differ, from the
+     year Plan B leaves teaching to the stop age, in today's dollars. The two figures are never added together, and
+     neither line gives a verdict. */
+  function evenPay(r, list) {
+    var years = list.filter(function (x) { return x.age <= r.age; }).map(function (x) { return x.stay.pension.payToday; });
+    var teach = evenRound(years.reduce(function (sum, x) { return sum + x; }, 0)), work = evenRound(r.leave.nextPay * years.length);
+    return { side: evenSide(teach, work), more: Math.abs(teach - work) };
+  }
+  function evenSay(r, list) {
+    var pay = evenPay(r, list), v = { age: r.age, end: EVEN_END, who: EVEN_WORD[r.side], more: usd(Math.abs(r.diff)), payWho: EVEN_WORD[pay.side], pay: usd(pay.more) };
+    var lines = [el('span', { class: 'even__line' }, rich(r.side === 'same' ? 'After work stops at {age}, the two paths bring in about the same through age {end}.' : 'After work stops at {age}, {who} brings in about {*more} more through age {end}.', v))];
+    if (pay.side !== 'same') lines.push(' ', el('span', { class: 'even__line' }, rich('Until then, {payWho} pays about {*pay} more in paychecks.', v)));
+    return lines;
   }
   /* Teaching pay from this school year to the last one taught, in today's dollars. One figure when raises keep pace with prices. */
   function evenTeachPay(e) {
@@ -3844,12 +3910,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     return steps.filter(function (a, k) { return steps.indexOf(a) === k; }).sort(function (a, b) { return a - b; });
   }
   /* The two boxes under the sentences: what each path gives at this stop age that the other does not.
-     Five things are looked at, always in this order, and each goes to the path it favours:
+     Four things are looked at, always in this order, and each goes to the path it favours:
        a. income that starts sooner: the first age the path pays anything at all, savings included
        b. more each month in a stretch of the years before both paths are fully paying, one for each stretch
        c. more each month from the age both paths are fully paying
        d. more each month at 85
-       e. higher pay while working, from the year Plan B leaves teaching to the stop age
+     Pay while working is in the headline above, not in a box.
      Monthly amounts are the whole dollars the table shows. Two amounts within 5% of the larger go in neither box.
      A box takes the first three it is given. Every line can be checked against a row of the table below.
      No figure is in bold: one line gives a whole amount and another a difference, and bold would weigh them unevenly. */
@@ -3871,11 +3937,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       var a = month(S, x[0]), b = month(L, x[0]);
       give(evenSide(a, b), x[1], { d: usd(Math.abs(a - b)), age: x[0] });
     });
-    /* Pay, in today's dollars, over the years the two paths differ: teaching pay if you stay, new-job pay if you
-       leave. Teaching pay is the average of those years, and the line says so when it is not the same every year. */
-    var years = list.filter(function (x) { return x.age <= r.age; }).map(function (x) { return x.stay.pension.payToday; });
-    var teach = evenRound(years.reduce(function (sum, x) { return sum + x; }, 0) / years.length), work = evenRound(L.nextPay);
-    give(evenSide(teach, work), '{d} more a year in pay until {age}' + (usdRound(years[0]) === usdRound(years[years.length - 1]) ? '' : ', on average'), { d: usd(Math.abs(teach - work)), age: r.age });
+    /* Pay while working is not a box line: the headline's second line says it, so it is not said twice. */
     return { stay: out.stay.slice(0, 3), leave: out.leave.slice(0, 3) };
   }
   /* The rows of the table for one stop age. Every money row sets the two paths side by side at one age, and a total
@@ -3967,11 +4029,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       : (study.switched && stopAt !== null ? 'Break-even is ' : 'Opens on ') + study.age + ', ' + study.why + '. Any age from ' + min + ' to ' + max + '.';
     back.textContent = study.switched ? 'Back to break-even' : 'Back to ' + study.age;
     show(back, stopAt !== null);
-    fill($('even-say'), evenSay(r));
+    fill($('even-say'), evenSay(r, list));
     $('even-where').textContent = study.text;
+    /* Said once, wherever the comparison calls the two paths about the same: the headline, the range line or the line beside the box. */
+    show($('even-same'), /about the same/.test($('even-say').textContent + ' ' + study.text + ' ' + $('h-stopAt').textContent));
     var gives = evenGives(r, list);
     [['stay', 'give-stay'], ['leave', 'give-leave']].forEach(function (g) {
-      fill($(g[1]), gives[g[0]].length ? el('ul', null, gives[g[0]].map(function (line) { return el('li', null, line); })) : el('p', { class: 'even__none', text: 'Nothing in these numbers at this stop age.' }));
+      fill($(g[1]), gives[g[0]].length ? el('ul', null, gives[g[0]].map(function (line) { return el('li', null, line); }))
+        : el('p', { class: 'even__none', text: 'At this stop age, these numbers do not favor ' + EVEN_WORD[g[0]] + '. Reasons outside the numbers are yours to weigh.' }));
     });
     var cols = [
       { name: 'Stay Teaching', how: 'Teach until ' + age },
@@ -4050,7 +4115,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     show($('s2-empty'), !ready);
     show($('s2-main'), ready);
     if (!ready) {
-      fill($('s2-lead'), [P('result', 'Step 1 comes first.'), P('result-note', 'This step compares staying with leaving early, once the page knows {list}.', { list: joinAnd(D ? D.missing : ['your numbers']) })]);
+      fill($('s2-lead'), [P('result', 'This step needs four numbers from Step 1.'), P('result-note', 'This step compares staying with leaving teaching, once the page knows {list}.', { list: joinAnd(D ? D.missing : ['your numbers']) })]);
       fill($('s2-empty'), emptyBox('Plan A and Plan B appear here side by side once Step 1 is filled in.', true));
       fill($('s2-aside'), []);
       fill($('s2-rules'), []);
@@ -4194,10 +4259,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
         /* An empty box and a typed 0 both mean no growth, but only the 0 is something the teacher chose. */
         var payMonth = s.salary / 12, noReturn = D.d.returnPct === null, zeroReturn = D.d.returnPct === 0;
         var spread = rows.length === 3 && rows[0].returnPct === mid.returnPct - 2 && rows[2].returnPct === mid.returnPct + 2;
-        save.push(el('p', { class: 'way__big' }, [usd(mid.extra) + ' more a month', el('small', { text: 'About ' + pctText(mid.extra * 12 / s.salary * 100, 0) + '% of your pay, from now until work stops at ' + e.stopAge + '.' })]));
+        /* The share is of the pay in the plan shown: the new job's pay for Plan B when it has one, teaching pay otherwise. */
+        var newPay = which === 'B' && num(s.nextPayB) > 0, sharePay = newPay ? s.nextPayB : s.salary;
+        save.push(el('p', { class: 'way__big' }, [usd(mid.extra) + ' more a month', el('small', { text: 'About ' + pctText(mid.extra * 12 / sharePay * 100, 0) + '% of your ' + (newPay ? 'new job’s ' : '') + 'pay, from now until work stops at ' + e.stopAge + '.' })]));
         if (mid.extraWait5 === null) save.push(P(null, 'No more than 5 working years are left in this plan, so there is no room to wait.'));
-        else if (mid.extraWait5 > payMonth) save.push(P(null, 'If you wait 5 years to start, it becomes {*amt} a month, which is more than your pay of {pay} a month.', { amt: usd(mid.extraWait5), pay: usd(payMonth) }));
-        else save.push(P(null, 'If you wait 5 years to start, it becomes {*amt} a month.', { amt: usd(mid.extraWait5) }));
+        else if (mid.extraWait5 > payMonth) save.push(P(null, 'Starting 5 years from now, it becomes {*amt} a month, which is more than your pay of {pay} a month.', { amt: usd(mid.extraWait5), pay: usd(payMonth) }));
+        else save.push(P(null, 'Starting 5 years from now, it becomes {*amt} a month.', { amt: usd(mid.extraWait5) }));
         if (pastLimit) save.splice(1, 0, pastLimit);
         save.push(el('table', { class: 'table' }, [
           el('caption', { text: spread ? 'The same goal at two points lower and higher.' : 'The same goal at other yearly returns.' }),
@@ -4235,9 +4302,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       teach.push(el('p', { class: 'way__big' }, [(which === 'A' ? 'Teaching until ' : 'Leaving at ') + t.age + ' narrows it', el('small', { text: 'To ' + usd(t.gap) + ' a month at ' + t.wsnap.age + '. It does not cover all of it.' })]));
       teach.push(P(null, 'The page looks no further than age ' + TEACH_CAP + '. Pairing this with one of the other ways covers the rest.'));
     }
-    /* A later last day can change the pay that income wanted is figured from. Say so when it does. */
+    /* A later last day can change the pay that the target is figured from. Say so when it does. */
     if (t && Math.abs(t.e.target - e.target) >= 1) {
-      teach.push(P('small', 'Income wanted would then be {want} a month: {pct}% of {pay} a year.', { want: usd(t.e.target), pct: pctText(s.targetPct, 2), pay: usdRound(t.e.basePay) }));
+      teach.push(P('small', 'The target would then be {want} a month: {pct}% of {pay} a year.', { want: usd(t.e.target), pct: pctText(s.targetPct, 2), pay: usdRound(t.e.basePay) }));
     }
     fill($('way-teach-body'), teach);
     /* Way 3: work after teaching */
@@ -4280,7 +4347,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     items.push('Save this plan to a file, and open it again when something changes.');
     fill($('s3-todo'), items.map(function (t) { return el('li', null, [el('span', { class: 'todo__box', 'aria-hidden': 'true' }), el('span', null, t)]); }));
     $('s3-todo-printhead').textContent = 'Plan ' + which + (state.isExample ? ' (example)' : '') + ': pension ' + usd(e.primary.pension) + ', Social Security ' + usd(e.primary.ss) + ', savings ' + usd(e.primary.savings) +
-      ', income wanted ' + usd(e.target) + ', left to plan for ' + (need ? usd(w.gap) + ' at ' + w.age : '$0') + '. A month, in today’s dollars.';
+      ', target ' + usd(e.target) + ', left to plan for ' + (need ? usd(w.gap) + ' at ' + w.age : '$0') + '. A month, in today’s dollars.';
   }
   function renderStep3() {
     var ready = D && D.ready;
@@ -4290,7 +4357,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       : (D.bOpen ? 'Plan B opens once you add what you expect to earn after teaching in Step 2.' : ''));
     var th = $('h-targetPct');
     if (!ready) {
-      fill($('s3-lead'), [P('result', 'Step 1 comes first.'), P('result-note', 'This step sets your income against your income target, once the page knows {list}.', { list: joinAnd(D ? D.missing : ['your numbers']) })]);
+      fill($('s3-lead'), [P('result', 'This step needs four numbers from Step 1.'), P('result-note', 'This step sets your income against your income target, once the page knows {list}.', { list: joinAnd(D ? D.missing : ['your numbers']) })]);
       fill($('s3-empty'), emptyBox('Your income at each age, and three ways to cover the rest, appear here once Step 1 is filled in.', true));
       fill($('s3-aside'), []);
       if (th) th.textContent = 'A share of your pay when you stop working.';

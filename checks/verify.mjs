@@ -19,7 +19,7 @@
 //  13. Nothing scrolls sideways at 320 or 390 wide, in any step, for the example, a blank page and four other teachers.
 //  14. The first screen: at 1366 by 650 the name, the Built For line, the for-education line, the big number, the sentence,
 //      the ruler, the Stay and Leave cards and the link under them are all on screen without scrolling. At 390 by 664
-//      everything through the ruler is, and the cards start just under the bottom edge. A blank page shows its prompt in
+//      everything through the ruler is, and so are the Stay and Leave amounts at the top of the two cards. A blank page shows its prompt in
 //      place of the number and hides the ruler and the cards, and on the laptop its summary strip and step buttons are
 //      on screen too. More works on a phone.
 //  15. The ruler: it and Step 1's chart, buttons and table stay in step both ways, and arrow keys move it one year.
@@ -42,7 +42,9 @@
 //  20. The comparison at the top of Step 2: staying beside leaving, with work stopping at the same age. The measure
 //      is each path's total from the stop age through 85, in today's dollars, summing each year. A sentence for the
 //      age in the box says which path brings in more through 85 and by how much, or that the two are about the same
-//      (within 5% of the larger total). A smaller line says where the lead changes across stop ages, in age order.
+//      (within 5% of the larger total). A second line of that headline, when pay until the stop age differs by more
+//      than 5%, says which path pays more in paychecks; the two figures are never added together. A smaller line says
+//      where the lead changes across stop ages, in age order.
 //      The box starts at the age just before the lead switches from one path to the other (47 for the example). With
 //      several switches it is the one nearest the ruler's age, and when the lead never switches it is the ruler's age.
 //      The table sets the two paths side by side at one age, the first age both have every check running, with a row
@@ -179,7 +181,7 @@ function breakEven(data, claim) {
   return { w, min, list, at, ranges, switches, ruler, age, claimAge, mine: w.s.claimAge };
 }
 const WORD = { stay: 'staying', leave: 'leaving' };
-const AHEAD = { stay: 'staying is ahead', leave: 'leaving is ahead', same: 'the two are about the same' };
+const AHEAD = { stay: 'staying brings in more', leave: 'leaving brings in more', same: 'the two are about the same' };
 // The line beside the box: where the page opens the box and why, then the range. With a lead switch the reason is the
 // end of a close stretch or the last age before the other path is ahead. Once the box is on another age (box), the
 // line names the opening age as the break-even that the link goes back to.
@@ -188,11 +190,21 @@ const startHint = (be, box = be.age) => {
     : be.at(be.age).side === 'same' ? 'the last stop age where the two are about the same' : `the last stop age before ${AHEAD[be.at(be.age + 1).side]}`;
   return `${be.switches.length && box !== be.age ? 'Break-even is' : 'Opens on'} ${be.age}, ${why}. Any age from ${be.min} to 70.`;
 };
-// The sentence for the age in the box: which path brings in more through 85, by the difference between the two totals as shown.
-const evenHeadline = (be, age) => {
-  const r = be.at(age);
-  return r.side === 'same' ? `Stopping at ${age}, the two paths bring in about the same through age 85.` : `Stopping at ${age}, ${WORD[r.side]} brings in about ${usd(Math.abs(r.diff))} more through age 85.`;
+// The pay over the years the two paths differ, from the year Plan B leaves teaching to the stop age: teaching pay if you
+// stay (each year's, added up), the new job's pay if you leave, each total rounded as the page shows it.
+const payWant = (be, age) => {
+  const years = be.list.filter((r) => r.age <= age).map((r) => r.stay.pension.payToday);
+  const teach = roundShown(years.reduce((n, x) => n + x, 0)), work = roundShown(be.at(age).leave.nextPay * years.length);
+  return { side: sideOf(teach, work), more: Math.abs(teach - work) };
 };
+// The headline for the age in the box, two lines: which path brings in more through 85, by the difference between the
+// two totals as shown, then, when pay until the stop age differs by more than 5%, which path pays more in paychecks.
+const evenFirst = (be, age) => {
+  const r = be.at(age);
+  return r.side === 'same' ? `After work stops at ${age}, the two paths bring in about the same through age 85.` : `After work stops at ${age}, ${WORD[r.side]} brings in about ${usd(Math.abs(r.diff))} more through age 85.`;
+};
+const evenPayLine = (be, age) => { const p = payWant(be, age); return p.side === 'same' ? '' : `Until then, ${WORD[p.side]} pays about ${usd(p.more)} more in paychecks.`; };
+const evenHeadline = (be, age) => [evenFirst(be, age), evenPayLine(be, age)].filter(Boolean).join(' ');
 // The smaller line under it: where the lead changes across stop ages, every range in age order.
 function evenWhere(be) {
   const up = (t) => t[0].toUpperCase() + t.slice(1);
@@ -217,13 +229,17 @@ const incomeStart = (e) => {
   const list = [e.hasPension && e.pensionMonthly >= 0.5 && ['pension', e.drawAge], e.ss.monthly >= 0.5 && ['Social Security', e.claimAge], e.savingsMonthly >= 0.5 && ['savings', e.stopAge]].filter(Boolean);
   return [...new Set(list.map((x) => x[1]))].sort((a, b) => a - b).map((age) => ({ age, names: list.filter((x) => x[1] === age).map((x) => x[0]) }));
 };
-// The line on a first-screen card, whose amount is given at one age: "Paid since 55." for a start before that age,
-// "Starts at 67." for a start at it, and "Pension paid since 60, the rest from 67." when one check starts first.
+// The line on a first-screen card, whose amount is given at one age: "The pension has been paying since 55." for a
+// start before that age (naming what started then), "Starts at 67." for a start at it, and "The pension has been paying
+// since 60, the rest from 67." when one check starts first.
 const startLine = (groups, at) => {
   if (!groups.length) return null;
-  const when = (g, paid) => `${g.age < at ? `${paid}since` : ' from'} ${g.age}`;
-  if (groups.length === 1) return `${groups[0].age < at ? 'Paid since' : 'Starts at'} ${groups[0].age}.`;
-  const text = groups.length === 2 ? `${listAnd(groups[0].names)}${when(groups[0], ' paid ')}, the rest${when(groups[1], ' ')}` : groups.map((g) => `${listAnd(g.names)}${when(g, ' paid ')}`).join(', ');
+  const names = (g) => listAnd(g.names.map((n) => (n === 'pension' ? 'the pension' : n)));
+  const paying = (g) => `${g.names.length === 1 && g.names[0] !== 'savings' ? ' has' : ' have'} been paying since ${g.age}`;
+  const when = (g) => (g.age < at ? paying(g) : ` from ${g.age}`);
+  if (groups.length === 1 && groups[0].age >= at) return `Starts at ${groups[0].age}.`;
+  const text = groups.length === 1 ? `${names(groups[0])}${paying(groups[0])}`
+    : groups.length === 2 ? `${names(groups[0])}${when(groups[0])}, the rest ${groups[1].age < at ? 'since' : 'from'} ${groups[1].age}` : groups.map((g) => `${names(g)}${when(g)}`).join(', ');
   return `${text[0].toUpperCase()}${text.slice(1)}.`;
 };
 // The age the two plans as set are put side by side at: the later of the two ages at which each plan's last check has started.
@@ -234,13 +250,18 @@ const listAnd = (a) => (a.length <= 1 ? a.join('') : a.length === 2 ? `${a[0]} a
 function leadWant(w) {
   const { A, B } = w, at = sharedAge(w);
   const the = (g) => listAnd(g.names.map((n) => (n === 'pension' ? 'the pension' : n))), verb1 = (g) => (g.names.length === 1 && g.names[0] !== 'savings' ? 'starts' : 'start');
-  const start = (who, groups) => {
-    if (!groups.length) return '';
-    if (groups.length === 1) return ` ${who === 'stay' ? 'Staying' : 'Leaving'} pays from ${groups[0].age}.`;
-    const first = ` If you ${who}, ${the(groups[0])} ${verb1(groups[0])} at ${groups[0].age}`;
-    return groups.length === 2 ? `${first} and the rest at ${groups[1].age}.` : `${first}, ${listAnd(groups.slice(1).map((g) => `${the(g)} at ${g.age}`))}.`;
+  // With a new job, the Leave path is on a paycheck until it ends, and the sentence says so first.
+  const start = (who, groups, job) => {
+    if (!groups.length) return job ? ` If you leave, you work your new job until ${job}.` : '';
+    if (groups.length === 1 && !job) return ` ${who === 'stay' ? 'Staying' : 'Leaving'} pays from ${groups[0].age}.`;
+    const parts = job ? [`you work your new job until ${job}`] : [];
+    if (groups.length === 1) return ` If you ${who}, ${parts[0]}, and your retirement income starts at ${groups[0].age}.`;
+    parts.push(`${the(groups[0])} ${verb1(groups[0])} at ${groups[0].age}`);
+    if (groups.length === 2) parts.push(`the rest at ${groups[1].age}`); else parts.push(...groups.slice(1).map((g) => `${the(g)} at ${g.age}`));
+    return ` If you ${who}, ${listAnd(parts)}.`;
   };
-  return `At ${at}, staying until ${A.sepAge} brings in about ${usd(A.at(at).total)} a month and ${B.sepAge === A.age0 ? 'leaving now' : `leaving at ${B.sepAge}`} about ${usd(B.at(at).total)}.${start('stay', incomeStart(A))}${start('leave', incomeStart(B))}`;
+  const job = B.hasNext && B.stopAge > B.sepAge ? B.stopAge : null;
+  return `At ${at}, staying until ${A.sepAge} brings in about ${usd(A.at(at).total)} a month and ${B.sepAge === A.age0 ? 'leaving now' : `leaving at ${B.sepAge}`} about ${usd(B.at(at).total)}.${start('stay', incomeStart(A))}${start('leave', incomeStart(B), job)}`;
 }
 // The lines on a first-screen card when both plans are whole: the amount at the shared age, when the income starts,
 // then the pension lines. The Leave card's one-more-year line, when it has one, comes after these.
@@ -284,11 +305,12 @@ const evenRead = (page) => page.evaluate(() => {
 });
 // The ages after the stop age at which a check starts on either path, in order. The last one is the shared age.
 const stepAges = (S, L, age) => [...new Set([S, L].flatMap((e) => [e.hasPension && e.drawAge > age ? e.drawAge : null, e.ss.monthly > 0 && e.claimAge > age ? e.claimAge : null]).filter(Boolean))].sort((a, b) => a - b);
-// What the two boxes should say for one stop age, from calc.js. Five things are looked at, in this order, and each
+// What the two boxes should say for one stop age, from calc.js. Four things are looked at, in this order, and each
 // goes to the path it favours: income that starts sooner, more each month in each stretch of the years before both
-// paths are fully paying, more each month from the shared age, more each month at 85, and higher pay while working.
+// paths are fully paying, more each month from the shared age, and more each month at 85. Pay while working is the
+// headline's second line, so no box says it.
 // Monthly amounts are whole dollars. Two amounts within 5% of the larger go in neither box. A box takes its first three.
-const NOTHING = 'Nothing in these numbers at this stop age.';
+const NOTHING = { stay: 'At this stop age, these numbers do not favor staying. Reasons outside the numbers are yours to weigh.', leave: 'At this stop age, these numbers do not favor leaving. Reasons outside the numbers are yours to weigh.' };
 function givesWant(be, age) {
   const { stay: S, leave: L, sameAge } = be.at(age), out = { stay: [], leave: [] };
   const give = (a, b, text) => { const side = sideOf(a, b); if (side !== 'same') out[side].push(text); };
@@ -297,9 +319,7 @@ function givesWant(be, age) {
   if (fromS !== null && fromL !== null && fromS !== fromL) { const n = Math.abs(fromS - fromL); out[fromS < fromL ? 'stay' : 'leave'].push(`Income ${n} ${n === 1 ? 'year' : 'years'} sooner, from ${Math.min(fromS, fromL)}`); }
   steps.forEach((T, i) => { const from = i ? steps[i - 1] : age, a = month(S, from), b = month(L, from); give(a, b, `${usd(Math.max(a, b))} a month from ${from} to ${T}, against ${usd(Math.min(a, b))}`); });
   for (const [x, tail] of [[sameAge, `from ${sameAge}`], [END, `at ${END}`]]) { const a = month(S, x), b = month(L, x); give(a, b, `${usd(Math.abs(a - b))} more a month ${tail}`); }
-  // Pay over the years the two paths differ: teaching pay if you stay (the average of those years), new-job pay if you leave.
-  const years = be.list.filter((r) => r.age <= age).map((r) => r.stay.pension.payToday), teach = roundShown(years.reduce((n, x) => n + x, 0) / years.length), work = roundShown(L.nextPay);
-  give(teach, work, `${usd(Math.abs(teach - work))} more a year in pay until ${age}${usdRound(years[0]) === usdRound(years[years.length - 1]) ? '' : ', on average'}`);
+  // Pay while working is the headline's second line, not a box line.
   return { stay: out.stay.slice(0, 3), leave: out.leave.slice(0, 3) };
 }
 // Every line in the two boxes, checked against the rows of the table on the page and not against calc.js: the figures
@@ -310,7 +330,7 @@ function boxProblems(seen, age) {
   for (const side of ['stay', 'leave']) {
     const me = side === 'stay' ? 0 : 1, other = 1 - me, bad = (line, why) => out.push(`${side}: "${line}" ${why}`);
     if (seen.gives[side].length > 3) out.push(`${side}: ${seen.gives[side].length} lines`);
-    if (!seen.gives[side].length && seen.none[side] !== NOTHING) out.push(`${side}: an empty box reads "${seen.none[side]}"`);
+    if (!seen.gives[side].length && seen.none[side] !== NOTHING[side]) out.push(`${side}: an empty box reads "${seen.none[side]}"`);
     if (seen.gives[side].length && seen.none[side]) out.push(`${side}: a box with lines also says it has nothing`);
     for (const line of seen.gives[side]) {
       let m, row;
@@ -322,19 +342,11 @@ function boxProblems(seen, age) {
         row = m[2] ? rows.find((r) => r.shared && r.label.startsWith(`Each month at ${m[2]}, when `)) : rows.find((r) => r.label === 'Each month at 85');
         if (!row) bad(line, 'has no row at that age');
         else if (money(row.cells[me]) - money(row.cells[other]) !== num(m[1]) || !ahead(money(row.cells[me]), money(row.cells[other]))) bad(line, `beside a row of ${row.cells[me].amt} and ${row.cells[other].amt}`);
-      } else if ((m = /^\$([\d,]+) more a year in pay until (\d+)(, on average)?$/.exec(line))) {
-        // The Pay row: teaching pay if you stay, one figure or its first and last year. The new job's pay is the last figure if you leave.
-        row = rows.find((r) => r.label === 'Pay until then');
-        const teach = figures(row.cells[0]), work = figures(row.cells[1]).pop(), mine = me ? [work] : teach, theirs = me ? teach : [work], d = num(m[1]);
-        const gaps = mine.flatMap((a) => theirs.map((b) => a - b)), lo = Math.min(...gaps), hi = Math.max(...gaps);
-        if (Number(m[2]) !== age) bad(line, `at stop age ${age}`);
-        else if (!!m[3] !== (teach.length === 2)) bad(line, `beside pay of "${row.cells[0].text}"`);
-        else if (d < lo - 100 || d > hi + 100 || d <= 0) bad(line, `beside pay of "${row.cells[0].text}" and "${row.cells[1].text}"`);
       } else if ((m = /^Income (\d+) years? sooner, from (\d+)$/.exec(line))) {
         // In the table this path's first row with money in it starts at that age, and the other path's that many years later.
         const firstPaid = (k) => { const r = rows.find((x) => (x.gap || x.shared) && money(x.cells[k]) > 0); return r ? Number(/^Each month (?:from|at) (\d+)/.exec(r.label)[1]) : null; };
         if (firstPaid(me) !== Number(m[2]) || firstPaid(other) !== Number(m[2]) + Number(m[1]) || (m[1] === '1') !== / 1 year /.test(line)) bad(line, `beside first amounts at ${firstPaid(me)} and ${firstPaid(other)}`);
-      } else bad(line, 'is not one of the five kinds of line');
+      } else bad(line, 'is not one of the four kinds of line (pay is the headline\'s, not a box\'s)');
     }
   }
   return out;
@@ -834,7 +846,7 @@ try {
         data: { ...EXAMPLE, birthYear: 1997, entryYear: 2021, entryMonth: 12, service: 4, salary: 48000, retireAge: null, leaveIn: 0, acctChoice: 'cash' },
         extra: async (t) => {
           await showPlan(page, 'B');
-          check(`${t.name}: Teach Longer says when the income wanted changes with it`, (await stepText(page, 3)).includes('Income wanted would then be $3,200 a month'));
+          check(`${t.name}: Teach Longer says when the target changes with it`, (await stepText(page, 3)).includes('The target would then be $3,200 a month'));
         } },
       { name: 'TRS 4, January 2022, leaving with 4 years, cash refund', tier: 4, fourYears: true, cash: true,
         data: { ...EXAMPLE, birthYear: 1999, entryYear: 2022, entryMonth: 1, service: 2, salary: 47000, retireAge: null, leaveIn: 2, acctChoice: 'cash' },
@@ -848,7 +860,7 @@ try {
         extra: async (t) => {
           const card = await planBCard(page);
           check(`${t.name}: the plan is worked out, and says it treats the leaving age as the end of paid work`,
-            has(card.text, 'New work None This plan treats leaving at 27 as the end of paid work.') && card.text.includes('Income wanted') && !card.open, card.text);
+            has(card.text, 'New work None This plan treats leaving at 27 as the end of paid work.') && card.text.includes('Target$') && !card.open, card.text);
         } },
       { name: 'Plan B with no pay entered', tier: 3, open: true, data: { ...EXAMPLE, nextPayB: null, plan: 'B' },
         extra: async (t, w) => {
@@ -858,7 +870,7 @@ try {
             has(card.text, `Pension ${usd(w.B.pensionMonthly)} a month For life, from age 60. It waits in TRS until then.`) && has(card.text, 'Social Security credits so far 24 of 40'), card.text);
           check(`${t.name}: one line stands in for income, savings and what is left`,
             card.open === 'Add what you expect to earn after teaching to finish this plan. Enter 0 if you would stop working.'
-            && !/Savings|Income wanted|Left to plan for|is covered|In The Summary|\$2,359/.test(card.text), card.text);
+            && !/Savings|Target\$|Left to plan for|is covered|In The Summary|\$2,359/.test(card.text), card.text);
           check(`${t.name}: the lead, the table and the rollover line leave out what depends on a new job`,
             lead.includes('you keep a pension of about $351 a month from age 60.') && lead.includes('Plan B is not finished yet.') && !lead.includes('Social Security')
             && !card.table.includes('Plan B') && !card.rollover.includes('could pay'), `${lead}\n${card.table}\n${card.rollover}`);
@@ -880,7 +892,7 @@ try {
           // This teacher reaches 30 years at 68, so the milestone must not say "you can retire at 57".
           const miles = await page.evaluate(() => { document.querySelector('.stepbtn[data-step="1"]').click(); return [...document.querySelectorAll('#s1-aside .miles li')].map((li) => li.textContent.replace(/\s+/g, ' ').trim()); });
           const thirty = miles.find((m) => m.startsWith('30 years')) || '';
-          check(`${t.name}: a milestone reached after the age it names leaves that age out`, thirty.includes('at age 68') && thirty.endsWith('The career factor rises to 0.5% on every year.'), thirty);
+          check(`${t.name}: a milestone reached after the age it names leaves that age out`, thirty.includes('at age 68') && thirty.endsWith('The career factor rises to 0.5% on all your years, including ones already worked.'), thirty);
           const lead = await page.evaluate(() => { document.querySelector('.stepbtn[data-step="2"]').click(); return document.getElementById('s2-lead').querySelector('.result').textContent; });
           check(`${t.name}: the rollover lead gives both totals at one age, when each path starts paying, then the account`,
             lead === `${leadWant(w)} Your TRS account, about ${usdRound(w.B.refundToday)}, rolls over to your own retirement account. It could pay about ${usd(w.B.potParts.rollover * 0.04 / 12)} a month from age 67.`
@@ -1022,6 +1034,13 @@ try {
     await stepText(page, 2);
     const wPicked = workOut(pickedB);
     check('plan B picked: the summary shows Plan B to begin with', (await stripTiles(page)).ss === usd(wPicked.B.primary.ss) && (await planPicks(page)).strip.B.checked, JSON.stringify(await stripTiles(page)));
+    // Save More gives its share of pay from the plan shown: Plan B's new job pays $62,000 a year.
+    {
+      const save = await page.evaluate(() => document.getElementById('way-save-body').textContent.replace(/\s+/g, ' ').trim());
+      const g = TG.closeGap(wPicked.s, 'B', worstOf(wPicked.B).age).find((r) => r.chosen);
+      const want = `About ${Math.round(g.extra * 12 / pickedB.nextPayB * 100)}% of your new job’s pay, from now until work stops at ${wPicked.B.stopAge}.`;
+      check('plan B picked: Save More gives the extra as a share of the new job\'s pay', save.includes(want), `${want}\n${save}`);
+    }
     await page.type('#f-nextPayB', '', { clear: true });
     await page.press('Tab');
     await settle(page);
@@ -1291,7 +1310,8 @@ try {
   // each with the browser's own bars taken off. "On screen" means wholly inside the window and not covered by anything.
   // The order is the big number, its sentence, the ruler, then the Stay and Leave cards. With the example, on the
   // laptop everything through the cards and the link under them is on screen, and the summary strip starts at the
-  // bottom edge. On the phone it is everything through the ruler; the cards follow just below. A blank page has neither.
+  // bottom edge. On the phone it is everything through the ruler and the Stay and Leave amounts, which open the two
+  // cards; their detail lines follow below the edge. A blank page has neither.
   try {
     const sizes = [['a 1366 by 650 laptop screen', 1366, 650, false], ['a 390 by 664 phone screen', 390, 664, true]];
     for (const [label, width, height, mobile] of sizes) {
@@ -1324,6 +1344,7 @@ try {
             parts.push(['the big number', q('#hero-num')], ['its unit', q('#hero-unit')], ['the sentence', q('#hero-say')],
               ['the ruler\'s label', q('.pick label')], ['the ruler', q('.ruler'), 8], ['the age tab under the marker', q('#ruler-tab')]);
             if (wide) parts.push(['the Stay card', q('#path-stay')], ['the Leave card', q('#path-leave')], ['the link to Step 2', q('.paths__go button')]);
+            else parts.push(['the Stay amount', q('#path-stay .path__big b')], ['the Leave amount', q('#path-leave .path__big b')]);
           }
           if (wide && blank) parts.push(['the summary strip', q('#strip')], ['the step buttons', q('nav.steps')]);
           const text = (s) => (q(s) ? q(s).textContent.replace(/\s+/g, ' ').trim() : null), shown = (s) => !!q(s) && q(s).getClientRects().length > 0;
@@ -1333,7 +1354,8 @@ try {
             vh, scrollY: window.scrollY, sideways: document.documentElement.scrollWidth - vw,
             problems: parts.map(([name, el, below]) => [name, onScreen(el, below)]).filter(([, why]) => why).map(([name, why]) => `${name} ${why}`),
             room: Math.round(vh - (blank ? (wide ? q('nav.steps') : q('#hero-say')).getBoundingClientRect().bottom : wide ? q('.paths__go button').getBoundingClientRect().bottom
-              : Math.max(ruler.bottom + 8, q('#ruler-tab').getBoundingClientRect().bottom))),
+              : Math.max(ruler.bottom + 8, q('#ruler-tab').getBoundingClientRect().bottom, q('#path-stay .path__big b').getBoundingClientRect().bottom, q('#path-leave .path__big b').getBoundingClientRect().bottom))),
+            amounts: wide ? null : ['#path-stay', '#path-leave'].map((s) => Math.round(q(`${s} .path__big b`).getBoundingClientRect().bottom)),
             cardsShown: shown('#paths'), stripTop: Math.round(q('#strip').getBoundingClientRect().top), cardsTop: Math.round(q('#paths').getBoundingClientRect().top),
             // the order down the page: the sentence, the ruler with its tab, then the cards
             order: blank || (q('#hero-say').getBoundingClientRect().bottom <= q('.pick label').getBoundingClientRect().top && q('#ruler-tab').getBoundingClientRect().bottom <= q('#paths').getBoundingClientRect().top),
@@ -1347,10 +1369,10 @@ try {
             wideShown: [...document.querySelectorAll('.bar__wide')].filter((b) => b.getClientRects().length).map((b) => b.textContent), moreShown: shown('#btn-more'),
           };
         }, state === 'a blank page', !mobile);
-        const through = mobile ? 'everything through the ruler' : 'everything through the ruler and the Stay and Leave cards';
+        const through = mobile ? 'everything through the ruler, and the Stay and Leave amounts' : 'everything through the ruler and the Stay and Leave cards';
         check(`first screen, ${state} on ${label}: ${state === 'the example' ? through : mobile ? 'the label and the blank-state prompt' : 'the label, the blank-state prompt, the summary and the step buttons'} is on screen`,
           seen.scrollY === 0 && seen.problems.length === 0 && seen.sideways <= 0 && seen.order, seen.problems.join('\n') || JSON.stringify(seen));
-        console.log(`      the last piece ends ${Math.abs(seen.room)}px ${seen.room >= 0 ? 'above' : 'below'} the bottom edge${state === 'the example' ? `; the cards start at ${seen.cardsTop} and the summary at ${seen.stripTop}, on a screen ${seen.vh} tall` : ''}`);
+        console.log(`      the last piece ends ${Math.abs(seen.room)}px ${seen.room >= 0 ? 'above' : 'below'} the bottom edge${state === 'the example' ? `; the cards start at ${seen.cardsTop}${seen.amounts ? `, the two amounts end at ${seen.amounts.join(' and ')}` : ''} and the summary at ${seen.stripTop}, on a screen ${seen.vh} tall` : ''}`);
         check(`first screen, ${state} on ${label}: the label holds the name, the two sentences and the Built For line`,
           seen.name === 'Full Credit' && /^Built for .+\.$/.test(seen.builtFor || '') && seen.notice === 'For education only.' && seen.marble
           && seen.lede === 'Kentucky teachers earn a pension instead of Social Security. See what yours is worth, what changes if you leave, and how to cover the rest.', JSON.stringify(seen));
@@ -1535,9 +1557,10 @@ try {
     check('ruler: an ink tab under the marker says the chosen age, in white on ink, clear of the tick numbers and the flags',
       tabOk(start, 55) && start.tab.paint === 'rgb(20, 23, 26) / rgb(255, 255, 255)' && start.tab.size >= 13, JSON.stringify(start.tab));
     check('ruler: a tick for every year and a number every five', start.ticks === 38 && same(start.numbers, [30, 35, 40, 45, 50, 55, 60, 65]), JSON.stringify(start.numbers));
-    check('ruler: three service milestones stand at the ages this teacher reaches them',
-      same(start.flags, [[33, '10 years'], [43, '20 years'], [50, '27 years, full pension']])
-      && start.described === 'Marked on the ruler: 10 years of service at age 33, 20 years of service at age 43 and 27 years of service and a full pension at age 50.', JSON.stringify(start.flags) + '\n' + start.described);
+    // A step past 10 or 20 years raises the multiplier a year after that many years, at 11 and 21: ages 34 and 44 here.
+    check('ruler: three service milestones stand at the ages this teacher reaches them, a step past 10 or 20 years where the multiplier rises',
+      same(start.flags, [[34, '10 years'], [44, '20 years'], [50, '27 years, full pension']])
+      && start.described === 'Marked on the ruler: more than 10 years of service at age 34, more than 20 years of service at age 44 and 27 years of service and a full pension at age 50.', JSON.stringify(start.flags) + '\n' + start.described);
 
     // Ruler to chart: arrow keys move the marker one year, and the chart, the buttons, the table and the big number follow.
     await page.evaluate(() => document.getElementById('ruler-age').focus());
@@ -1649,7 +1672,7 @@ try {
       && none.say === `At 28 you would have 3 years of service credit. A pension starts at 5 years. Your own contributions plus interest, about ${usdRound(wEarly.A.refundToday)}, stay yours either way.`, JSON.stringify(none));
     check('ruler: a TRS 4 teacher gets the TRS 4 milestones, each at the age it is reached',
       same(none.flags.map((f) => f[1].replace(', full pension', '')), ['10 years', '20 years', '30 years']) && same(none.flags.map((f) => f[0]), [none.min + 8, none.min + 18, none.min + 28]), JSON.stringify(none.flags));
-    // A teacher with 28 years has only one milestone ahead that changes the multiplier.
+    // A teacher with 28 years has only one milestone ahead that changes the multiplier: 3.0% for years past 30, from 31 years.
     const late = { ...EXAMPLE, birthYear: 1974, entryYear: 1998, entryMonth: 8, service: 28, salary: 78000, retireAge: 57, leaveIn: null };
     const lateFile = path.join(tmp, 'late.json');
     fs.writeFileSync(lateFile, JSON.stringify({ app: 'full-credit-ky', version: 1, savedAt: '2026-11-01T12:00:00.000Z', isExample: false, data: late }, null, 2));
@@ -1657,7 +1680,7 @@ try {
     await page.waitFor(() => window.fullCreditKY.snapshot().data.service === 28, { timeout: 4000 }).catch(() => {});
     await settle(page);
     const one = await look();
-    check('ruler: milestones already reached are not marked', agrees(one, 57, late) && same(one.flags, [[one.min + 2, '30 years']]), JSON.stringify(one.flags));
+    check('ruler: milestones already reached are not marked', agrees(one, 57, late) && same(one.flags, [[one.min + 3, '30 years']]), JSON.stringify(one.flags));
     check('ruler: no page errors', page.errors.length === 0, page.errors.join('\n'));
     await page.close();
 
@@ -1684,6 +1707,10 @@ try {
         seen.on && seen.text !== 'rgb(20, 23, 26)' && seen.rulerKept && seen.tick === 'rgb(59, 47, 18)' && seen.tickNumber === 'rgb(59, 47, 18)'
         && seen.flagWords === seen.text && seen.flagMark === seen.text && seen.tab === `${seen.text} / ${seen.canvas}`
         && seen.step === seen.highlight && seen.plan === seen.highlight && seen.axis === seen.text && seen.picked === seen.text && seen.marble === 'none', JSON.stringify(seen));
+      // The Stay and Leave cards on the first screen keep a visible edge: a solid line in the system's text color.
+      const edges = await hc.evaluate(() => ['#path-stay', '#path-leave'].map((sel) => { const c = getComputedStyle(document.querySelector(sel)); return [c.borderTopStyle, c.borderTopWidth, c.borderTopColor, c.borderBottomColor].join(' '); }));
+      check('high contrast, dark: the Stay and Leave cards on the first screen keep a solid edge in the system\'s text color',
+        edges.every((e) => e === `solid 1px ${seen.text} ${seen.text}`), JSON.stringify({ edges, text: seen.text }));
       check('high contrast: no page errors', hc.errors.length === 0, hc.errors.join('\n'));
       await hc.close();
     }
@@ -1792,10 +1819,10 @@ try {
       about.includes('The math runs through more than 100 automated checks against the published TRS and Social Security rules, and the page through more than 300 browser checks.')
       && !about.some((p) => /hand-worked/.test(p)), about.slice(0, 3).join('\n'));
     // The MIT text in About is set to wrap at the dialog's width. Its words must still be the license, word for word.
-    const MIT = 'MIT License Copyright (c) 2026 Noah Emery, Noah Crider, and Jackson Hall Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.';
+    const MIT = 'MIT License Copyright (c) 2026 Noah Emery and Noah Crider Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.';
     const license = await page.evaluate(() => { const pre = document.querySelector('#dlg-about pre'); return { text: pre.textContent.replace(/\s+/g, ' ').trim(), paragraphs: pre.textContent.trim().split(/\n\s*\n/).length, spill: pre.scrollWidth - pre.clientWidth }; });
     check('about: the MIT License text is there word for word, in five paragraphs that wrap inside their box',
-      license.text === MIT && license.paragraphs === 5 && license.spill <= 0 && fs.readFileSync(PAGE_FILE, 'utf8').startsWith('<!-- Copyright (c) 2026 Noah Emery, Noah Crider, and Jackson Hall. Released under the MIT License. -->'),
+      license.text === MIT && license.paragraphs === 5 && license.spill <= 0 && fs.readFileSync(PAGE_FILE, 'utf8').startsWith('<!-- Copyright (c) 2026 Noah Emery and Noah Crider. Released under the MIT License. -->'),
       JSON.stringify({ ...license, text: license.text.slice(0, 120) }));
     // The name people read is "Full Credit". The file names and the saved file's app id keep "full-credit-ky".
     const named = await page.evaluate(() => {
@@ -1849,13 +1876,13 @@ try {
     const w = workOut(EXAMPLE), eg = await cards();
     check('cards, the example: two cards sit side by side under the ruler and its age tab, on the first page of the book',
       eg.shown && eg.underNumber && eg.underRuler && eg.inBook && eg.stay.top === eg.leave.top && eg.stay.right < eg.leave.left, JSON.stringify(eg));
-    check('cards, the example: the Stay card gives its income at 67, the age both plans have every check running, says "Paid since 55.", then the pension at 67 and what it starts at',
+    check('cards, the example: the Stay card gives its income at 67, the age both plans have every check running, says "The pension and savings have been paying since 55.", then the pension at 67 and what it starts at',
       eg.stay.title === 'Stay Until 55' && same(eg.stay.lines, cardWant(w, 'A')) && sharedAge(w) === 67 && w.A.allAge === 55
-      && same(eg.stay.lines, ['$3,158 a month at 67', 'Paid since 55.', 'Pension $2,971 a month by then.', 'The pension starts at $3,342 a month at 55.']), JSON.stringify(eg.stay));
+      && same(eg.stay.lines, ['$3,158 a month at 67', 'The pension and savings have been paying since 55.', 'Pension $2,971 a month by then.', 'The pension starts at $3,342 a month at 55.']), JSON.stringify(eg.stay));
     const next = TG.pensionAt(w.s, w.B.sepAge + 1);
-    check('cards, the example: the Leave card gives its income at the same age, 67, says the pension has been paid since 60 and the rest is from 67, then the pension as it is worth at that age and what it starts at',
+    check('cards, the example: the Leave card gives its income at the same age, 67, says "The pension has been paying since 60, the rest from 67.", then the pension as it is worth at that age and what it starts at',
       eg.leave.title === `Leave At ${w.B.sepAge}` && w.B.sepAge === new Date().getFullYear() - EXAMPLE.birthYear + 3 && same(eg.leave.lines.slice(0, 4), cardWant(w, 'B'))
-      && same(eg.leave.lines.slice(0, 4), ['$3,026 a month at 67', 'Pension paid since 60, the rest from 67.', 'Pension $328 a month by then, plus Social Security from your new work.', 'The pension starts at $351 a month at 60.'])
+      && same(eg.leave.lines.slice(0, 4), ['$3,026 a month at 67', 'The pension has been paying since 60, the rest from 67.', 'Pension $328 a month by then, plus Social Security from your new work.', 'The pension starts at $351 a month at 60.'])
       && w.B.drawAge < w.B.allAge && w.B.primary.pension < w.B.pensionMonthly && w.B.hasNext && w.B.ss.monthly > 0, JSON.stringify(eg.leave));
     check('cards, the example: both amounts are at one age, so they can be set side by side', /a month at 67$/.test(eg.stay.lines[0]) && /a month at 67$/.test(eg.leave.lines[0])
       && eg.stay.lines[0] === `${usd(w.A.at(67).total)} a month at 67` && eg.leave.lines[0] === `${usd(w.B.at(67).total)} a month at 67`, JSON.stringify([eg.stay.lines[0], eg.leave.lines[0]]));
@@ -1866,7 +1893,7 @@ try {
     const leadOnly = () => page.evaluate(() => document.querySelector('#s2-lead .result').textContent.replace(/\s+/g, ' ').trim());
     const wantLead = leadWant(w), leadSeen = await leadOnly();
     check('step 2 lead, the example: both totals at 67 in one sentence, then when each path starts paying, and nothing more', leadSeen === wantLead
-      && wantLead === 'At 67, staying until 55 brings in about $3,158 a month and leaving at 33 about $3,026. Staying pays from 55. If you leave, the pension starts at 60 and the rest at 67.', leadSeen);
+      && wantLead === 'At 67, staying until 55 brings in about $3,158 a month and leaving at 33 about $3,026. Staying pays from 55. If you leave, you work your new job until 67, the pension starts at 60 and the rest at 67.', leadSeen);
     check('step 2 lead, the example: three short sentences, with no list of parts and no second pension figure', leadSeen.split('. ').length === 3 && !/That is |The pension itself|by then/.test(leadSeen) && (leadSeen.match(/\$/g) || []).length === 2, leadSeen);
     check('step 2 lead, the example: its totals are the ones on the two cards, at the same age', eg.stay.lines[0] === `${usd(w.A.at(67).total)} a month at 67` && eg.leave.lines[0] === `${usd(w.B.at(67).total)} a month at 67`
       && lead2.includes(`At 67, staying until 55 brings in about ${usd(w.A.at(67).total)} a month and leaving at 33 about ${usd(w.B.at(67).total)}.`), JSON.stringify([eg.stay.lines[0], eg.leave.lines[0]]));
@@ -1879,7 +1906,7 @@ try {
     await page.press('ArrowRight');
     await settle(page);
     const moved = await cards(), w56 = workOut({ ...EXAMPLE, retireAge: 56 });
-    check('cards: the Stay card follows the ruler, and the Leave card does not move', moved.stay.title === 'Stay Until 56' && same(moved.stay.lines, cardWant(w56, 'A')) && moved.stay.lines[1] === 'Paid since 56.'
+    check('cards: the Stay card follows the ruler, and the Leave card does not move', moved.stay.title === 'Stay Until 56' && same(moved.stay.lines, cardWant(w56, 'A')) && moved.stay.lines[1] === 'The pension and savings have been paying since 56.'
       && moved.stay.lines[0] !== eg.stay.lines[0] && same(moved.leave.lines, eg.leave.lines), JSON.stringify(moved));
     await page.press('ArrowLeft');
     await settle(page);
@@ -2152,7 +2179,7 @@ try {
     check('how this pension is figured, a pension that waits: the minus sign does not read as a broken amount', oddWait.length === 0, oddWait.join(' | '));
     const rowsNow = await figured('figured-now', EXAMPLE);
     check('how this pension is figured, a pension that starts right away: no inflation row', !workOut(EXAMPLE).A.pension.deferred && !rowsNow.some((r) => /^Inflation over/.test(r[0])) && rowsNow.some((r) => r[0] === 'Pension'), JSON.stringify(rowsNow.map((r) => r[0])));
-    // ---- Plan B's name. "Leave Early" and "Leave Teaching Early" are gone from every label, on screen and in print.
+    // ---- Plan B's name. "Leave Early" and "Leave Teaching Early" are gone from every label, on screen and in print, and "leave early" from every sentence.
     await figured('named', EXAMPLE);
     await page.click('.stepbtn[data-step="2"]');
     await settle(page);
@@ -2161,7 +2188,7 @@ try {
     await showPlan(page, 'B');
     const names3 = await page.evaluate(() => ({ radio: document.querySelector('input[name="plan-step3"][value="B"]').closest('label').textContent, print: document.getElementById('strip-plan').textContent }));
     await showPlan(page, 'A');
-    const oldNames = source.match(/.{0,30}(Leave Early|Leave Teaching Early).{0,20}/g) || [];
+    const oldNames = source.match(/.{0,30}(Leave Early|Leave Teaching Early|leave early|leaving early).{0,20}/g) || []; // and "leave early" in a sentence
     check('plan B: it is named "Plan B: Leave Teaching" in Step 2, Step 3, the Social Security card and the printed summary',
       names2.legend === 'Plan B: Leave Teaching' && names2.card === 'Plan B: Leave Teaching' && same(names2.ss, ['Plan A: Stay', 'Plan B: Leave Teaching']) && names3.radio === 'Plan B: Leave Teaching'
       && names3.print === 'Plan B: Leave Teaching' && oldNames.length === 0, JSON.stringify({ names2, names3, oldNames }));
@@ -2300,10 +2327,18 @@ try {
       `box "${eg.box}", calc.js says switches at ${be.switches.join(', ')} and a start at ${be.age} with the ruler at ${be.ruler}; link "${eg.back}"`);
     check('same-age: calc.js has four ranges for the example: staying 34 to 36, leaving 37 to 44, about the same 45 to 47, staying from 48',
       same(be.ranges, [{ side: 'stay', from: 34, to: 36 }, { side: 'leave', from: 37, to: 44 }, { side: 'same', from: 45, to: 47 }, { side: 'stay', from: 48, to: 70 }]) && be.min === 34, JSON.stringify(be.ranges));
-    const egWhere = 'Staying is ahead at stop ages 34 to 36. From 37, leaving is ahead. From 45, the two are about the same. From 48, staying is ahead.';
-    check('same-age: the sentence for the age in the box says the two paths bring in about the same through 85',
-      eg.say === 'Stopping at 47, the two paths bring in about the same through age 85.' && eg.say === evenHeadline(be, 47), `"${eg.say}"`);
+    const egWhere = 'Staying brings in more at stop ages 34 to 36. From 37, leaving brings in more. From 45, the two are about the same. From 48, staying brings in more.';
+    // The headline is two lines: the totals through 85, then the pay until the stop age, never added together.
+    // Stopping at 47, 14 years of teaching at $52,000 beside 14 years of the new job at $62,000.
+    check('same-age: the headline for the age in the box says the two paths bring in about the same through 85, and on a second line that leaving pays more until then',
+      eg.say === 'After work stops at 47, the two paths bring in about the same through age 85. Until then, leaving pays about $140,000 more in paychecks.' && eg.say === evenHeadline(be, 47), `"${eg.say}"`);
     check('same-age: the smaller line says where the lead changes, every range in age order', eg.where === egWhere && eg.where === evenWhere(be), `"${eg.where}"`);
+    {
+      const evenText = await page.evaluate(() => document.getElementById('s2-even').textContent.replace(/\s+/g, ' '));
+      const sameNote = await page.evaluate(() => { const n = document.getElementById('even-same'); return { shown: n.getClientRects().length > 0, text: n.textContent, count: (document.getElementById('s2-even').textContent.match(/About the same means within 5%\./g) || []).length }; });
+      check('same-age: where the comparison says "about the same", one line says "About the same means within 5%."', sameNote.shown && sameNote.text === 'About the same means within 5%.' && sameNote.count === 1, JSON.stringify(sameNote));
+      check('same-age: the comparison says which path "brings in more", never that one "is ahead" or "moves ahead"', !/\bahead\b/i.test(evenText) && /From 37, leaving brings in more\./.test(evenText), evenText.slice(0, 400));
+    }
     check('same-age: a third line says the totals stop at 85', eg.only === ONLY, `"${eg.only}"`);
     // "About the same" is within 5% of the larger total. For the example 45, 46 and 47 are, and 44 and 48 are just outside.
     const share = (b, a) => { const [x, y] = b.at(a).totals; return Math.abs(x - y) / Math.max(x, y); };
@@ -2333,12 +2368,12 @@ try {
     check('same-age: the box takes ages from 34, the year after Plan B leaves, to 70, and says so',
       eg.min === String(be.w.B.sepAge + 1) && eg.min === '34' && eg.max === '70' && eg.hint === 'Opens on 47, the last stop age where the two are about the same. Any age from 34 to 70.' && eg.hint === startHint(be), JSON.stringify({ min: eg.min, max: eg.max, hint: eg.hint }));
 
-    // -- Stopping at 49: staying is ahead through 85, and the table sets the two paths side by side at 67, when the
+    // -- Stopping at 49: staying brings in more through 85, and the table sets the two paths side by side at 67, when the
     // pension has started on both and Social Security has started if you leave.
     await typeStop('49');
     const at49 = await evenRead(page), egShared = sharedRow(at49), tot49 = totalRow(at49);
-    check('same-age: stopping at 49 the sentence gives the difference between the two totals in the table: $566,200 beside $507,400 is about $58,800 more for staying',
-      at49.say === 'Stopping at 49, staying brings in about $58,800 more through age 85.' && at49.say === evenHeadline(be, 49) && same(tot49.cells.map((c) => c.amt), ['$566,200', '$507,400'])
+    check('same-age: stopping at 49 the headline gives the difference between the two totals in the table: $566,200 beside $507,400 is about $58,800 more for staying',
+      at49.say === 'After work stops at 49, staying brings in about $58,800 more through age 85. Until then, leaving pays about $160,000 more in paychecks.' && at49.say === evenHeadline(be, 49) && same(tot49.cells.map((c) => c.amt), ['$566,200', '$507,400'])
       && same(tot49.cells.map((c) => c.amt), totalWant(be, 49)) && dollars(tot49.cells[0].amt) - dollars(tot49.cells[1].amt) === be.at(49).diff && be.at(49).diff === 58800
       && at49.where === egWhere && at49.back === 'Back to break-even' && at49.live === 'Social Security starts at 67. ' + at49.say, JSON.stringify({ say: at49.say, total: tot49, live: at49.live }));
     check('same-age: the columns are Stay Teaching and Leave For New Work, each with its path, and the eight rows are in order',
@@ -2383,21 +2418,22 @@ try {
       boxesAt[stop] = { titles: seen.giveTitles, gives: seen.gives, none: seen.none, say: seen.say, totals: totalRow(seen).cells.map((c) => c.amt), want: givesWant(be, Number(stop)), wrong: boxProblems(seen, Number(stop)), diffs: evenDiffs(seen, be, Number(stop)) };
     }
     check('same-age: the two boxes are named What Staying Gives You and What Leaving Gives You', Object.values(boxesAt).every((x) => same(x.titles, ['What Staying Gives You', 'What Leaving Gives You'])), JSON.stringify(boxesAt['49'].titles));
-    check('same-age: at 36 staying gives more each month from 60 and at 85, and leaving gives higher pay',
-      same(boxesAt['36'].gives, { stay: ['$228 more a month from 60', '$178 more a month at 85'], leave: ['$10,000 more a year in pay until 36'] }) && same(boxesAt['36'].gives, boxesAt['36'].want)
-      && boxesAt['36'].say === 'Stopping at 36, staying brings in about $62,900 more through age 85.' && same(boxesAt['36'].totals, ['$185,900', '$123,000']), JSON.stringify(boxesAt['36']));
-    check('same-age: at 49 staying gives more each month from 60 to 67, and leaving gives more from 67, more at 85 and higher pay',
-      same(boxesAt['49'].gives, { stay: ['$1,966 a month from 60 to 67, against $483'], leave: ['$157 more a month from 67', '$381 more a month at 85', '$10,000 more a year in pay until 49'] }) && same(boxesAt['49'].gives, boxesAt['49'].want)
+    // Pay until the stop age is the headline's second line, so it is in neither box.
+    check('same-age: at 36 staying gives more each month from 60 and at 85, and the headline says leaving pays more until then',
+      same(boxesAt['36'].gives, { stay: ['$228 more a month from 60', '$178 more a month at 85'], leave: [] }) && same(boxesAt['36'].gives, boxesAt['36'].want)
+      && boxesAt['36'].say === 'After work stops at 36, staying brings in about $62,900 more through age 85. Until then, leaving pays about $30,000 more in paychecks.' && same(boxesAt['36'].totals, ['$185,900', '$123,000']), JSON.stringify(boxesAt['36']));
+    check('same-age: at 49 staying gives more each month from 60 to 67, and leaving gives more from 67 and more at 85',
+      same(boxesAt['49'].gives, { stay: ['$1,966 a month from 60 to 67, against $483'], leave: ['$157 more a month from 67', '$381 more a month at 85'] }) && same(boxesAt['49'].gives, boxesAt['49'].want)
       && same(boxesAt['49'].totals, ['$566,200', '$507,400']), JSON.stringify(boxesAt['49']));
-    check('same-age: at 60 staying gives more each month from 60 to 67, from 67 and at 85, and leaving gives higher pay',
-      same(boxesAt['60'].gives, { stay: ['$4,204 a month from 60 to 67, against $595', '$1,307 more a month from 67', '$762 more a month at 85'], leave: ['$10,000 more a year in pay until 60'] }) && same(boxesAt['60'].gives, boxesAt['60'].want)
-      && boxesAt['60'].say === 'Stopping at 60, staying brings in about $528,600 more through age 85.' && same(boxesAt['60'].totals, ['$1,172,000', '$643,400']), JSON.stringify(boxesAt['60']));
+    check('same-age: at 60 staying gives more each month from 60 to 67, from 67 and at 85, and the headline says leaving pays more until then',
+      same(boxesAt['60'].gives, { stay: ['$4,204 a month from 60 to 67, against $595', '$1,307 more a month from 67', '$762 more a month at 85'], leave: [] }) && same(boxesAt['60'].gives, boxesAt['60'].want)
+      && boxesAt['60'].say === 'After work stops at 60, staying brings in about $528,600 more through age 85. Until then, leaving pays about $270,000 more in paychecks.' && same(boxesAt['60'].totals, ['$1,172,000', '$643,400']), JSON.stringify(boxesAt['60']));
     check('same-age: every box line at 36, 49 and 60 is true against the table on the page: its figures are the table\'s, and its path has more by over 5%',
       Object.values(boxesAt).every((x) => x.wrong.length === 0 && x.diffs.length === 0 && x.gives.stay.length + x.gives.leave.length > 0), Object.entries(boxesAt).map(([k, x]) => `${k}: ${x.wrong.concat(x.diffs).join('; ')}`).join('\n'));
     // An item within 5% goes in neither box. At 49 both paths pay $131 a month from 49 to 60, so no line names that stretch.
     const lines49 = boxesAt['49'].gives.stay.concat(boxesAt['49'].gives.leave);
     check('same-age: at 49 the stretch from 49 to 60 pays the same on both paths, so it is in neither box',
-      Math.round(be.at(49).stay.at(49).total) === 131 && Math.round(be.at(49).leave.at(49).total) === 131 && !lines49.some((t) => /from 49 to 60/.test(t)) && lines49.length === 4, JSON.stringify(lines49));
+      Math.round(be.at(49).stay.at(49).total) === 131 && Math.round(be.at(49).leave.at(49).total) === 131 && !lines49.some((t) => /from 49 to 60/.test(t)) && lines49.length === 3, JSON.stringify(lines49));
 
     // -- The years before, for other stop ages.
     // Stopping at 55 the stay pension starts at once, so the step at 60 is named as the Leave pension's.
@@ -2520,16 +2556,17 @@ try {
     }
     check('same-age: the picker leaves the stop age alone: the box stays on 47 at 62, 70 and 67, and the sentences and the table are worked out again for 47',
       Object.values(pinned).every((x) => x.box === '47' && x.sayOk && x.whereOk && x.hintOk && x.capOk && x.totalOk && x.diffs.length === 0) && pinned['62'].say !== pinned['67'].say
-      && pinned['62'].say === 'Stopping at 47, staying brings in about $57,000 more through age 85.' && pinned['67'].say === 'Stopping at 47, the two paths bring in about the same through age 85.', JSON.stringify(pinned));
+      && pinned['62'].say === 'After work stops at 47, staying brings in about $57,000 more through age 85. Until then, leaving pays about $140,000 more in paychecks.'
+      && pinned['67'].say === 'After work stops at 47, the two paths bring in about the same through age 85. Until then, leaving pays about $140,000 more in paychecks.', JSON.stringify(pinned));
     check('same-age: the age the page would open on still follows the picker (45 at 62, 48 at 70, 47 at 67), so the link back shows at 62 and 70 and not at 67',
       be62.age === 45 && be70.age === 48 && be.age === 47 && pinned['62'].back === 'Back to break-even' && pinned['70'].back === 'Back to break-even' && !pinned['67'].back, JSON.stringify(Object.values(pinned).map((x) => [x.opens, x.back])));
     // While the box is held on 47, the line beside it does not say the page "opens on" another age. It names that age as the break-even.
     check('same-age: with the box held on 47 and Social Security at 62, the line beside it reads "Break-even is 45, ...", and at 67 it reads "Opens on 47, ..." again',
       pinned['62'].hint === 'Break-even is 45, the last stop age where the two are about the same. Any age from 34 to 70.' && pinned['70'].hint === 'Break-even is 48, the last stop age where the two are about the same. Any age from 34 to 70.'
       && pinned['67'].hint === 'Opens on 47, the last stop age where the two are about the same. Any age from 34 to 70.', JSON.stringify(Object.values(pinned).map((x) => x.hint)));
-    check('same-age: the smaller line at 62 reads "From 44, the two are about the same. From 46, staying is ahead.", and at 70 "From 46" and "From 49"',
-      pinned['62'].where === 'Staying is ahead at stop ages 34 to 36. From 37, leaving is ahead. From 44, the two are about the same. From 46, staying is ahead.'
-      && pinned['70'].where === 'Staying is ahead at stop ages 34 to 36. From 37, leaving is ahead. From 46, the two are about the same. From 49, staying is ahead.'
+    check('same-age: the smaller line at 62 reads "From 44, the two are about the same. From 46, staying brings in more.", and at 70 "From 46" and "From 49"',
+      pinned['62'].where === 'Staying brings in more at stop ages 34 to 36. From 37, leaving brings in more. From 44, the two are about the same. From 46, staying brings in more.'
+      && pinned['70'].where === 'Staying brings in more at stop ages 34 to 36. From 37, leaving brings in more. From 46, the two are about the same. From 49, staying brings in more.'
       && pinned['67'].where === egWhere, JSON.stringify([pinned['62'].where, pinned['70'].where]));
     // Back to break-even is the one thing that picks a new age: the opening age for the Social Security age picked.
     const goBack = async (claim) => {
@@ -2623,7 +2660,7 @@ try {
       JSON.stringify({ min: shifted.min, hint: shifted.hint, box: shifted.box, want: beLater.age, back: shifted.back }));
     check('same-age: when the two come close and the same path is ahead again, there is no switch and the box starts at the ruler\'s age',
       same(beLater.ranges, [{ side: 'stay', from: 41, to: 43 }, { side: 'same', from: 44, to: 49 }, { side: 'stay', from: 50, to: 70 }]) && beLater.switches.length === 0 && shifted.box === '55' && beLater.age === 55
-      && shifted.where === 'Staying is ahead at stop ages 41 to 43. From 44, the two are about the same. From 50, staying is ahead.' && shifted.where === evenWhere(beLater)
+      && shifted.where === 'Staying brings in more at stop ages 41 to 43. From 44, the two are about the same. From 50, staying brings in more.' && shifted.where === evenWhere(beLater)
       && shifted.hint === 'Opens on 55, the age on the ruler. Any age from 41 to 70.', `box "${shifted.box}", calc.js says ranges ${JSON.stringify(beLater.ranges)} and a start at ${beLater.age}\n"${shifted.where}"`);
 
     // -- Several switches: the box starts just before the one nearest the ruler's age.
@@ -2634,7 +2671,7 @@ try {
     const near = await evenRead(page);
     check('same-age: with two switches and the ruler at 40 the box starts at 36, just before the nearer one',
       same(beNear.switches, [37, 48]) && beNear.age === 36 && near.box === '36' && near.where === egWhere && near.say === evenHeadline(beNear, 36)
-      && near.hint === 'Opens on 36, the last stop age before leaving is ahead. Any age from 34 to 70.' && !near.back && evenDiffs(near, beNear, 36).length === 0,
+      && near.hint === 'Opens on 36, the last stop age before leaving brings in more. Any age from 34 to 70.' && !near.back && evenDiffs(near, beNear, 36).length === 0,
       `box "${near.box}", calc.js says switches at ${beNear.switches.join(', ')} and a start at ${beNear.age}; hint "${near.hint}"`);
     // Three years along the ruler, at 43, the switch at 48 is the nearer (47 is 4 away, 36 is 7), and the box follows.
     await page.evaluate(() => document.getElementById('ruler-age').focus());
@@ -2650,17 +2687,17 @@ try {
     const flip = await evenRead(page);
     check('same-age: one close age before a switch is named with "At", and the box starts on it',
       same(beFlip.ranges, [{ side: 'stay', from: 34, to: 36 }, { side: 'leave', from: 37, to: 48 }, { side: 'same', from: 49, to: 49 }, { side: 'stay', from: 50, to: 70 }]) && same(beFlip.switches, [37, 50])
-      && flip.box === '49' && beFlip.age === 49 && flip.say === 'Stopping at 49, the two paths bring in about the same through age 85.'
-      && flip.where === 'Staying is ahead at stop ages 34 to 36. From 37, leaving is ahead. At 49, the two are about the same. From 50, staying is ahead.' && flip.where === evenWhere(beFlip)
+      && flip.box === '49' && beFlip.age === 49 && flip.say.startsWith('After work stops at 49, the two paths bring in about the same through age 85.') && flip.say === evenHeadline(beFlip, 49)
+      && flip.where === 'Staying brings in more at stop ages 34 to 36. From 37, leaving brings in more. At 49, the two are about the same. From 50, staying brings in more.' && flip.where === evenWhere(beFlip)
       && flip.hint === startHint(beFlip) && !flip.back && evenDiffs(flip, beFlip, 49).length === 0,
       `box "${flip.box}", calc.js says ranges ${JSON.stringify(beFlip.ranges)} and a start at ${beFlip.age}\n"${flip.where}"`);
     // One switch. A close age at the start has no leader before it, so the first path to be ahead after it is not a switch.
     const oneData = { ...EXAMPLE, pastYears: 12, pastPay: 30000, leaveIn: 4 }, beOne = breakEven(oneData);
     await loadPlan('even-one-switch', oneData);
     const one = await evenRead(page);
-    check('same-age: one switch, and a close age at the start is not one: "The two are about the same at stop age 35. From 36, leaving is ahead. …"',
+    check('same-age: one switch, and a close age at the start is not one: "The two are about the same at stop age 35. From 36, leaving brings in more. …"',
       same(beOne.ranges.map((g) => g.side), ['same', 'leave', 'same', 'stay']) && same(beOne.switches, [44]) && beOne.age === 43 && one.box === '43'
-      && one.where === 'The two are about the same at stop age 35. From 36, leaving is ahead. From 40, the two are about the same. From 44, staying is ahead.'
+      && one.where === 'The two are about the same at stop age 35. From 36, leaving brings in more. From 40, the two are about the same. From 44, staying brings in more.'
       && one.where === evenWhere(beOne) && one.hint === 'Opens on 43, the last stop age where the two are about the same. Any age from 35 to 70.' && evenDiffs(one, beOne, 43).length === 0,
       `box "${one.box}", calc.js says ranges ${JSON.stringify(beOne.ranges)} and a start at ${beOne.age}\n"${one.where}"`);
     const onceData = { ...EXAMPLE, pastYears: 10 }, beOnce = breakEven(onceData);
@@ -2668,7 +2705,7 @@ try {
     const once = await evenRead(page);
     check('same-age: a second plan with a close age at the start and two close ages before its one switch',
       same(beOnce.ranges, [{ side: 'same', from: 34, to: 34 }, { side: 'leave', from: 35, to: 43 }, { side: 'same', from: 44, to: 45 }, { side: 'stay', from: 46, to: 70 }]) && same(beOnce.switches, [46]) && once.box === '45' && beOnce.age === 45
-      && once.where === 'The two are about the same at stop age 34. From 35, leaving is ahead. From 44, the two are about the same. From 46, staying is ahead.'
+      && once.where === 'The two are about the same at stop age 34. From 35, leaving brings in more. From 44, the two are about the same. From 46, staying brings in more.'
       && once.where === evenWhere(beOnce) && evenDiffs(once, beOnce, 45).length === 0,
       `box "${once.box}", calc.js says ranges ${JSON.stringify(beOnce.ranges)} and a start at ${beOnce.age}\n"${once.where}"`);
 
@@ -2680,8 +2717,8 @@ try {
     const rev = await evenRead(page);
     check('same-age: the teacher reviewer\'s plan (year 9, hired 2017, $54,000) opens on 46, not on 32',
       rev.box === '46' && rev.box !== '32' && beRev.age === 46 && beRev.min === 32 && beRev.at(32).side === 'stay' && same(beRev.switches, [37, 47])
-      && rev.say === 'Stopping at 46, the two paths bring in about the same through age 85.' && rev.say === evenHeadline(beRev, 46)
-      && rev.where === 'Staying is ahead at stop ages 32 to 36. From 37, leaving is ahead. From 44, the two are about the same. From 47, staying is ahead.' && rev.where === evenWhere(beRev)
+      && rev.say.startsWith('After work stops at 46, the two paths bring in about the same through age 85.') && rev.say === evenHeadline(beRev, 46)
+      && rev.where === 'Staying brings in more at stop ages 32 to 36. From 37, leaving brings in more. From 44, the two are about the same. From 47, staying brings in more.' && rev.where === evenWhere(beRev)
       && rev.hint === 'Opens on 46, the last stop age where the two are about the same. Any age from 32 to 70.' && rev.cols[1].how === 'Leave now, then new work until 46' && evenDiffs(rev, beRev, 46).length === 0,
       `box "${rev.box}", calc.js says switches at ${beRev.switches.join(', ')} and a start at ${beRev.age}; at 32 ${beRev.at(32).side} by ${beRev.at(32).diff}\n"${rev.where}"\n${evenDiffs(rev, beRev, 46).join('\n')}`);
     const revTotal = totalRow(rev);
@@ -2692,14 +2729,18 @@ try {
     const noneData = { ...EXAMPLE, nextPayB: 12000 }, beNone = breakEven(noneData);
     await loadPlan('even-none', noneData);
     const none = await evenRead(page);
-    check('same-age: a plan with no switch opens on the ruler\'s age, 55, and the smaller line says staying is ahead at every stop age',
+    check('same-age: a plan with no switch opens on the ruler\'s age, 55, and the smaller line says staying brings in more at every stop age',
       beNone.switches.length === 0 && same(beNone.ranges, [{ side: 'stay', from: 34, to: 70 }]) && none.box === '55' && none.box === String(noneData.retireAge) && beNone.age === 55
-      && none.where === 'Staying is ahead at every stop age from 34 to 70.' && none.where === evenWhere(beNone) && none.say === evenHeadline(beNone, 55) && !none.back && evenDiffs(none, beNone, 55).length === 0
+      && none.where === 'Staying brings in more at every stop age from 34 to 70.' && none.where === evenWhere(beNone) && none.say === evenHeadline(beNone, 55) && !none.back && evenDiffs(none, beNone, 55).length === 0
       && none.hint === 'Opens on 55, the age on the ruler. Any age from 34 to 70.',
       `box "${none.box}", calc.js says ranges ${JSON.stringify(beNone.ranges)}\n"${none.where}"`);
     // Here staying has more of everything, pay included, so the Leaving box has nothing to list and says so.
-    check('same-age: a box with nothing in it reads "Nothing in these numbers at this stop age.", and the other box keeps to three lines',
-      same(none.gives.leave, []) && none.none.leave === 'Nothing in these numbers at this stop age.' && none.none.leave === NOTHING && none.none.stay === ''
+    {
+      const noneNote = await page.evaluate(() => document.getElementById('even-same').getClientRects().length > 0);
+      check('same-age: with no "about the same" anywhere in the comparison, the 5% line is left out', !noneNote && !/about the same/.test(none.say + none.where + none.hint), JSON.stringify({ noneNote, say: none.say, where: none.where, hint: none.hint }));
+    }
+    check('same-age: a box with nothing in it reads "At this stop age, these numbers do not favor leaving. Reasons outside the numbers are yours to weigh.", and the other box keeps to three lines',
+      same(none.gives.leave, []) && none.none.leave === 'At this stop age, these numbers do not favor leaving. Reasons outside the numbers are yours to weigh.' && none.none.leave === NOTHING.leave && none.none.stay === ''
       && same(none.gives.stay, ['$3,529 a month from 55 to 60, against $187', '$3,369 a month from 60 to 67, against $539', '$1,961 more a month from 67']) && same(none.gives, givesWant(beNone, 55))
       && boxProblems(none, 55).length === 0, JSON.stringify([none.gives, none.none]) + '\n' + boxProblems(none, 55).join('\n'));
     await page.evaluate(() => document.getElementById('ruler-age').focus());
@@ -2717,13 +2758,13 @@ try {
     check('same-age: a ruler age outside the range starts the box at the nearest end, 70 or 34, and the line beside it says so',
       high.box === '70' && lowRuler.box === '34' && high.hint === 'Opens on 70, the age nearest the ruler. Any age from 34 to 70.' && lowRuler.hint === 'Opens on 34, the age nearest the ruler. Any age from 34 to 70.',
       JSON.stringify({ rulerAt75: high.box, rulerAt31: lowRuler.box, hint75: high.hint, hint31: lowRuler.hint }));
-    // Leaving is ahead at every age: the same line, the other way round.
+    // Leaving brings in more at every age: the same line, the other way round.
     const leaveData = { ...EXAMPLE, birthYear: new Date().getFullYear() - 58, entryYear: 2021, service: 5, salary: 30000, leaveIn: 1, nextPayB: 184000, pastYears: 12, pastPay: 20000, retireAge: 66 }, beLeave = breakEven(leaveData);
     await loadPlan('even-leave', leaveData);
     const leaveAll = await evenRead(page);
-    check('same-age: when leaving is ahead at every age the smaller line says that, the sentence names leaving, and the box is at the ruler\'s age',
-      same(beLeave.ranges, [{ side: 'leave', from: beLeave.min, to: 70 }]) && leaveAll.where === `Leaving is ahead at every stop age from ${beLeave.min} to 70.` && leaveAll.box === '66' && beLeave.age === 66
-      && /^Stopping at 66, leaving brings in about \$[\d,]+ more through age 85\.$/.test(leaveAll.say) && leaveAll.say === evenHeadline(beLeave, 66) && evenDiffs(leaveAll, beLeave, 66).length === 0,
+    check('same-age: when leaving brings in more at every age the smaller line says that, the sentence names leaving, and the box is at the ruler\'s age',
+      same(beLeave.ranges, [{ side: 'leave', from: beLeave.min, to: 70 }]) && leaveAll.where === `Leaving brings in more at every stop age from ${beLeave.min} to 70.` && leaveAll.box === '66' && beLeave.age === 66
+      && /^After work stops at 66, leaving brings in about \$[\d,]+ more through age 85\. Until then, leaving pays about \$[\d,]+ more in paychecks\.$/.test(leaveAll.say) && leaveAll.say === evenHeadline(beLeave, 66) && evenDiffs(leaveAll, beLeave, 66).length === 0,
       `calc.js says ranges ${JSON.stringify(beLeave.ranges)}\n"${leaveAll.say}"\n"${leaveAll.where}"\n${evenDiffs(leaveAll, beLeave, beLeave.age).join('\n')}`);
 
     // -- Other teachers: whatever the case, the box and the table agree with calc.js and the parts add up.
@@ -2762,15 +2803,22 @@ try {
     const bare = await evenRead(page);
     check('same-age: with no savings, staying to 55 reads "Income 5 years sooner, from 55" first, and the box stops at three lines',
       same(bare.gives.stay, ['Income 5 years sooner, from 55', '$3,342 a month from 55 to 60, against $0', '$3,182 a month from 60 to 67, against $351']) && same(bare.gives, givesWant(beBare, 55))
-      && same(bare.gives.leave, ['$10,000 more a year in pay until 55']) && boxProblems(bare, 55).length === 0 && evenDiffs(bare, beBare, 55).length === 0, JSON.stringify(bare.gives) + '\n' + boxProblems(bare, 55).join('\n'));
-    // Raises above inflation: teaching pay is not the same every year, so the pay line gives the average and says so.
+      && same(bare.gives.leave, []) && boxProblems(bare, 55).length === 0 && evenDiffs(bare, beBare, 55).length === 0, JSON.stringify(bare.gives) + '\n' + boxProblems(bare, 55).join('\n'));
+    // Pay within 5%: a new job paying $53,000 beside $52,000 of teaching pay. The headline keeps to its first line.
+    const evenPayData = { ...EXAMPLE, nextPayB: 53000 }, beEvenPay = breakEven(evenPayData);
+    await loadPlan('even-same-pay', evenPayData);
+    const samePay = await evenRead(page);
+    check('same-age: when pay until the stop age is within 5% on the two paths, the headline has no paycheck line',
+      samePay.say === evenFirst(beEvenPay, beEvenPay.age) && samePay.say === evenHeadline(beEvenPay, beEvenPay.age) && !/paychecks/.test(samePay.say), `"${samePay.say}"`);
+    // Raises above inflation: teaching pay is not the same every year, so the headline's pay line adds up each year's.
     const raiseData = { ...EXAMPLE, raisePct: 3.5 }, beRaise = breakEven(raiseData);
     await loadPlan('even-raises', raiseData);
     await typeStop('50');
     const raised = await evenRead(page);
-    check('same-age: with raises above inflation the pay line says "on average"',
-      same(raised.gives.leave, ['$4,100 more a year in pay until 50, on average']) && same(raised.gives, givesWant(beRaise, 50)) && /^\$52,000 to \$[\d,]+ a year$/.test(raised.rows[1].cells[0].text)
-      && boxProblems(raised, 50).length === 0, JSON.stringify([raised.gives, raised.rows[1].cells.map((c) => c.text)]) + '\n' + boxProblems(raised, 50).join('\n'));
+    check('same-age: with raises above inflation the headline\'s pay line adds up each year\'s teaching pay, and no box repeats it',
+      raised.say === evenHeadline(beRaise, 50) && /Until then, leaving pays about \$[\d,]+ more in paychecks\.$/.test(raised.say) && same(raised.gives, givesWant(beRaise, 50))
+      && !raised.gives.stay.concat(raised.gives.leave).some((t) => /pay until/.test(t)) && /^\$52,000 to \$[\d,]+ a year$/.test(raised.rows[1].cells[0].text)
+      && boxProblems(raised, 50).length === 0, JSON.stringify([raised.say, raised.gives, raised.rows[1].cells.map((c) => c.text)]) + '\n' + boxProblems(raised, 50).join('\n'));
     // Staying means teaching until the stop age and then stopping, even when Plan A has work after teaching.
     const workA = { ...EXAMPLE, nextPayA: 30000, workUntilA: 62 }, beA = breakEven(workA);
     await loadPlan('even-work-a', workA);

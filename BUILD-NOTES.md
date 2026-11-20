@@ -1,23 +1,78 @@
 # Full Credit KY: Build Notes
 
-Written November 12, 2026. The build was stopped early at the team's request, so this file records an unfinished job. Read "Where I Stopped" first. Updated later the same day, after the team's fix to the final average salary went into the page, and again after the save and open checks were written and run. Updated November 13 after the New and Open checks and the other-teacher loads, and again that day after the nine fixes from that report. Updated once more on November 13 from the git log, after Step 3 was cut short by a usage limit. Updated that evening after Step 4, the notebook top, which is on the branch `notebook-top`. Updated again after Step 5, the team's decisions and the rest of the visual check, on the same branch. Updated November 18 after the high pass on a reviewer's notes, on the branch `feedback/high-pass`, and again that day after three follow-ups on the same branch. Updated November 19 after the break-even comparison, pass 2 of 3, on the branch `feedback/break-even`, and again that day after the same-age comparison, pass 2b, on the branch `feedback/same-age`. Updated that evening after the rework of the comparison on the same branch.
+Written November 12, 2026. The build was stopped early at the team's request, so this file records an unfinished job. Read "Where I Stopped" first. Updated later the same day, after the team's fix to the final average salary went into the page, and again after the save and open checks were written and run. Updated November 13 after the New and Open checks and the other-teacher loads, and again that day after the nine fixes from that report. Updated once more on November 13 from the git log, after Step 3 was cut short by a usage limit. Updated that evening after Step 4, the notebook top, which is on the branch `notebook-top`. Updated again after Step 5, the team's decisions and the rest of the visual check, on the same branch. Updated November 18 after the high pass on a reviewer's notes, on the branch `feedback/high-pass`, and again that day after three follow-ups on the same branch. Updated November 19 after the break-even comparison, pass 2 of 3, on the branch `feedback/break-even`, and again that day after the same-age comparison, pass 2b, on the branch `feedback/same-age`. Updated that evening after the rework of the comparison on the same branch. Updated November 19 after the copy pass, pass 3 of 3, on the branch `claude/zealous-rubin-2ces4v`.
 
 ## Where I Stopped
 
-Updated November 19, 2026, at the end of the rework of the comparison. It follows the same-age comparison, pass 2b, on the same branch and the same pull request. It is an extra fix to Step 2, not pass 3. The work is on the branch `feedback/same-age`, cut from `main` at `c4aca87`, the merge of the break-even pull request. It is pushed and not merged, with a pull request into `main` titled "Same-age comparison, pass 2b". Like pass 2, this was done in a cloud session, not on the team's laptop. No tag was made.
+Updated November 19, 2026, at the end of the copy pass, pass 3 of 3. The work is on the branch `claude/zealous-rubin-2ces4v` (the cloud session's required branch name, in place of `feedback/copy-pass`), cut from `main` at `81bb2ac`, the merge of the same-age pull request. It is pushed and not merged, with pull request #3 into `main` titled "Medium and low copy, pass 3 of 3". It was done in a cloud session. No tag was made.
+
+**Every Pass, Its Branch And Its Pull Request**
+
+| Pass | Branch | Pull request | Merged into `main` |
+|---|---|---|---|
+| Step 4 and Step 5, the notebook top | `notebook-top` | none | yes, by the team, before the high pass (`868851f`) |
+| High pass, nine edits and three follow-ups, November 18 | `feedback/high-pass` | none; merged by the team as `2ada141` ("Merge branch 'feedback/high-pass'"). `v1.0-pre-feedback` marks `main` before it, and the team tagged the merge `v1.1-high-pass` | yes, `2ada141` |
+| Break-even comparison, pass 2 of 3, November 19 | `feedback/break-even` | #1 | yes, `c4aca87` |
+| Same-age comparison, pass 2b, and the rework of the comparison, November 19 | `feedback/same-age` | #2, "Same-age comparison, pass 2b" | yes, `81bb2ac` |
+| Medium and low copy, pass 3 of 3, November 19 | `claude/zealous-rubin-2ces4v` | #3, "Medium and low copy, pass 3 of 3" | no, open |
+
+Earlier sections of this file were written while each pass was open and say "not merged" for it. The table above is the current state.
+
+**Copy Pass, Pass 3 Of 3, November 19**
+
+26 numbered items, one commit each, message "Copy pass: item N, ...". `node test.js` and `node checks/verify.mjs` were run after every item and passed before each commit. None was reverted or skipped. Copy and display only: no engine rule changed, and `calc.js` changed only in its header comment (item 2), with the inlined engine still byte for byte the same.
+
+1. Account cards: Leave It In TRS reads "$351 a month for life" with "Pension starts at 60"; Roll It Over has "Income starts at 67".
+2. "Rules last reviewed November 12, 2026, and KRS 161.470 rules on November 18, 2026. Some come from Kentucky statute rather than a TRS fact sheet." in the footer; the Rules And Sources stamp and the engine comment match.
+3. About: what TRS and Social Security estimate and what this page adds, and "Built with help from Claude by Anthropic."
+4. Final average salary defined at first use in How This Pension Is Figured, with "In today's dollars, so it can read lower than your current pay."
+5. These Are Mine: "Keeps these numbers as your own starting point." as a tooltip and a screen-reader description. A visible line would have pushed the phone's first screen down.
+6. Milestones: "on all your years, including ones already worked". The page rewrites the engine's "on every year"; `calc.js` is unchanged.
+7. Take It As Cash: "The page counts it as spent, so it is not in your retirement income."
+8. This file.
+9. Cover: "Built for a Kentucky public school teacher deciding whether to stay in the classroom. The example teacher has finished 7 school years." The cover padding below 861 wide drops 5px top and bottom to keep the ruler on the phone's first screen.
+10. Ruler flags for a step "past" 10, 20 or 30 years stand a year later, where the multiplier rises: 34 and 44 for the example.
+11. Blank Steps 2 and 3: "This step needs four numbers from Step 1."
+12. Save More: "Starting 5 years from now, it becomes ..."
+13. Rules, Social Security: "Teaching pay is not covered pay, so teaching years add nothing to that average. The pension covers those years."
+14. Save More's share of pay uses the new job's pay when Plan B is shown.
+15. "Taxes and health costs are not subtracted." under the comparison, Plan A Beside Plan B and Income Against Your Target.
+16. "Leave early" is gone from the page description, About and the blank Step 2 line.
+17. "Income Wanted" is "Target" everywhere, the summary strip included.
+18. High contrast: the first-screen cards already keep a solid edge in the system's text color. No CSS change; a check was added.
+19. Phone first screen at 390 by 664: below 480 wide each card opens on its title alone (the card tags drop out there; the example banner just above says the same), the amount under it, and the spacing from the top line to the cards is trimmed; the ruler is 48px tall instead of 56. No text got smaller. The ruler's tab ends at 603 and both amounts end at 663. The 1366 by 650 layout measured the same before and after this item.
+20. The team is now Noah Emery and Noah Crider. A former member's name is out of line 1, the footer, About's credits, the MIT text, `CLAUDE.md` and the license check.
+21. The comparison headline is two lines: "After work stops at 47, the two paths bring in about the same through age 85. Until then, leaving pays about $140,000 more in paychecks." The pay line left the two boxes.
+22. An empty box: "At this stop age, these numbers do not favor leaving. Reasons outside the numbers are yours to weigh."
+23. "Brings in more" in place of "is ahead": "From 37, leaving brings in more."
+24. "About the same means within 5%." once, wherever the comparison says about the same.
+25. Step 2's lead: "If you leave, you work your new job until 67, the pension starts at 60 and the rest at 67."
+26. First-screen cards: "The pension has been paying since 60, the rest from 67." On the example's Stay card the pension and savings both start at 55, so it reads "The pension and savings have been paying since 55."
+
+The example's headline at three stop ages, with Social Security at 67:
+
+| Stop age | Headline |
+|---|---|
+| 36 | After work stops at 36, staying brings in about $62,900 more through age 85. Until then, leaving pays about $30,000 more in paychecks. |
+| 49 | After work stops at 49, staying brings in about $58,800 more through age 85. Until then, leaving pays about $160,000 more in paychecks. |
+| 60 | After work stops at 60, staying brings in about $528,600 more through age 85. Until then, leaving pays about $270,000 more in paychecks. |
+
+Tests: `test.js` stays at 123. `verify.mjs` went from 542 to 548, all passing in the cloud session with Chromium and the fonts from `checks/fonts.sh`.
+
+**Earlier: The Comparison Rework, Pass 2b**
 
 **Done**
 
 - `full-credit-ky.html` is one self-contained file (about 290 KB). Line 1 is the copyright comment. `calc.js` is inlined unchanged between the `ENGINE START` and `ENGINE END` comments. `verify.mjs` compares the two byte for byte on every run. `calc.js` was not touched.
 - `node test.js` passes: 123 passed, 0 failed. Nine checks are new in pass 2b and nine were new in pass 2. The rework added none, because it changed no engine rule.
-- `node checks/verify.mjs` runs 542 checks in headless Chrome and all pass. It takes about a minute. 17 were new in pass 2b and 29 are new in the rework.
+- `node checks/verify.mjs` runs 548 checks in headless Chrome and all pass. It takes about a minute. 17 were new in pass 2b, 29 in the rework and 6 in the copy pass.
 - Both commands also run on GitHub for every pull request and every push to a `feedback/**` branch (`.github/workflows/tests.yml`), and both pass there.
-- The example still matches the wiring check, tested on every run: pension $3,342, income wanted $3,467, savings $187, $0 left at 55, $789 left at 85, $505 more a month covers it.
+- The example still matches the wiring check, tested on every run: pension $3,342, target (once called income wanted) $3,467, savings $187, $0 left at 55, $789 left at 85, $505 more a month covers it.
 - No network requests, no browser storage, and the Content-Security-Policy tag is unchanged. The marbled texture is an SVG filter inside the file.
 
 **Comparison Rework, November 19: Totals Through 85**
 
-The team read pass 2b and the teacher reviewer's notes and asked for the comparison to be reworked on the same pull request. The goal: no tilt toward staying or leaving, and far less to read. Seven commits on `feedback/same-age`, with both test commands passing before each. None was reverted. `calc.js` is untouched.
+The team read pass 2b and the teacher reviewer's notes and asked for the comparison to be reworked on the same pull request. The goal: no tilt toward staying or leaving, and far less to read. Seven commits on `feedback/same-age`, with both test commands passing before each. (The quotes in this section are as the page read before the copy pass changed the headline, the boxes and "is ahead".) None was reverted. `calc.js` is untouched.
 
 1. **The measure and the three sentences** (`2f621e2`). Each path is measured by everything it brings in from the stop age through 85, in today's dollars, summing each year. The lead-switch rule and the 5% rule are kept, on this measure. A new row before Target holds the two totals.
 2. **The picker leaves the stop age alone** (`ff7be03`).
@@ -334,15 +389,15 @@ All taken from the page as it is at the end of Step 5 (`709328c`), in `screensho
 
 Open after the high pass:
 
-- **Merge `feedback/high-pass` into `main`, or not.** Nothing was merged. `v1.0-pre-feedback` is the way back.
-- **The first screen now holds less** (see the table above). Since follow-up A the ruler is above the cards. On a 390 by 664 phone the cards are wholly below the first screen: their top edge is 2px under it, so nothing of them shows until the page is scrolled.
+- **Merge `feedback/high-pass` into `main`, or not.** Done by the team: `2ada141`.
+- **The first screen now holds less** (see the table above). Since follow-up A the ruler is above the cards. On a 390 by 664 phone the cards were wholly below the first screen. Since copy pass item 19 their titles and amounts are on it.
 - **The Stay half of Step 2's lead was not changed by follow-up B.** It names its sources and its total, not each part. The Stay card gives the pension at the total's age in the same way the Leave card does.
 - **Savings can read $1 apart between the lead and the bar under the plan card.** See "Parts that add up" under "Choices I Made".
-- **"Leave early" is still in three sentences:** the page's description for search engines, About's first paragraph, and Step 2's line on a blank plan ("compares staying with leaving early"). The request renamed the two labels.
-- **"Built for a Kentucky public school teacher in year 7."** By the new hint the example teacher has finished 7 school years and is in the eighth.
-- **"Income Wanted" is still the label** on the summary, the Step 3 box and the chart keys, while the sentences now say "the target".
+- **"Leave early" is still in three sentences:** the page's description for search engines, About's first paragraph, and Step 2's line on a blank plan ("compares staying with leaving early"). The request renamed the two labels. Done in the copy pass.
+- **"Built for a Kentucky public school teacher in year 7."** By the new hint the example teacher has finished 7 school years and is in the eighth. Done in the copy pass.
+- **"Income Wanted" is still the label** on the summary, the Step 3 box and the chart keys, while the sentences now say "the target". Done in the copy pass.
 - **When the pension waits, two links to Step 2 sit close together:** "Leaving for other work? Step 2 adds your new job and its Social Security." above the cards and "Compare in Step 2" below them.
-- **The footer and the top of Rules And Sources still say "checked November 12, 2026".** Only the three returning rules were read on November 18, and they say so.
+- **The footer and the top of Rules And Sources still say "checked November 12, 2026".** Only the three returning rules were read on November 18, and they say so. Done in the copy pass.
 
 From Step 5:
 
@@ -375,7 +430,7 @@ The eight points Step 4 left open, as the team answered them on November 13.
 
 **Next 3 steps**
 
-1. The team looks at the branch and decides whether to merge it.
+1. The team looks at pull request #3 and decides whether to merge it.
 2. Hands and eyes on real devices: a phone for the ruler, Safari and Firefox, a Windows high contrast theme, a screen reader, and one plan on paper.
 3. Review the words and rules, then finish this file: headings and labels for the banned words, the Rules And Sources dialog against the brief line by line, and the full ask-and-answer record.
 
@@ -426,7 +481,11 @@ Each is one commit. Both test commands were run after every item.
 
 17. "Rework the comparison on this same PR", November 19, after the team read pass 2b. The goal: no tilt toward staying or leaving, and far less to read. Small commits, tests after each, no engine rule changes, and it overrides any earlier follow-up on the pull request. Eight items: (1) the measure for the opening age, the sentences and "about the same" becomes total income from the stop age through 85, in today's dollars, summing each year, keeping the lead-switch rule and the 5% rule; (2) a computed headline for the age in the box with no verdict, word for word, with a smaller line on where the lead changes in age order and a third line, word for word; (3) two boxes of equal size and style, "What Staying Gives You" and "What Leaving Gives You", each listing only what that path wins, at most three, from a fixed list of five in a fixed order, with the words for each, nothing within 5%, and a line for an empty box; (4) the full table inside a closed disclosure titled "See Every Number", with a new row "Total from {stop age} through 85" before Target, keeping the same-age row, the gap rows and the Table View; (5) the Social Security picker must not move the stop age, and only "Back to break-even" picks a new age; (6) wording: "Paid since 55." on the first-screen Stay card and wherever a start age sits beside an amount at a later age, a two-part lead with the example to follow, and one caption line on why the pension reads lower at later ages; (7) 390 wide with no sideways scroll, and print with the table open; (8) tests for each of these. In the pull request: the headline, both boxes and both totals for the example at 36, 49 and 60, and the new opening age for the example and the reviewer's plan. Also: keep watching the pull request for CI results and the team's review comments only. Result: all eight done in seven commits, none reverted. The seventh holds three changes from the teacher-reviewer agent's read. The example opens on 47 and the reviewer's plan on 46. `test.js` stays at 123 and `verify.mjs` went from 513 to 542, all passing.
 
+18. "Medium and low copy, pass 3 of 3", November 19. Cloud setup first: confirm `main` is clean and holds the merged same-age pull request, a new branch (the session's own `claude/` branch was allowed), no tags, no merge, one commit per item, both test commands after each, revert any item that fails twice. 26 items, copy and display only, the engine byte for byte: card start ages and "for life", the review dates, About, final average salary, a hint on These Are Mine, "all your years", the cash card, this file, the cover line, ruler flags where the multiplier rises, blank Steps 2 and 3, "Starting 5 years from now", the Social Security rule, Save More's share of pay, the taxes note, "leave teaching", "Target", high contrast cards, both amounts on the phone's first screen, the team change, the two-line headline with pay, the empty box line, "brings in more", the 5% line, the Leave path's paycheck in Step 2's lead, and "has been paying since". Then the full suite, a push and a pull request. Result: all 26 done in 26 commits, none reverted or skipped. `verify.mjs` went from 542 to 548.
+
 ## What The Team Changed
+
+- Wrote the 26 items of the copy pass, pass 3 of 3, most of them word for word, and told me the team is now Noah Emery and Noah Crider.
 
 - Read pass 2b and wrote the rework of November 19: the total through 85 as the measure, the headline and its two lines, the two boxes with their five kinds of line and the rule of three, See Every Number and its total row, the picker that does not move the stop age, "Paid since 55." and the shape of the shorter lead, most of it word for word.
 - Merged the break-even pull request into `main` (`c4aca87`). Then wrote pass 2b: the problem with comparing at two ages, the rule for the shared age, the picker and its line, the "since" lines, the span labels, the line for equal savings-only amounts, and where else the shared age was to go.
