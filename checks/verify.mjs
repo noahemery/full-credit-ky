@@ -69,6 +69,8 @@
 //      selected, the Stay plan card, Step 3 for Stay and the Stay column of the comparison. The comparison headline
 //      follows calc.js with Stay's account left in TRS, so it moves only with Leave's own numbers, and taking cash
 //      never tips it toward leaving.
+//  24. Fixes from the final review. On a phone the summary shows the line under Left To Plan For (the amount at the
+//      other ages checked), with the two amounts in that row level.
 
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -3184,6 +3186,32 @@ try {
     check('account choice: no page errors', page.errors.length === 0, page.errors.join('\n'));
     await page.close();
   } catch (err) { check('account choice: ran to the end', false, err.stack || err); }
+
+  // ---- 24. Fixes from the final review ----
+  try {
+    // The summary on a phone: Left To Plan For is the amount at one age, and the line under it gives the other ages.
+    for (const width of [390, 320]) {
+      const page = await browser.newPage({ width, height: 664 });
+      await page.goto(PAGE_URL);
+      await page.waitFor(() => !!(window.fullCreditKY && document.getElementById('f-salary')));
+      const w = workOut((await snapshot(page)).data);
+      const readStrip = () => page.evaluate(() => {
+        const box = (id) => { const n = document.getElementById(id), r = n.getBoundingClientRect(); return { text: n.textContent.trim(), shown: n.getClientRects().length > 0, top: Math.round(r.top), bottom: Math.round(r.bottom), right: Math.round(r.right) }; };
+        return { left: box('strip-left'), note: box('strip-left-note'), want: box('strip-want'), others: ['strip-pension-note', 'strip-ss-note', 'strip-savings-note', 'strip-want-note'].filter((id) => box(id).shown),
+          tile: Math.round(document.querySelector('.tile--left').getBoundingClientRect().right), sideways: document.documentElement.scrollWidth - innerWidth };
+      });
+      const others = (e) => { const worst = worstOf(e); return e.snaps.filter((x) => x !== worst).map((x) => `${usd(x.gap)} at ${x.age}`).join(', '); };
+      const a = await readStrip();
+      check(`final review, the summary at ${width} wide: under Left To Plan For "$789 at 85" a line says "$0 at 55", the Target amount is level with it, and the other tiles keep their lines off`,
+        a.left.text === '$789 at 85' && a.note.shown && a.note.text === '$0 at 55' && a.note.text === others(w.A) && a.note.top >= a.left.bottom - 1 && a.note.right <= a.tile && Math.abs(a.want.top - a.left.top) <= 1
+        && a.others.length === 0 && a.sideways <= 0, JSON.stringify(a));
+      await showPlan(page, 'B');
+      const b = await readStrip();
+      check(`final review, the summary at ${width} wide with Leave selected: the line under Left To Plan For gives the other age checked, from calc.js`,
+        b.note.shown && b.note.text === others(w.B) && /^\$[\d,]+ at \d+$/.test(b.note.text) && Math.abs(b.want.top - b.left.top) <= 1 && b.sideways <= 0, JSON.stringify(b));
+      await page.close();
+    }
+  } catch (err) { check('final review: ran to the end', false, err.stack || err); }
 } finally {
   await browser.close();
   fs.rmSync(tmp, { recursive: true, force: true });
