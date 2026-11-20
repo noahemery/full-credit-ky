@@ -739,11 +739,25 @@ dialog[open] { display: flex; flex-direction: column; }
   .numbers .seg label { padding: 0 8px; }
 }
 
-/* ===== Motion: only small feedback, and none if the reader asks for less ===== */
+/* ===== Motion: small feedback and an optional layer of movement, with one switch that turns all of it off =====
+   The switch is html[data-motion="off"]. The script in the head sets it when the device asks for less motion or the
+   address ends in ?motion=off, and Pause Motion sets it while the page is open. Nothing is remembered between visits.
+   Every effect moves or fades only (transform and opacity), plays once, and ends in the state the page shows with
+   motion off. An effect that needs a starting state gets it from the script, never from a style here, so nothing is
+   hidden when scripts are off. */
+:root { --m-fast: 120ms; --m-mid: 220ms; --m-slow: 420ms; --m-ease: var(--ease); }
+html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="off"] *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+html[data-motion="off"] .btn:hover, html[data-motion="off"] .btn:active { transform: none !important; }
+/* With scripts off there is no switch, so the device's own setting is followed here. */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
-  .btn:hover, .btn:active { transform: none !important; }
+  html:not([data-motion="on"]) *, html:not([data-motion="on"]) *::before, html:not([data-motion="on"]) *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+  html:not([data-motion="on"]) .btn:hover, html:not([data-motion="on"]) .btn:active { transform: none !important; }
 }
+/* Pause Motion keeps the width of its longer label in the top line and the footer, so nothing beside it moves or
+   wraps when it reads Play Motion. */
+.bar__nav > [data-motion-toggle], .foot [data-motion-toggle] { flex-direction: column; justify-content: center; gap: 0; }
+.foot [data-motion-toggle] { display: inline-flex; align-items: flex-start; }
+.bar__nav > [data-motion-toggle]::after, .foot [data-motion-toggle]::after { content: "Pause Motion"; height: 0; overflow: hidden; visibility: hidden; }
 
 /* ===== High contrast mode ===== */
 @media (forced-colors: active) {
@@ -874,6 +888,14 @@ dialog[open] { display: flex; flex-direction: column; }
   html.print-todo .page, html.print-todo .plate__lede, html.print-todo .plate__for, html.print-todo #print-numbers, html.print-todo #step-3 .step__head { display: none !important; }
 }
 </style>
+<script id="motion-switch">
+/* Motion is on unless the device asks for less or the address ends in ?motion=off. Set before the page is drawn. */
+(function () {
+  var off = false;
+  try { off = /[?&]motion=off(&|$)/.test(window.location.search) || !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { off = false; }
+  document.documentElement.setAttribute('data-motion', off ? 'off' : 'on');
+})();
+</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip To Content</a>
@@ -909,11 +931,13 @@ dialog[open] { display: flex; flex-direction: column; }
       <button type="button" class="barbtn" id="btn-new">New</button>
       <button type="button" class="barbtn bar__wide" data-open="dlg-rules">Rules And Sources</button>
       <button type="button" class="barbtn bar__wide" data-open="dlg-about">About</button>
+      <button type="button" class="barbtn bar__wide" data-motion-toggle>Pause Motion</button>
       <div class="bar__more">
         <button type="button" class="barbtn" id="btn-more" aria-expanded="false" aria-controls="more-menu">More</button>
         <div class="bar__menu" id="more-menu" hidden>
           <button type="button" class="barbtn" data-open="dlg-rules" data-opener="btn-more">Rules And Sources</button>
           <button type="button" class="barbtn" data-open="dlg-about" data-opener="btn-more">About</button>
+          <button type="button" class="barbtn" data-motion-toggle>Pause Motion</button>
         </div>
       </div>
     </nav>
@@ -1343,6 +1367,7 @@ dialog[open] { display: flex; flex-direction: column; }
     <div class="foot__links">
       <button type="button" class="linkbtn" data-open="dlg-rules">Rules And Sources</button>
       <button type="button" class="linkbtn" data-open="dlg-about">About And License</button>
+      <button type="button" class="linkbtn" data-motion-toggle>Pause Motion</button>
     </div>
     <p>Rules last reviewed November 12, 2026, and KRS 161.470 rules on November 18, 2026. Some come from Kentucky statute rather than a TRS fact sheet. Your numbers stay on this device: the page has no accounts and sends nothing anywhere.</p>
     <p>Copyright &copy; 2026 Noah Emery and Noah Crider. Released under the MIT License.</p>
@@ -2602,7 +2627,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       setMoreOpen(menu.hidden);
       if (!menu.hidden) menu.querySelector('button').focus();
     });
-    document.addEventListener('click', function (e) { if (!btn.contains(e.target)) setMoreOpen(false); });
+    /* Pause Motion inside the menu leaves it open, so its new label can be read where it was pressed. */
+    document.addEventListener('click', function (e) {
+      if (!btn.contains(e.target) && !(e.target.closest && e.target.closest('#more-menu [data-motion-toggle]'))) setMoreOpen(false);
+    });
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && !menu.hidden) { setMoreOpen(false); btn.focus(); }
     });
@@ -4441,7 +4469,54 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
   }
 
   /* =====================================================================
-     10. PUTTING IT ON THE PAGE
+     10. MOTION: an optional layer over the finished page
+     The page is always drawn in its finished state first. An effect then plays over it and ends in that same state,
+     so with motion off (html[data-motion="off"]) nothing here runs and nothing looks different.
+     Whether motion is on is kept in memory only: nothing is stored on the device.
+     ===================================================================== */
+  var ROOT = document.documentElement;
+  var motionOn = ROOT.getAttribute('data-motion') === 'on';
+  var effects = [];   // every effect in flight, as { finish: function } so one call can end them all
+  /* The three lengths and the one curve come from the style sheet's tokens, so there is one place to change them. */
+  var MS = { fast: 120, mid: 220, slow: 420 }, EASE = 'cubic-bezier(.2, .8, .2, 1)';
+  function readTokens() {
+    try {
+      var cs = window.getComputedStyle(ROOT);
+      ['fast', 'mid', 'slow'].forEach(function (k) { var v = parseFloat(cs.getPropertyValue('--m-' + k)); if (v > 0) MS[k] = v; });
+      var curve = cs.getPropertyValue('--ease').trim();
+      if (/^cubic-bezier\(/.test(curve)) EASE = curve;
+    } catch (e) { /* keep the values above */ }
+  }
+  function dropEffect(fx) { var i = effects.indexOf(fx); if (i >= 0) effects.splice(i, 1); }
+  /* End every effect now, each in its finished state. */
+  function finishMotion() {
+    effects.slice().forEach(function (fx) { try { fx.finish(); } catch (e) { /* already over */ } });
+    effects = [];
+    if (document.getAnimations) document.getAnimations().forEach(function (a) { try { a.finish(); } catch (e) { try { a.cancel(); } catch (e2) { /* gone */ } } });
+  }
+  function setMotion(on) {
+    motionOn = !!on;
+    ROOT.setAttribute('data-motion', motionOn ? 'on' : 'off');
+    if (!motionOn) finishMotion();
+    Array.prototype.forEach.call(document.querySelectorAll('[data-motion-toggle]'), function (b) { b.textContent = motionOn ? 'Pause Motion' : 'Play Motion'; });
+  }
+  function wireMotion() {
+    readTokens();
+    setMotion(motionOn);
+    Array.prototype.forEach.call(document.querySelectorAll('[data-motion-toggle]'), function (b) {
+      b.addEventListener('click', function () { setMotion(!motionOn); });
+    });
+    /* If the device starts asking for less motion while the page is open, stop. Play Motion can still turn it back on. */
+    var less = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    var onLess = function () { if (less.matches) setMotion(false); };
+    if (less && less.addEventListener) less.addEventListener('change', onLess);
+    else if (less && less.addListener) less.addListener(onLess);
+    /* Paper shows every effect finished. */
+    window.addEventListener('beforeprint', finishMotion);
+  }
+
+  /* =====================================================================
+     11. PUTTING IT ON THE PAGE
      ===================================================================== */
   var liveRegion = null, announceTimer = null, started = false;
   function announce() {
@@ -4477,6 +4552,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     wireDialogs();
     wireSteps();
     wireEven();
+    wireMotion();
     watchNumbers();
     document.addEventListener('click', function (e) {
       var t = e.target && e.target.closest ? e.target : null;
@@ -4516,7 +4592,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
   /* A small read-only handle so the page can be checked by a script. It cannot change anything. */
   window.fullCreditKY = {
     version: FILE_VERSION,
-    snapshot: function () { return JSON.parse(JSON.stringify({ data: state.data, isExample: state.isExample, dirty: state.dirty, step: state.step })); }
+    snapshot: function () { return JSON.parse(JSON.stringify({ data: state.data, isExample: state.isExample, dirty: state.dirty, step: state.step })); },
+    /* Whether motion is on, and how many effects are in flight. */
+    motion: function () { return { on: motionOn, running: effects.length }; }
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

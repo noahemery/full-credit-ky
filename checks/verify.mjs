@@ -82,6 +82,12 @@
 //      apply, and the heads-up says a refund owes income tax, plus the penalty unless you leave at 55 or later.
 //      Kentucky Deferred Comp is "open to public school employees where the district takes part. Ask your district.",
 //      in Rules And Sources and in Step 3, and nowhere is it open to public school employees without that.
+//  25. The motion layer's switch. Sections 1 to 24 load the page with ?motion=off. Motion is on by default, with
+//      timing tokens of about 120, 220 and 420ms. Pause Motion turns it off and reads Play Motion, in the top line, in
+//      More on a phone and in the footer, and the same control turns it back on. ?motion=off and a device that asks
+//      for less motion both start with it off. Nothing is stored. The top line keeps its height at every laptop
+//      width, the control keeps its width under either label, and every first-screen piece sits in the same place
+//      with motion on and off at 1366 by 650, 1280 by 800, 390 by 664 and 320 by 568.
 
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -92,7 +98,10 @@ import { launch, fileUrl } from './cdp.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PAGE_FILE = path.resolve(here, '..', 'full-credit-ky.html');
-const PAGE_URL = fileUrl(PAGE_FILE);
+// Sections 1 to 24 load the page with motion off (?motion=off), so they test the finished page and never an effect
+// part way through. Section 25 on tests the motion layer itself and loads MOTION_URL, where motion is on by default.
+const MOTION_URL = fileUrl(PAGE_FILE);
+const PAGE_URL = MOTION_URL + '?motion=off';
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'fcky-verify-'));
 
 let passed = 0, failed = 0;
@@ -115,6 +124,11 @@ async function openPage(browser) {
 }
 // The page redraws on the next animation frame after a change. Wait for that before reading what it shows.
 const settle = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true)))));
+// Wait until no effect of the motion layer is in flight: no running animation and none of the page's own, for two frames running.
+const motionSettled = (page, timeout = 15000) => page.waitFor(() => new Promise((done) => {
+  const quiet = () => document.getAnimations().length === 0 && window.fullCreditKY.motion().running === 0;
+  requestAnimationFrame(() => { const one = quiet(); requestAnimationFrame(() => done(one && quiet())); });
+}), { timeout });
 // Type a salary the way a person would: click the box, clear it, type, then leave the box.
 async function typeSalary(page, text) {
   await page.type('#f-salary', text, { clear: true });
@@ -1404,7 +1418,7 @@ try {
           && seen.lede === 'Kentucky teachers earn a pension instead of Social Security. See what yours is worth, what changes if you leave, and how to cover the rest.', JSON.stringify(seen));
         check(`first screen, ${state} on ${label}: the cover sits ${mobile ? 'on top of' : 'to the left of'} the page, and the top line ${mobile ? 'wraps above the buttons with the less-used ones under More' : 'is one bar with every button'}`,
           mobile ? seen.coverAbovePage && seen.noticeAboveButtons && seen.moreShown && seen.wideShown.length === 0
-            : seen.coverBesidePage && seen.noticeBesideButtons && !seen.moreShown && same(seen.wideShown, ['Rules And Sources', 'About']), JSON.stringify(seen));
+            : seen.coverBesidePage && seen.noticeBesideButtons && !seen.moreShown && same(seen.wideShown, ['Rules And Sources', 'About', 'Play Motion']), JSON.stringify(seen));
         if (state === 'the example') {
           check(`first screen on ${label}: Step 1's result is one big number, its unit and one sentence`,
             seen.num === '$3,342' && seen.unit === 'a month' && seen.numShown && !seen.promptShown && !seen.nextShown && seen.exampleLine === 'Example numbers, not yours.'
@@ -1487,7 +1501,7 @@ try {
     const shut = await menu();
     await phone.click('#btn-more');
     const opened = await menu();
-    check('more: on a phone, More opens a short menu with Rules And Sources and About', !shut.open && shut.expanded === 'false' && opened.open && opened.expanded === 'true' && same(opened.items, ['Rules And Sources', 'About']),
+    check('more: on a phone, More opens a short menu with Rules And Sources, About and the motion control', !shut.open && shut.expanded === 'false' && opened.open && opened.expanded === 'true' && same(opened.items, ['Rules And Sources', 'About', 'Play Motion']),
       `${JSON.stringify(shut)}\n${JSON.stringify(opened)}`);
     await phone.press('Escape');
     const escaped = await menu();
@@ -3336,6 +3350,121 @@ try {
     check('final review: no page errors', page.errors.length === 0, page.errors.join('\n'));
     await page.close();
   } catch (err) { check('final review: ran to the end', false, err.stack || err); }
+
+  // ---- 25. The motion layer's switch ----
+  try {
+    const openAt = async (url, { width = 1280, height = 800, mobile = false, features = null } = {}) => {
+      const p = await browser.newPage({ width, height, mobile });
+      if (features) await p.emulateMedia({ features });
+      await p.goto(url);
+      await p.waitFor(() => !!(window.fullCreditKY && document.getElementById('f-salary')));
+      await motionSettled(p);
+      return p;
+    };
+    const motionState = (p) => p.evaluate(() => ({
+      attr: document.documentElement.getAttribute('data-motion'), handle: window.fullCreditKY.motion(),
+      labels: [...document.querySelectorAll('[data-motion-toggle]')].map((b) => b.textContent),
+      shown: [...document.querySelectorAll('[data-motion-toggle]')].filter((b) => b.getClientRects().length).map((b) => (b.closest('.bar__menu') ? 'more' : b.closest('.foot') ? 'foot' : 'bar')),
+    }));
+    const page = await openAt(MOTION_URL);
+    const first = await motionState(page);
+    check('motion: it is on by default, and the control reads Pause Motion in the top line and the footer',
+      first.attr === 'on' && first.handle.on === true && same(first.labels, ['Pause Motion', 'Pause Motion', 'Pause Motion']) && same(first.shown, ['bar', 'foot']), JSON.stringify(first));
+    const tokens = await page.evaluate(() => { const cs = getComputedStyle(document.documentElement); return ['--m-fast', '--m-mid', '--m-slow', '--m-ease'].map((k) => cs.getPropertyValue(k).trim()); });
+    check('motion: the timing tokens are 120ms, 220ms and 420ms with one ease-out curve',
+      same(tokens.slice(0, 3), ['120ms', '220ms', '420ms']) && /^cubic-bezier\(/.test(tokens[3]), tokens.join(' | '));
+    const barBox = () => page.evaluate(() => { const b = document.querySelector('.bar__nav > [data-motion-toggle]').getBoundingClientRect(), n = document.querySelector('.bar__nav').getBoundingClientRect();
+      return [b.left, b.width, n.left, n.width, document.getElementById('notice-top').getBoundingClientRect().height]; });
+    const boxOn = await barBox();
+    await page.click('.bar__nav > [data-motion-toggle]');
+    await settle(page);
+    const paused = await motionState(page), boxOff = await barBox();
+    check('motion: Pause Motion turns it off, and every copy of the control then reads Play Motion',
+      paused.attr === 'off' && paused.handle.on === false && same(paused.labels, ['Play Motion', 'Play Motion', 'Play Motion']), JSON.stringify(paused));
+    check('motion: the control keeps its place and width under either label, so nothing in the top line moves', same(boxOn, boxOff), `${boxOn}\n${boxOff}`);
+    await page.click('.foot [data-motion-toggle]');
+    await settle(page);
+    const again = await motionState(page);
+    check('motion: Play Motion, here from the footer, turns it back on', again.attr === 'on' && again.handle.on === true && same(again.labels, ['Pause Motion', 'Pause Motion', 'Pause Motion']), JSON.stringify(again));
+    const stored = await page.evaluate(() => { try { return [localStorage.length, sessionStorage.length, document.cookie]; } catch (e) { return [0, 0, '']; } });
+    check('motion: the choice is kept in memory only: nothing in localStorage, sessionStorage or cookies', same(stored, [0, 0, '']), JSON.stringify(stored));
+    await page.reload();
+    await page.waitFor(() => !!window.fullCreditKY);
+    const reloaded = await motionState(page);
+    await page.click('.bar__nav > [data-motion-toggle]');
+    await page.reload();
+    await page.waitFor(() => !!window.fullCreditKY);
+    const forgot = await motionState(page);
+    check('motion: a reload starts with motion on again, whatever was picked before', reloaded.attr === 'on' && forgot.attr === 'on', `${reloaded.attr} ${forgot.attr}`);
+    check('motion: no page errors', page.errors.length === 0, page.errors.join('\n'));
+    await page.close();
+
+    const off = await openAt(PAGE_URL);
+    const offState = await motionState(off);
+    check('motion: ?motion=off starts with motion off and the control reading Play Motion', offState.attr === 'off' && offState.handle.on === false && same(offState.labels, ['Play Motion', 'Play Motion', 'Play Motion']), JSON.stringify(offState));
+    await off.click('.bar__nav > [data-motion-toggle]');
+    const offOn = await motionState(off);
+    check('motion: with ?motion=off, Play Motion still turns it on', offOn.attr === 'on', JSON.stringify(offOn));
+    await off.close();
+
+    const less = await openAt(MOTION_URL, { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+    const lessState = await motionState(less);
+    check('motion: a device that asks for less motion starts with it off', lessState.attr === 'off' && lessState.handle.on === false && same(lessState.labels, ['Play Motion', 'Play Motion', 'Play Motion']), JSON.stringify(lessState));
+    await less.close();
+    // Asking for less motion while the page is open turns it off too.
+    const later = await openAt(MOTION_URL);
+    await later.emulateMedia({ features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+    await settle(later);
+    const laterState = await motionState(later);
+    check('motion: a device that starts asking for less motion while the page is open turns it off', laterState.attr === 'off', JSON.stringify(laterState));
+    await later.close();
+
+    // On a phone the control is under More, and it stays open so the new label can be read.
+    const phone = await openAt(MOTION_URL, { width: 390, height: 664, mobile: true });
+    const hiddenBar = await motionState(phone);
+    await phone.click('#btn-more');
+    await phone.click('#more-menu [data-motion-toggle]');
+    await settle(phone);
+    const inMenu = await phone.evaluate(() => ({ open: !document.getElementById('more-menu').hidden, label: document.querySelector('#more-menu [data-motion-toggle]').textContent,
+      attr: document.documentElement.getAttribute('data-motion'), sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth }));
+    await phone.press('Escape');
+    const shut = await phone.evaluate(() => ({ open: !document.getElementById('more-menu').hidden, focus: document.activeElement && document.activeElement.id }));
+    check('motion: on a phone the control is inside More, not in the top line. It turns motion off, the menu stays open on Play Motion, and Escape shuts it',
+      same(hiddenBar.shown, ['foot']) && inMenu.open && inMenu.label === 'Play Motion' && inMenu.attr === 'off' && inMenu.sideways <= 0 && !shut.open && shut.focus === 'btn-more',
+      `${JSON.stringify(hiddenBar.shown)} ${JSON.stringify(inMenu)} ${JSON.stringify(shut)}`);
+    await phone.close();
+
+    // The top line keeps the height it had before the control was added (44px and its border), at every laptop width.
+    {
+      const tall = [];
+      for (const width of [861, 880, 900, 940, 980, 1024, 1100, 1200, 1280, 1366]) {
+        const p = await openAt(MOTION_URL, { width, height: 700 });
+        const h = await p.evaluate(() => document.getElementById('notice-top').getBoundingClientRect().height);
+        if (h !== 45) tall.push(`${width}: ${h}`);
+        await p.close();
+      }
+      check('motion: the top line is still 45px tall with the control in it, from 861 to 1366 wide', tall.length === 0, tall.join(', '));
+    }
+
+    // First-screen pieces sit in the same place with motion on and off, once anything that plays on load has ended.
+    const PIECES = ['#notice-top', '.bar__note', '.bar__nav', '#btn-open', '#btn-save', '#btn-new', '.book', '.cover', '.plate', '#book-name', '.plate__lede', '#built-for', '.page',
+      '#example-banner', '#hero', '#hero-num', '#hero-unit', '#hero-say', '.pick', '.pick label', '.ruler', '#ruler-age', '#ruler-tab', '#ruler-flags', '.flag b', '#paths', '#path-stay', '#path-leave',
+      '#path-stay .path__big b', '#path-leave .path__big b', '.paths__go', '#stripbar', '#strip', '#strip-pension', '#strip-ss', '#strip-savings', '#strip-want', '#strip-left', 'nav.steps', '.stepbtn', '#step-1-title', '#s1-lead'];
+    const places = (p) => p.evaluate((list) => {
+      const out = {};
+      for (const sel of list) out[sel] = [...document.querySelectorAll(sel)].map((el) => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map((x) => Math.round(x * 100) / 100).join(' '); }).join(' | ');
+      out.page = document.documentElement.scrollWidth + ' ' + document.documentElement.scrollHeight;
+      return out;
+    }, PIECES);
+    for (const [width, height, mobile] of [[1366, 650, false], [1280, 800, false], [390, 664, true], [320, 568, true]]) {
+      const a = await openAt(MOTION_URL, { width, height, mobile }), b = await openAt(PAGE_URL, { width, height, mobile });
+      const pa = await places(a), pb = await places(b);
+      const moved = Object.keys(pb).filter((k) => pa[k] !== pb[k]);
+      check(`motion: at ${width} by ${height} every first-screen piece is in the same place with motion on and off`, moved.length === 0 && Object.keys(pb).length === PIECES.length + 1,
+        moved.map((k) => `${k}\n  on:  ${pa[k]}\n  off: ${pb[k]}`).join('\n'));
+      await a.close(); await b.close();
+    }
+  } catch (err) { check('motion: ran to the end', false, err.stack || err); }
 } finally {
   await browser.close();
   fs.rmSync(tmp, { recursive: true, force: true });
