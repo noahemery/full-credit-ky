@@ -423,6 +423,64 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
     } catch (err) { check('pencil underline: ran to the end', false, err.stack || err); }
   }
 
+  // ---- 30. Defects the final review found, each fixed and checked here ----
+  if (want(30)) {
+    try {
+      const on = await openAt(browser, MOTION_URL);
+      await front(on);
+      // The figures in the two boxes count, as the table's do. They used to fade, because a line was written in several pieces.
+      await goStep(on, 2); await motionSettled(on);
+      await on.evaluate(() => document.getElementById('stop-up').click());
+      await frames(on, 3);
+      const boxes = await on.evaluate(() => ({ counting: document.querySelectorAll('#give-stay li .roll, #give-leave li .roll').length, lines: document.querySelectorAll('#give-stay li, #give-leave li').length }));
+      await motionSettled(on);
+      check('review: in Step 2, a new stop age makes the figures in the two boxes count to their new values', boxes.counting >= 2 && boxes.lines >= 2, JSON.stringify(boxes));
+      // A count keeps to the same words even when it takes over from one in flight, and a table amount that went away is forgotten.
+      const stale = await on.evaluate(() => new Promise(async (done) => {
+        const frame = () => new Promise((r) => requestAnimationFrame(() => r())), bad = [];
+        const words = (n) => (n.querySelector('.rolltext') ? [...n.childNodes].map((c) => (c.nodeType === 3 ? c.nodeValue : [...c.childNodes].map((k) => (k.nodeType === 3 ? k.nodeValue : '$')).join(''))).join('') : n.textContent).replace(/\$[\d,]*/g, '$').replace(/\d+/g, '#');
+        document.getElementById('even-all').open = true;
+        for (const pick of ['62', '70', '67', '62']) { document.querySelector(`#claim-seg input[value="${pick}"]`).click(); document.getElementById('stop-up').click(); await frame(); await frame();
+          for (const n of document.querySelectorAll('#even-grid .even__parts li')) { const over = n.querySelector('.roll'), under = n.querySelector('.rollbox__final'); if (over && under && Math.abs(Number(over.textContent.replace(/[^0-9]/g, '')) - Number(under.textContent.replace(/[^0-9]/g, ''))) > 6000) bad.push(over.textContent + ' to ' + under.textContent + ' in ' + words(n)); } }
+        done(bad);
+      }));
+      await motionSettled(on);
+      check('review: changes made faster than a count takes never start a table amount from an unrelated figure', stale.length === 0, stale.join('\n'));
+      // A heads-up that goes away after a step change does not fade over the step now showing.
+      await goStep(on, 1); await moveRuler(on, 49); await settle(on); await motionSettled(on);
+      await goStep(on, 2); await frames(on, 2);
+      await on.evaluate(() => { const f = document.getElementById('f-stopAt'); f.dispatchEvent(new Event('change', { bubbles: true })); });
+      await goStep(on, 1); await frames(on, 2);
+      await moveRuler(on, 55); await frames(on, 3);
+      const ghost = await on.evaluate(() => [...document.querySelectorAll('.caution--leaving')].map((g) => { const r = g.getBoundingClientRect(), lead = document.getElementById('s1-lead').getBoundingClientRect(); return Math.round(r.top) >= Math.round(lead.top) - 2 && Math.round(r.bottom) <= Math.round(lead.bottom + r.height) + 2 && r.left >= lead.left - 2; }));
+      await motionSettled(on);
+      check('review: after moving between steps, a heads-up that goes away fades out where it stood in the step now showing', ghost.length === 1 && ghost[0] === true, JSON.stringify(ghost));
+      // Two saves in a row: the second stamp shows.
+      await on.evaluate(() => { window.scrollTo(0, 0); document.getElementById('btn-save').click(); });
+      await sleep(250);
+      await on.evaluate(() => document.getElementById('btn-save').click());
+      await sleep(350);
+      const stamp = await on.evaluate(() => ({ shown: !document.getElementById('saved-stamp').hidden, opacity: getComputedStyle(document.getElementById('saved-stamp')).opacity }));
+      await motionSettled(on);
+      const stampEnd = await on.evaluate(() => document.getElementById('saved-stamp').hidden);
+      check('review: a second save while the stamp is showing presses a new stamp, which then goes away as usual', stamp.shown && stamp.opacity === '1' && stampEnd, JSON.stringify({ stamp, stampEnd }));
+      // New numbers that move the page's own stop age and its flags together do not pop a flag.
+      await on.click('#btn-mine'); await settle(on);
+      const popped = await on.evaluate(() => new Promise((done) => {
+        const f = document.getElementById('f-service'); f.value = '12'; f.dispatchEvent(new Event('input', { bubbles: true }));
+        let n = 0, seen = 0; const tick = () => { seen += document.getAnimations().filter((a) => a.effect.target.closest && a.effect.target.closest('#ruler-flags, #ruler-ticks')).length; if (++n < 8) requestAnimationFrame(tick); else done(seen); }; requestAnimationFrame(tick);
+      }));
+      check('review: typing a new number of years, which redraws the flags, does not pop one', popped === 0, String(popped));
+      // Hover adds a move to a step tab and nothing else: no fill is animated that was not before.
+      const tabs = await on.evaluate(() => [getComputedStyle(document.querySelector('.stepbtn')).transitionProperty, getComputedStyle(document.querySelector('.barbtn')).transitionProperty, getComputedStyle(document.getElementById('hero-num')).fontVariantNumeric]);
+      const sheet = fs.readFileSync(PAGE_FILE, 'utf8');
+      check('review: the hover rules give a step tab its old edge transition plus the move, and a top-line button its old fill transition plus the move, and nothing more',
+        /html\[data-motion="on"\] \.stepbtn, html\[data-motion="on"\] \.example button \{ transition: border-color var\(--m-fast\) var\(--m-ease\), transform var\(--m-fast\) var\(--m-ease\); \}/.test(sheet) && /html\[data-motion="on"\] \.barbtn \{ transition: background-color var\(--m-fast\) var\(--m-ease\), transform var\(--m-fast\) var\(--m-ease\); \}/.test(sheet), JSON.stringify(tabs));
+      check('review: no page errors', on.errors.length === 0, on.errors.join('\n'));
+      await on.close();
+    } catch (err) { check('review fixes: ran to the end', false, err.stack || err); }
+  }
+
   // ---- 18. Parity across teachers ----
   if (want(18)) {
     try {

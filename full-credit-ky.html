@@ -803,7 +803,7 @@ html[data-motion="off"] .btn:hover, html[data-motion="off"] .btn:active { transf
    screen reader hears only that. The count is laid over it from a box of no width, so nothing beside it moves. */
 .rollbox { white-space: nowrap; }
 .rollbox__final { opacity: 0; }
-.roll { display: inline-flex; width: 0; white-space: nowrap; font-variant-numeric: lining-nums tabular-nums; pointer-events: none; }
+.roll { display: inline-flex; width: 0; white-space: nowrap; pointer-events: none; }   /* the count takes the amount's own figures, so its last frame is the amount */
 .roll--end { justify-content: flex-end; }
 /* The label gets written, once, as the page opens: the name is shown from left to right as if inked, then the rule
    under the text is drawn across. Under one second, and nothing is laid over the label to do it. The name sits in a
@@ -837,9 +837,10 @@ html[data-motion="off"] .btn:hover, html[data-motion="off"] .btn:active { transf
    account choices and the ruler's marker. (Wide buttons already did this.) The heads-up boxes never move, and
    neither does Take It As Cash, which cannot be undone. */
 @media (hover: hover) and (pointer: fine) {
-  html[data-motion="on"] .barbtn, html[data-motion="on"] .stepbtn, html[data-motion="on"] .example button, html[data-motion="on"] .table .agebtn {
-    transition: background-color var(--m-fast) var(--m-ease), border-color var(--m-fast) var(--m-ease), transform var(--m-fast) var(--m-ease);
-  }
+  /* Each keeps the one color change it had before the layer (a top-line button's fill, a tab's edge) and gains the move. */
+  html[data-motion="on"] .barbtn { transition: background-color var(--m-fast) var(--m-ease), transform var(--m-fast) var(--m-ease); }
+  html[data-motion="on"] .stepbtn, html[data-motion="on"] .example button { transition: border-color var(--m-fast) var(--m-ease), transform var(--m-fast) var(--m-ease); }
+  html[data-motion="on"] .table .agebtn { transition: transform var(--m-fast) var(--m-ease); }
   html[data-motion="on"] .barbtn:hover, html[data-motion="on"] .stepbtn:hover, html[data-motion="on"] .example button:hover, html[data-motion="on"] .table .agebtn:hover { transform: translateY(-1px); }
   html[data-motion="on"] .barbtn:active, html[data-motion="on"] .stepbtn:active, html[data-motion="on"] .example button:active, html[data-motion="on"] .table .agebtn:active { transform: translateY(1px) scale(.985); }
   html[data-motion="on"] .choice:not(:has(input[value="cash"])):not(:has(input:disabled)) { transition: transform var(--m-fast) var(--m-ease); }
@@ -2856,6 +2857,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     drawCharts();
     watchViews();
     slideStepMark(cameFrom, document.querySelector('.stepbtn[aria-current="step"]'));
+    cautionsMoved();
     if (moveFocus) {
       /* Bring the summary and the top of the step back if the reader had scrolled past them. Steps 2 and 3 start
          below the first screen, so from the top of the page they are brought up too. Step 1's result is already there. */
@@ -4906,17 +4908,21 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     delete rollFrom[key];
     /* lead: the amount is the node's opening words, with a smaller line after it that is left alone. */
     var tn = node ? (lead ? (node.firstChild && node.firstChild.nodeType === 3 ? node.firstChild : null) : onlyText(node)) : null;
+    /* A line can be written in several pieces of text and nothing else. It counts as one line, and its own pieces are
+       put back when the count ends, so the line is set exactly as it was. */
+    var pieces = node && !tn && !lead ? Array.prototype.slice.call(node.childNodes) : [];
+    if (pieces.length < 2 || !pieces.every(function (c) { return c.nodeType === 3; })) pieces = [];
     var text = node ? (tn ? tn.nodeValue : (lead ? '' : node.textContent)) : null, before = rollMemo[key];
     if (text === null) { delete rollMemo[key]; return 'same'; }
     rollMemo[key] = text;
-    var changed = before !== undefined && before !== text, to = moneyIn(text), words = !strict || live || !changed || shapeOf(before) === shapeOf(text);
+    var changed = before !== undefined && before !== text, to = moneyIn(text), words = !strict || !changed || shapeOf(before) === shapeOf(text);
     if (!from && changed) from = moneyIn(before);
     /* The count is drawn in the finished amount's box. A count with more digits than that amount would be wider than
        the box and run over the words after it, so a count coming down from a longer number starts at the largest
        number that fits ($999 on the way to $789). */
     if (from && from.length === to.length) from = from.map(function (v, i) { return Math.min(v, Math.pow(10, String(to[i]).length) - 1); });
     var can = from && to.length > 0 && from.length === to.length && words && to.some(function (v, i) { return v !== from[i]; });
-    if (!motionOn || printing || !can || !tn || !node.animate || !node.getClientRects().length) return changed ? 'changed' : 'same';
+    if (!motionOn || printing || !can || (!tn && !pieces.length) || !node.animate || !node.getClientRects().length) return changed ? 'changed' : 'same';
     var end = /^(right|end)$/.test(window.getComputedStyle(node).textAlign), counts = [], kids = [], last = 0, i = 0, m;
     MONEY.lastIndex = 0;
     while ((m = MONEY.exec(text))) {
@@ -4932,7 +4938,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     var wrap = el('span', { class: 'rolltext' }, kids);
     /* Everything above only reads the page. The change itself waits until every amount in the batch has been read. */
     starts.push(function () {
-      node.replaceChild(wrap, tn);
+      if (tn) node.replaceChild(wrap, tn); else { pieces.forEach(function (c) { node.removeChild(c); }); node.appendChild(wrap); }
       /* The animation is the clock, eased by the page's one curve. It changes nothing by itself: the count is the effect. */
       var fx = { wrap: wrap, counts: counts, from: from, to: to, values: from.slice(),
         anim: wrap.animate([{ opacity: 1 }, { opacity: 1 }], { duration: MS.slow, easing: EASE }) };
@@ -4940,7 +4946,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
         if (rolls[key] === fx) delete rolls[key];
         dropEffect(fx);
         try { fx.anim.cancel(); } catch (e) { /* already over */ }
-        if (wrap.parentNode) wrap.parentNode.replaceChild(document.createTextNode(text), wrap);
+        if (!wrap.parentNode) return;
+        if (tn) wrap.parentNode.replaceChild(document.createTextNode(text), wrap);
+        else { pieces.forEach(function (c) { wrap.parentNode.insertBefore(c, wrap); }); wrap.parentNode.removeChild(wrap); }
       };
       rolls[key] = fx;
       effects.push(fx);
@@ -4967,7 +4975,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
   function rollSaveMore() {
     var items = [], big = document.querySelector('#way-save-body .way__big');
     if (big) items.push(['save-big', big, true, true]);
-    Array.prototype.forEach.call(document.querySelectorAll('#way-save-body p strong'), function (n, i) { items.push(['save-strong-' + i, n, true]); });
+    Array.prototype.forEach.call(document.querySelectorAll('#way-save-body p strong'), function (n) { items.push(['save-strong-' + shapeOf(n.parentNode.textContent), n, true]); });   // by its sentence, so one sentence's amount never counts into another's
     Array.prototype.forEach.call(document.querySelectorAll('#way-save-body td'), function (n, i) { items.push(['save-td-' + i, n, true]); });
     var keys = items.map(function (it) { return it[0]; });
     saveKeys.forEach(function (k) { if (keys.indexOf(k) < 0) delete rollMemo[k]; });
@@ -4978,7 +4986,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
      boxes and in the table count to their new values. A line whose words changed, not only its figures, fades in.
      The headline cross-fades: a copy of the old one fades out over the new one as it fades in. The copy is laid over
      the headline's own corner and takes no room. */
-  var evenSayWas = null;
+  var evenSayWas = null, evenKeys = [];
   function motionAfterEven() {
     var say = $('even-say'), shown = !$('s2-even').hidden && say.getClientRects().length > 0, items = [], lines = [];
     ['give-stay', 'give-leave'].forEach(function (g) {
@@ -4995,6 +5003,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
         Array.prototype.forEach.call(cell.querySelectorAll('.even__amt b, .even__parts li'), function (n, j) { items.push([name + '-' + seen[name] + '-' + c + '-' + j, n, true]); });
       });
     });
+    /* An amount that is not in the table this time is forgotten, so if its row comes back it is simply shown and does not count from an old figure. */
+    var here = {};
+    items.forEach(function (it) { here[it[0]] = true; });
+    evenKeys.forEach(function (k) { if (!here[k]) delete rollMemo[k]; });
+    evenKeys = Object.keys(here);
     var how = rollMany(items);
     if (shown) lines.forEach(function (x, i) { if (how[i] === 'changed' || x.added) fadeIn(x.li); });
     var was = evenSayWas;
@@ -5021,15 +5034,18 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     stamp.style.left = Math.round(clamp(btn.left + btn.width / 2 - w / 2, 8, Math.max(8, wide - w - 8))) + 'px';
     stamp.style.top = Math.round(Math.max(8, btn.bottom + 4)) + 'px';
     var at = 'rotate(-4deg) scale(1)';
+    /* Each stamp puts itself away, and only itself: the end of an earlier one is reported a frame late and must not hide this one. */
+    var fx = {}, away = function () { if (stampFx === fx) { stamp.hidden = true; stampFx = null; } };
     var anim = play(stamp, [{ opacity: 0, transform: 'rotate(-4deg) scale(1.3)', easing: EASE }, { opacity: 1, transform: at, offset: 0.09 }, { opacity: 1, transform: at, offset: 0.84 }, { opacity: 0, transform: at }],
-      1400, { easing: 'linear', fill: 'none' }, function () { stamp.hidden = true; stampFx = null; });
-    stampFx = anim ? { finish: function () { try { anim.finish(); } catch (e) { /* over */ } stamp.hidden = true; stampFx = null; } } : null;
+      1400, { easing: 'linear', fill: 'none' }, away);
+    fx.finish = function () { try { anim.finish(); } catch (e) { /* over */ } away(); };
+    stampFx = anim ? fx : null;
     if (!anim) stamp.hidden = true;
   }
   /* ---- Milestone flags ----
      When the marker reaches or passes the age a flag stands at, the flag's words do one small pop, and its mark and
      the ruler's tick under it thicken and darken for a moment. Only the flag that was crossed moves. */
-  var rulerWas = null;
+  var rulerWas = null, rulerKeyWas = '';
   function flagsCrossed(a, b) {
     var min = Number($('ruler-age').min), ticks = $('ruler-ticks').children;
     var words = 'translateX(calc(-50% + var(--shift, 0px)))';   // where fitFlags put the words. The pop keeps it.
@@ -5156,12 +5172,18 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
      room. Nothing else is done to a heads-up: no pulse and no change of color. Opening a step does not count, only
      a change to the numbers. */
   var cautionWas = null;
-  function cautionsAfterRender() {
+  function cautionsNow() {
     var main = $('main'), base = main.getBoundingClientRect(), now = {};
     Array.prototype.forEach.call(main.querySelectorAll('.caution:not(.caution--leaving)'), function (c) {
       var host = c.closest('[id]'), title = c.querySelector('.caution__title'), key = (host ? host.id : '') + '|' + (title ? title.textContent : ''), r = c.getBoundingClientRect();
       now[key] = { node: c, shown: r.width > 0, left: r.left - base.left, top: r.top - base.top, width: r.width };
     });
+    return now;
+  }
+  /* A step was opened or the window changed size: which boxes are showing, and where, is read again. Nothing plays. */
+  function cautionsMoved() { if (cautionWas) cautionWas = cautionsNow(); }
+  function cautionsAfterRender() {
+    var main = $('main'), now = cautionsNow();
     if (cautionWas && motionOn && !printing) {
       Object.keys(now).forEach(function (key) {
         if (!cautionWas[key] && now[key].shown) play(now[key].node, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'translateY(0)' }], MS.slow);
@@ -5211,7 +5233,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       jobs.push(['c1', $('c1-plot'), fillBars]); jobs.push(['s1-formula', $('s1-formula'), showWork]);
       if (document.querySelector('#s1-formula .tally')) jobs.push(['s1-tally', document.querySelector('#s1-formula .tally'), function (host) { drawTally(host, 0); }]);
     }
-    Array.prototype.forEach.call(sec.querySelectorAll('.cov__bar'), function (n, i) { jobs.push(['s' + state.step + '-cov-' + i, n, fillBars]); });
+    var perCard = {};
+    Array.prototype.forEach.call(sec.querySelectorAll('.cov__bar'), function (n) {
+      var card = n.closest('.plan'), name = card ? card.getAttribute('aria-labelledby') : 'step';
+      perCard[name] = (perCard[name] || 0) + 1;
+      jobs.push(['s' + state.step + '-cov-' + name + '-' + perCard[name], n, fillBars]);
+    });
     Array.prototype.forEach.call(sec.querySelectorAll('.meter svg'), function (n, i) { jobs.push(['s' + state.step + '-meter-' + i, n, fillBars]); });
     Array.prototype.forEach.call(sec.querySelectorAll('.card, .chart'), function (n, i) { jobs.push(['s' + state.step + '-card-' + i, n, revealCard, true]); });
     jobs = jobs.filter(function (j) { return !seenOnce[j[0]]; });
@@ -5254,8 +5281,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     tallyAfterRender();
     watchViews();
     var age = D && D.ready ? D.s.retireAge : null;
-    if (rulerWas !== null && age !== null && age !== rulerWas) flagsCrossed(rulerWas, age);
+    /* Only when the same flags are standing as last time. New numbers can move the age and the flags together, and that is not the marker crossing one. */
+    if (rulerWas !== null && age !== null && age !== rulerWas && rulerKey === rulerKeyWas) flagsCrossed(rulerWas, age);
     rulerWas = age;
+    rulerKeyWas = rulerKey;
   }
   /* A different plan altogether (a file opened, New, the example brought back): end everything and forget the old
      amounts, so the new plan is simply shown and nothing counts from one teacher's number to another's. */
@@ -5362,7 +5391,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       document.documentElement.classList.remove('print-todo');
       drawCharts();
     });
-    window.addEventListener('resize', debounce(function () { if (!printing) { drawCharts(); fitFlags(); } }, 150));
+    window.addEventListener('resize', debounce(function () { if (!printing) { drawCharts(); fitFlags(); cautionsMoved(); } }, 150));
     setNumbersOpen(!state.isExample);
     render();
     syncAllInputs();

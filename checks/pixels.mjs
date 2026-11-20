@@ -13,7 +13,8 @@
 // It takes the first screen and each step, as a whole page, at 1366 by 650, 1280 by 800, 390 by 664 and 320 by 568.
 //
 //   First screens must match pixel for pixel, apart from the top line's buttons, where Pause Motion was added.
-//   Steps 1 and 3 must match pixel for pixel down to the footer's row of links, where the motion control was added.
+//   Step 3 must match pixel for pixel down to the footer's row of links, where the motion control was added.
+//   Step 1 must match down to the row that now holds the pencil tally. Below it the card is one line taller.
 //   Step 2 must match pixel for pixel down to the new Play The Years block. The block itself is new, so it has nothing
 //   to be compared with. Below it the page is drawn lower by the block's height, which puts the same words on other
 //   sub-pixels, so there the pieces are compared by place and size: each the same height, each lower by that much.
@@ -66,6 +67,9 @@ async function shoot(browser, file, query, outDir) {
         const r = q('.bar__nav').getBoundingClientRect();
         return { nav: { x: Math.floor(r.left) - 2, y: Math.floor(r.top) - 2, w: Math.ceil(r.width) + 4, h: Math.ceil(r.height) + 4 }, foot: top(q('.foot__links')),
           gives: q('.even__gives') && q('.even__gives').getClientRects().length ? Math.ceil(q('.even__gives').getBoundingClientRect().bottom + window.scrollY) : null, all: top(q('#even-all')),
+          // Step 1: the tally under the years of service is new. The row it is in starts here, and these are the card it is in and the chart after it.
+          tallyRow: q('#s1-formula .facts > div') && q('#s1-formula .facts > div').getClientRects().length ? top(q('#s1-formula .facts > div')) : null, hasTally: !!q('#s1-formula .tally'),
+          card: ['#s1-formula', '#c2'].map((s) => { const el = q(s); if (!el || !el.getClientRects().length) return null; const b = el.getBoundingClientRect(); return [Math.round((b.top + window.scrollY) * 10) / 10, Math.round(b.height * 10) / 10]; }),
           // The pieces of Step 2 under the comparison card, each as top and height, to see that only their distance from the top changed.
           under: ['#even-all', '#s2-main', '#c3', '#s2-plans', '.plan', '#s2-account', '#s2-rules', '.pager'].map((s) => [...document.querySelectorAll(s)].filter((el) => el.getClientRects().length).map((el) => { const b = el.getBoundingClientRect(); return [Math.round((b.top + window.scrollY) * 10) / 10, Math.round(b.height * 10) / 10]; })) };
       });
@@ -149,6 +153,12 @@ try {
         const d = diffRows(a, b, 0, 0, Math.min(a.height, b.height), navs);
         report(d.count === 0 && a.height === b.height, `pixels, first screen at ${size.name}: with motion off it matches main pixel for pixel, apart from the top line's buttons`,
           d.count > 0 ? `${d.count} pixels differ, inside ${d.box}` : (d.count < 0 ? d.why : (a.height !== b.height ? `heights ${a.height} and ${b.height}` : '')));
+      } else if (view === 'step1' && n.hasTally && n.tallyRow !== null) {
+        // Step 1: the same pixels down to the row that now holds the tally. The tally adds a line to that card, and the chart after it is that much lower.
+        const d = diffRows(a, b, 0, 0, Math.min(m.tallyRow, n.tallyRow), navs), grew = Math.round((n.card[0][1] - m.card[0][1]) * 10) / 10, moved = Math.round((n.card[1][0] - m.card[1][0]) * 10) / 10;
+        report(d.count === 0 && m.tallyRow === n.tallyRow && grew > 0 && grew === moved && n.card[1][1] === m.card[1][1],
+          `pixels, step1 at ${size.name}: with motion off it matches main pixel for pixel down to the years-of-service row (${m.tallyRow} rows). The tally makes that card ${grew}px taller, and the chart after it is the same height and ${moved}px lower`,
+          d.count > 0 ? `${d.count} pixels differ, inside ${d.box}` : `row at ${m.tallyRow} on main and ${n.tallyRow} now; card ${JSON.stringify(m.card)} on main and ${JSON.stringify(n.card)} now`);
       } else if (view !== 'step2' || n.gives === null) {
         const d = diffRows(a, b, 0, 0, Math.min(m.foot, n.foot), navs);
         report(d.count === 0 && m.foot === n.foot, `pixels, ${view} at ${size.name}: with motion off the whole step matches main down to the footer's links (${m.foot} rows)`,
