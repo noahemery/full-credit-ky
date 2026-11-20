@@ -822,37 +822,61 @@ html[data-motion="off"] .btn:hover, html[data-motion="off"] .btn:active { transf
 }
 @media print { .stamp { display: none !important; } }
 /* The opening: as the page opens with motion on, the page's composition notebook fills the window under the top line.
-   The cover's label is written, the cover swings open on its spine, a ruled page for each step flips past, and the
-   last page settles and fades into the page. About 3.3 seconds, once a load. A script lays it over the finished page,
-   so it takes no room and only moves and fades. Skip Intro, Escape or a top-line button ends it at once. */
+   The cover's label is written and the cover opens onto a contents page, whose three steps are written in one after
+   another. Then a run of pages flips past as light comes up through the paper, and the light fades into the page.
+   About 6 seconds, once a load. A script lays it over the finished page, so it takes no room and only moves and
+   fades. Skip Intro, Escape, Skip To Content or a top-line button ends it at once. */
 .intro {
-  position: fixed; z-index: 50; left: 0; right: 0; bottom: 0; top: 0; overflow: hidden; background: var(--bg);
-  --rule: 34px; --margin: 76px; --spine: 22px;
+  position: fixed; z-index: 50; left: 0; right: 0; bottom: 0; top: 0; overflow: hidden; background: #17191b;
+  --rule: 34px; --margin: 76px; --spine: 22px; --edge-t: 6px; --edge-r: 11px; --edge-b: 11px; --fold: 30%;
 }
 .intro__stage { position: absolute; inset: 0; perspective: 2200px; perspective-origin: 50% 42%; forced-color-adjust: none; }
 .intro__leaf { position: absolute; inset: 0; transform-origin: left center; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-/* A ruled page: rule lines on paper, a margin line, and the soft shade a binding casts near the spine. */
-.intro__page {
+.intro__marble { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* The back cover, under the pages: a dark board with its spine. Its edge shows round the page block once the cover is open. */
+.intro__back { position: absolute; inset: 0; background: #17191b; }
+.intro__back::before, .intro__cover::before { content: ""; position: absolute; inset: 0 auto 0 0; z-index: 1; width: var(--spine); background: #0d0e10; box-shadow: 1px 0 0 rgba(255, 255, 255, .14); }
+/* The page block sits on the back cover, a little inside it, as a notebook's pages do. Its edge shows the sheets under
+   the top one, so the notebook reads as thick. */
+.intro__book { position: absolute; top: var(--edge-t); right: var(--edge-r); bottom: var(--edge-b); left: var(--spine); perspective: 2000px; perspective-origin: 50% 42%; }
+.intro__base { position: absolute; inset: 0; }
+.intro__book > .intro__base { box-shadow: inset -1px -1px 0 #e1e5e0, 1px 1px 0 #e6e9e5, 2px 2px 0 #fbfcfa, 3px 3px 0 #d7dcd6, 4px 4px 0 #f6f7f5, 5px 5px 0 #cdd3cc, 6px 6px 0 #eef0ed, 7px 7px 0 #c3c9c2; }
+/* A ruled sheet: rule lines on paper, a margin line, and the soft shade the binding casts near the spine. */
+.intro__paper {
   background-color: var(--card);
   background-image:
     linear-gradient(90deg, rgba(20, 23, 26, .13), rgba(20, 23, 26, 0) 56px),
     linear-gradient(90deg, transparent calc(var(--margin) - 1px), #c3cac2 calc(var(--margin) - 1px), #c3cac2 var(--margin), transparent var(--margin)),
     repeating-linear-gradient(180deg, transparent 0 calc(var(--rule) - 1px), var(--line) calc(var(--rule) - 1px) var(--rule));
+  box-shadow: inset -1px -1px 0 #e1e5e0;
 }
-.intro__page::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 1px; background: rgba(20, 23, 26, .18); }
-/* The step written on its page, as the page writes in pencil: a circled number, and the name on the line below it.
-   Both sit on rule lines; the script lines them up after measuring. */
-.intro__write { position: absolute; left: calc(var(--margin) + 30px); right: 24px; top: 0; color: var(--ink); font-family: var(--display); }
-.intro__num, .intro__t { position: absolute; left: 0; right: 0; top: 0; line-height: calc(var(--rule) * 2); }
-.intro__num { font-size: clamp(22px, 2.6vw, 30px); font-weight: 700; font-variant-numeric: lining-nums; }
-.intro__n { display: inline-grid; place-items: center; width: 1.62em; height: 1.62em; border: 1.75px solid var(--ink); border-radius: 50%; line-height: 1; }
-.intro__t { font-size: clamp(26px, 4.4vw, 56px); font-weight: 700; letter-spacing: -.01em; line-height: calc(var(--rule) * var(--t-rules, 2)); }
-.intro__t span { text-decoration: underline 2px var(--ink); text-underline-offset: 0; text-decoration-skip-ink: none; }
+.intro__rules { background-color: var(--card); background-image: repeating-linear-gradient(180deg, transparent 0 calc(var(--rule) - 1px), var(--line) calc(var(--rule) - 1px) var(--rule)); }
+/* A turning sheet is a small 3D object: its face, and along its free edge six narrow strips, each hinged to the one
+   before, that bend a little more each as the sheet is lifted. Together they curl the edge over in a curve, the outer
+   ones showing the back of the paper: ruled as well, a shade darker. */
+.intro__sheet { transform-style: preserve-3d; }
+.intro__face { position: absolute; top: 0; bottom: 0; left: 0; width: 100%; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.intro__sheet > .intro__face { width: calc(100% - var(--fold)); box-shadow: none; }
+.intro__seg { position: absolute; top: 0; bottom: 0; left: 100%; width: 100%; transform-origin: left center; transform-style: preserve-3d; }
+.intro__sheet > .intro__seg { left: calc(100% - var(--fold)); width: calc(var(--fold) / 6); }
+.intro__seg > .intro__rules, .intro__seg > .intro__verso { position: absolute; inset: 0 -0.5px 0 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.intro__seg > .intro__rules { box-shadow: inset 0 -1px 0 #e1e5e0; }
+.intro__verso { transform: rotateY(180deg); background-color: #f1f3f0; background-image: linear-gradient(90deg, rgba(20, 23, 26, .02), rgba(20, 23, 26, .1)), repeating-linear-gradient(180deg, transparent 0 calc(var(--rule) - 1px), #cdd3cc calc(var(--rule) - 1px) var(--rule)); }
+/* The shaded curve that runs across a sheet as it turns, and the darkening as it turns away from the light. */
+.intro__curve { position: absolute; top: 0; bottom: 0; left: 0; width: 42%; opacity: 0; pointer-events: none;
+  background: linear-gradient(90deg, rgba(20, 23, 26, 0), rgba(20, 23, 26, .07) 30%, rgba(20, 23, 26, .2) 54%, rgba(255, 255, 255, .55) 68%, rgba(20, 23, 26, .08) 84%, rgba(20, 23, 26, 0)); }
+.intro__shade { position: absolute; inset: 0; z-index: 2; background: #000; opacity: 0; pointer-events: none; }
+.intro__cast { position: absolute; inset: 0 auto 0 0; width: 150px; background: linear-gradient(90deg, rgba(20, 23, 26, .36), rgba(20, 23, 26, .13) 38%, rgba(20, 23, 26, 0)); opacity: 0; transform-origin: left center; pointer-events: none; }
+/* The contents page: a circled number and the step's name on each of three rules, written in one after another, each
+   underlined in ink along its rule. The script sets each on its rule after measuring, and makes the type smaller only
+   if a name would not fit the width. */
+.intro__toc { position: absolute; left: calc(var(--margin) + 28px); right: 18px; top: 0; color: var(--ink); font: 700 clamp(19px, calc(9.2vw - 10px), 54px)/calc(var(--rule) * 2) var(--display); letter-spacing: -.01em; }
+.intro__line { position: relative; white-space: nowrap; }
+.intro__n { display: inline-grid; place-items: center; width: 1.46em; height: 1.46em; margin-right: .5em; border: 1.75px solid var(--ink); border-radius: 50%; font-size: .7em; line-height: 1; font-variant-numeric: lining-nums; }
+.intro__ul { position: absolute; left: 0; top: 0; width: 0; height: 2px; border-radius: 1px; background: var(--ink); transform-origin: left center; }
 .intro__probe { display: inline-block; width: 0; height: 0; vertical-align: baseline; }
 /* The cover: marbled board, a dark spine, and a large label in the style of the small one on the page. */
 .intro__cover { display: grid; place-items: center; padding: 24px 28px 24px calc(var(--spine) + 28px); background: #17191b; }
-.intro__cover::before { content: ""; position: absolute; inset: 0 auto 0 0; z-index: 1; width: var(--spine); background: #0d0e10; box-shadow: 1px 0 0 rgba(255, 255, 255, .14); }
-.intro__marble { position: absolute; inset: 0; width: 100%; height: 100%; }
 .intro__plate {
   position: relative; max-width: 100%; padding: clamp(18px, 3.4vw, 40px) clamp(20px, 4.4vw, 52px) clamp(18px, 3vw, 36px);
   background: #fdfdfb; border: 2px solid var(--ink); border-radius: 16px; box-shadow: 0 0 0 6px #fdfdfb, 0 0 0 8px var(--ink); color: var(--ink);
@@ -861,16 +885,20 @@ html[data-motion="off"] .btn:hover, html[data-motion="off"] .btn:active { transf
 .intro__name span { display: inline-block; }
 .intro__rule { display: block; margin: clamp(12px, 1.8vw, 20px) 0 clamp(10px, 1.5vw, 16px); border-top: 2px solid var(--ink); transform-origin: left center; }
 .intro__lede { font: italic clamp(18px, 2.4vw, 28px)/1.3 var(--display); }
-/* Depth: a shade on a turning leaf, and the soft shadow it casts on the page under it, both only faded and scaled. */
-.intro__shade { position: absolute; inset: 0; z-index: 2; background: #000; opacity: 0; pointer-events: none; }
-.intro__cast { position: absolute; inset: 0 auto 0 0; width: 150px; background: linear-gradient(90deg, rgba(20, 23, 26, .36), rgba(20, 23, 26, .13) 38%, rgba(20, 23, 26, 0)); opacity: 0; transform-origin: left center; pointer-events: none; }
+/* Light coming up through the paper at the end, before the notebook gives way to the page. */
+.intro__light { position: absolute; inset: 0; opacity: 0; pointer-events: none; background: radial-gradient(130% 100% at 50% 52%, #fff 0%, #fff 58%, #f6f8f5 100%); }
 .intro__skip {
   position: absolute; z-index: 3; right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); min-height: 32px; padding: 4px 12px;
   border: 0; border-radius: 999px; background: rgba(253, 253, 251, .94); color: var(--muted); font: 600 13px/1.2 var(--font); letter-spacing: .01em;
 }
 .intro__skip:hover { color: var(--ink); }
 @media (pointer: coarse) { .intro__skip { min-height: 38px; padding: 6px 14px; } }
-@media (max-width: 639px) { .intro { --rule: 30px; --margin: 40px; --spine: 16px; --t-rules: 1; } .intro__write { left: calc(var(--margin) + 16px); right: 16px; } .intro__cover { padding: 16px 18px 16px calc(var(--spine) + 18px); } }
+@media (max-width: 639px) {
+  .intro { --rule: 30px; --margin: 40px; --spine: 16px; --edge-t: 4px; --edge-r: 7px; --edge-b: 7px; --fold: 36%; }
+  .intro__toc { left: calc(var(--margin) + 14px); right: 10px; }
+  .intro__book > .intro__base { box-shadow: inset -1px -1px 0 #e1e5e0, 1px 1px 0 #e6e9e5, 2px 2px 0 #fbfcfa, 3px 3px 0 #d3d8d2, 4px 4px 0 #f4f6f3, 5px 5px 0 #c3c9c2; }
+  .intro__cover { padding: 16px 18px 16px calc(var(--spine) + 18px); }
+}
 @media print { .intro { display: none !important; } }
 /* Hover and press, for a mouse or trackpad only: a small lift under the pointer and a short press-down, on what can
    be pressed. That is the top-line buttons, the step tabs, the example's two buttons, the ages in a table, the
@@ -1142,20 +1170,31 @@ main { position: relative; }
 <script id="intro-script">
 (function () {
   /* The opening: the page's composition notebook fills the window under the top line, once, as the page opens with
-     motion on. Beat 1, about 1.4s: the closed cover with a large label, its title rising in a letter at a time, the
-     rule drawn under it and "You earned a pension." fading in. Beat 2, 0.7s: the cover swings open on its spine.
-     Beat 3, 0.8s: a ruled page for each step flips past. Beat 4, 0.4s: the last page settles and fades into the
-     page. Only transform and opacity move. Skip Intro, Escape, the Skip To Content link or a button in the top line
-     ends it at once. While it plays the page is held at the top: wheel, touch and key scrolling are ignored, and
-     nothing is hidden, so the scrollbar and the page's width never change. */
+     motion on. About 6 seconds in five beats.
+       1. About 1.6s: the closed cover with a large label, its title rising in a letter at a time, the rule drawn under
+          it and "You earned a pension." fading in.
+       2. 0.9s: the cover opens, unhurried, onto a single ruled page.
+       3. 2.4s: a contents page. Its three lines are written in one after another, top to bottom, each with its
+          circled number, the step button's own name and an ink underline drawn along its rule; then all three hold.
+       4. 0.7s: a run of pages flips past, faster and faster, as light comes up through the paper.
+       5. 0.5s: the light fades down and the page is there.
+     The paper is made to read as paper: each turning sheet has a shaded curve that runs across it, a free edge that
+     curls over to show the ruled back of the sheet, and a soft shadow on the sheet under it that follows its edge; the
+     page block sits inside the back cover with the edges of the sheets under it showing.
+     Only transform and opacity move. Skip Intro, Escape, the Skip To Content link or a button in the top line ends it
+     at once. While it plays the page is held at the top: wheel, touch and key scrolling are ignored, and nothing is
+     hidden, so the scrollbar and the page's width never change. */
   var ROOT = document.documentElement, bar = document.getElementById('notice-top'), me = document.currentScript;
   if (ROOT.getAttribute('data-motion') !== 'on' || !bar || !me || !me.parentNode || !window.Element || !Element.prototype.animate) return;
   try { if (window.matchMedia && window.matchMedia('print').matches) return; } catch (e) { /* draw it */ }
-  var EASE = 'cubic-bezier(.2, .8, .2, 1)', SWING = 'cubic-bezier(.6, .02, .32, 1)', FLIP = 'cubic-bezier(.45, .05, .5, 1)';
-  /* When each thing starts and how long it takes, in milliseconds. The last ends at 3300. */
+  var EASE = 'cubic-bezier(.2, .8, .2, 1)', OPEN = 'cubic-bezier(.42, 0, .22, 1)', RIFFLE = 'cubic-bezier(.5, .02, .74, .3)';
+  /* When each thing starts and how long it takes, in milliseconds. The last ends at 6100. */
   var T = { letters: 160, letterGap: 58, letter: 440, rule: 720, ruleLen: 380, lede: 960, ledeLen: 380,
-    swing: 1400, swingLen: 700, flip: 2100, flipGap: 220, flipLen: 380, settle: 2650, settleLen: 650, fade: 2900, fadeLen: 400 };
-  var NS = 'http://www.w3.org/2000/svg', anims = [], writes = [], casts = [], over = false, watch = null, timer = null, overlay = null;
+    swing: 1600, swingLen: 900,
+    toc: 2500, line: 500, linePause: 150,
+    burst: 4900, flips: [[0, 320], [150, 270], [270, 225], [365, 190], [440, 160]],
+    light: 4900, lightLen: 700, fade: 5600, fadeLen: 500 };
+  var NS = 'http://www.w3.org/2000/svg', anims = [], casts = [], lines = [], over = false, watch = null, timer = null, overlay = null, anchor = null;
   var STILL = { passive: false, capture: true };
   var KEYS = { ' ': 1, Spacebar: 1, PageUp: 1, PageDown: 1, Home: 1, End: 1, ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1 };
   function mk(tag, cls, kids) {
@@ -1173,6 +1212,14 @@ main { position: relative; }
   function go(node, frames, delay, dur, easing) {
     var a = node.animate(frames, { delay: delay, duration: dur, easing: easing || EASE, fill: 'both' });
     anims.push(a);
+    return a;
+  }
+  /* An animation made later (the contents' letters, once the step names have been read) keeps the same clock as the
+     rest: its start is set to the first animation's, as soon as that one has started. */
+  function sync(a) {
+    if (!anchor || a === anchor) return a;
+    var set = function () { if (anchor.startTime !== null && !over) { try { a.startTime = anchor.startTime; } catch (e) { /* gone */ } } };
+    if (anchor.startTime !== null) set(); else anchor.ready.then(set, function () { /* cancelled */ });
     return a;
   }
   /* The page stays at the top while the opening plays. */
@@ -1207,47 +1254,48 @@ main { position: relative; }
     if (hadFocus) { var m = document.getElementById('main'); if (m) { try { m.focus({ preventScroll: true }); } catch (e) { m.focus(); } } }
     try { overlay.dispatchEvent(new Event('introend')); } catch (e) { /* nobody listening */ }
   }
-  /* Where the far edge of a leaf W wide, turned a degrees on its spine toward the eye, falls on the screen, for a
-     stage with perspective P seen from its middle. The soft shadow a leaf casts on the page under it follows that
-     edge: it shows as the leaf lifts, then widens and fades as the leaf rises and passes. */
+  /* Where the far edge of a leaf W wide, turned a degrees on its spine toward the eye, falls across its parent, for a
+     perspective P seen from the parent's middle. The soft shadow a leaf casts on the sheet under it follows that edge:
+     it shows as the leaf lifts, then widens and fades as the leaf rises and passes. */
   function edgeAt(a, W, P) { var r = a * Math.PI / 180; return W / 2 + (W * Math.cos(r) - W / 2) * P / Math.max(1, P - W * Math.sin(r)); }
-  function castFrames(W, P, peak) {
+  function castFrames(W, P, peak, to) {
     var out = [];
     for (var k = 0; k <= 12; k++) {
       var p = k / 12, o = peak * Math.min(1, p / 0.06) * Math.max(0, 1 - Math.max(0, p - 0.1) / 0.65);
-      out.push({ offset: p, opacity: o, transform: 'translateX(' + Math.round(edgeAt(92 * p, W, P)) + 'px) scaleX(' + (1 + 1.6 * p).toFixed(3) + ')' });
+      out.push({ offset: p, opacity: o, transform: 'translateX(' + Math.round(edgeAt(to * p, W, P)) + 'px) scaleX(' + (1 + 1.6 * p).toFixed(3) + ')' });
     }
     return out;
   }
-  /* Under the top line, whatever its height; the perspective follows the width so the cover never passes the eye. */
-  var size = { W: 0, P: 0 };
+  var size = { W: 0, P: 0, w: 0, p: 0 };
+  /* Under the top line, whatever its height. The perspectives follow the widths so nothing turns past the eye. The
+     contents are set on their rules, and made smaller only if a line would not fit the page. */
   function place() {
     if (over || !overlay) return;
     overlay.style.top = (bar.getBoundingClientRect().bottom + (window.pageYOffset || 0)) + 'px';
     size.W = overlay.clientWidth || window.innerWidth;
     size.P = Math.max(1200, Math.round(size.W * 1.6));
-    overlay.firstChild.style.perspective = size.P + 'px';
-    casts.forEach(function (c) { try { c.anim.effect.setKeyframes(castFrames(size.W, size.P, c.peak)); } catch (e) { /* keep the old path */ } });
-    var H = overlay.clientHeight;
-    writes.forEach(function (w) {
-      /* Each line of writing sits on a rule: measure where its baseline falls, then move it onto one. */
-      var R = parseFloat(window.getComputedStyle(w.page).getPropertyValue('--rule')) || 34, k = Math.max(3, Math.round(0.36 * H / R));
-      [[w.num, k], [w.name, k + 2]].forEach(function (row) {
-        row[0].style.top = '0px';
-        row[0].style.top = Math.round(row[1] * R - 1 - row[0].firstChild.offsetTop) + 'px';
-      });
+    size.w = book.clientWidth || size.W;
+    size.p = Math.max(1400, Math.round(size.w * 2.2));
+    stage.style.perspective = size.P + 'px';
+    book.style.perspective = size.p + 'px';
+    casts.forEach(function (c) { try { c.anim.effect.setKeyframes(castFrames(c.cover ? size.W : size.w, c.cover ? size.P : size.p, c.peak, c.to)); } catch (e) { /* keep the old path */ } });
+    var R = parseFloat(window.getComputedStyle(overlay).getPropertyValue('--rule')) || 34, H = book.clientHeight;
+    toc.style.fontSize = '';
+    var room = toc.clientWidth, wide = 0;
+    lines.forEach(function (l) { wide = Math.max(wide, l.n.offsetWidth + l.name.offsetWidth + (l.name.offsetLeft - l.n.offsetLeft - l.n.offsetWidth)); });
+    if (wide > room && room > 0) toc.style.fontSize = (parseFloat(window.getComputedStyle(toc).fontSize) * room / wide * 0.98).toFixed(2) + 'px';
+    /* The middle line near the middle of the page; every line box is two rules tall, so all three baselines sit on rules. */
+    var k = Math.max(3, Math.round(0.45 * H / R) - 2);
+    toc.style.top = '0px';
+    toc.style.top = Math.round(k * R - 1 - lines[0].probe.offsetTop - lines[0].row.offsetTop) + 'px';
+    lines.forEach(function (l) {
+      l.ul.style.top = (l.probe.offsetTop - 0.5) + 'px';
+      l.ul.style.left = l.name.offsetLeft + 'px';
+      l.ul.style.width = l.name.offsetWidth + 'px';
     });
   }
   try {
-    /* Beat 1: the cover, marbled like the small one on the page, with its label. */
-    var letters = [], name = mk('p', 'intro__name');
-    'Full Credit'.split(' ').forEach(function (word, i) {
-      if (i) name.appendChild(document.createTextNode(' '));
-      var group = mk('span');
-      word.split('').forEach(function (ch) { var s = mk('span', null, [ch]); letters.push(s); group.appendChild(s); });
-      name.appendChild(group);
-    });
-    var rule = mk('span', 'intro__rule'), lede = mk('p', 'intro__lede', ['You earned a pension.']);
+    /* The front cover is marbled like the small one on the page. The back one is a dark board that shows round the page block. */
     var marble = vec('svg', { class: 'intro__marble', preserveAspectRatio: 'none', focusable: 'false' }, [
       vec('filter', { id: 'intro-marble', x: '0', y: '0', width: '100%', height: '100%', 'color-interpolation-filters': 'sRGB' }, [
         vec('feTurbulence', { type: 'fractalNoise', baseFrequency: '0.062 0.074', numOctaves: '4', seed: '23' }),
@@ -1256,21 +1304,49 @@ main { position: relative; }
       ]),
       vec('rect', { width: '100%', height: '100%', filter: 'url(#intro-marble)' })
     ]);
+    var back = mk('div', 'intro__back');
+    /* Beat 1: the front cover and its label. */
+    var letters = [], name = mk('p', 'intro__name');
+    'Full Credit'.split(' ').forEach(function (word, i) {
+      if (i) name.appendChild(document.createTextNode(' '));
+      var group = mk('span');
+      word.split('').forEach(function (ch) { var s = mk('span', null, [ch]); letters.push(s); group.appendChild(s); });
+      name.appendChild(group);
+    });
+    var rule = mk('span', 'intro__rule'), lede = mk('p', 'intro__lede', ['You earned a pension.']);
     var coverShade = mk('div', 'intro__shade'), cover = mk('div', 'intro__leaf intro__cover', [marble, mk('div', 'intro__plate', [name, rule, lede]), coverShade]);
-    /* Beat 3: a ruled page for each step, its number circled and its name on the line below, as the page writes in
-       pencil. The names are the step buttons' own, filled in once the page has been read. Under them, a plain page. */
-    var last = mk('div', 'intro__leaf intro__page'), stage = mk('div', 'intro__stage', [last]), leaves = [];
-    for (var n = 3; n >= 1; n--) {
-      var num = mk('div', 'intro__num', [mk('i', 'intro__probe'), mk('span', 'intro__n', [String(n)])]), title = mk('div', 'intro__t', [mk('i', 'intro__probe')]);
-      var shade = mk('div', 'intro__shade'), page = mk('div', 'intro__leaf intro__page', [mk('div', 'intro__write', [num, title]), shade]), cast = mk('div', 'intro__cast');
-      stage.appendChild(cast);
-      stage.appendChild(page);
-      writes.unshift({ page: page, num: num, name: title });
-      leaves.unshift({ page: page, shade: shade, cast: cast });
+    /* The page block: the sheets under the contents page, each a turning sheet with a curling edge, on a base sheet. */
+    var book = mk('div', 'intro__book', [mk('div', 'intro__base intro__paper')]), sheets = [];
+    for (var s = 0; s < T.flips.length - 1; s++) {
+      var curve = mk('div', 'intro__curve'), shade = mk('div', 'intro__shade');
+      var sheet = mk('div', 'intro__leaf intro__sheet', [mk('div', 'intro__face intro__paper', [curve, shade])]), cast = mk('div', 'intro__cast'), segs = [], holder = sheet;
+      for (var g = 0; g < 6; g++) {
+        /* The shade darkens evenly across the six strips, each carrying on from the one before. */
+        var segShade = mk('div', 'intro__shade'), seg = mk('div', 'intro__seg', [mk('div', 'intro__rules', [segShade]), mk('div', 'intro__verso')]);
+        segShade.style.background = 'linear-gradient(90deg, rgba(0, 0, 0, ' + (g / 6).toFixed(3) + '), rgba(0, 0, 0, ' + ((g + 1) / 6).toFixed(3) + '))';
+        holder.appendChild(seg);
+        segs.push({ seg: seg, shade: segShade });
+        holder = seg;
+      }
+      book.appendChild(cast);
+      book.appendChild(sheet);
+      sheets.unshift({ leaf: sheet, curve: curve, shade: shade, segs: segs, cast: cast });
     }
-    var coverCast = mk('div', 'intro__cast');
-    stage.appendChild(coverCast);
-    stage.appendChild(cover);
+    /* The contents page on top: three lines, each a probe for its baseline, a circled number, the name and its underline. */
+    var toc = mk('div', 'intro__toc');
+    for (var n = 1; n <= 3; n++) {
+      var probe = mk('i', 'intro__probe'), num = mk('span', 'intro__n', [String(n)]), nm = mk('span', 'intro__nm'), ul = mk('span', 'intro__ul');
+      var row = mk('div', 'intro__line', [probe, num, nm, ul]);
+      toc.appendChild(row);
+      lines.push({ row: row, probe: probe, n: num, name: nm, ul: ul, letters: [] });
+    }
+    var cCurve = mk('div', 'intro__curve'), cShade = mk('div', 'intro__shade'), cCast = mk('div', 'intro__cast');
+    var contents = mk('div', 'intro__leaf intro__contents', [mk('div', 'intro__face intro__paper', [toc, cCurve, cShade])]);
+    book.appendChild(cCast);
+    book.appendChild(contents);
+    sheets.unshift({ leaf: contents, curve: cCurve, shade: cShade, segs: [], cast: cCast });
+    var coverCast = mk('div', 'intro__cast'), light = mk('div', 'intro__light');
+    var stage = mk('div', 'intro__stage', [back, book, coverCast, cover, light]);
     stage.setAttribute('aria-hidden', 'true');
     /* The one thing a screen reader meets: a small, quiet button in the corner. */
     var skip = mk('button', 'intro__skip', ['Skip Intro']);
@@ -1290,29 +1366,53 @@ main { position: relative; }
     if (skipLink) skipLink.addEventListener('click', finish);
     if (window.ResizeObserver) { watch = new ResizeObserver(place); watch.observe(bar); watch.observe(overlay); }
     hold();
-    document.addEventListener('DOMContentLoaded', function () {
-      var names = document.querySelectorAll('.stepbtn__t');
-      writes.forEach(function (w, i) { if (names[i]) w.name.appendChild(mk('span', null, [names[i].textContent])); });
-      place();
-    });
-    letters.forEach(function (s, i) { go(s, [{ opacity: 0, transform: 'translateY(.34em)' }, { opacity: 1, transform: 'translateY(0)' }], T.letters + i * T.letterGap, T.letter); });
+    /* Beat 1. */
+    letters.forEach(function (el, i) { var a = go(el, [{ opacity: 0, transform: 'translateY(.34em)' }, { opacity: 1, transform: 'translateY(0)' }], T.letters + i * T.letterGap, T.letter); if (!i) anchor = a; });
     go(rule, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], T.rule, T.ruleLen);
     go(lede, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'translateY(0)' }], T.lede, T.ledeLen);
-    /* Beat 2: the cover swings toward the eye on its spine, darkening as it turns, and its shadow on the first page
-       draws back to the spine with it. */
-    go(cover, [{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(-92deg)' }], T.swing, T.swingLen, SWING);
-    go(coverShade, [{ opacity: 0 }, { opacity: 0, offset: 0.15 }, { opacity: 0.5 }], T.swing, T.swingLen, SWING);
-    casts.push({ anim: go(coverCast, castFrames(size.W, size.P, 1), T.swing, T.swingLen, SWING), peak: 1 });
-    /* Beat 3: the pages flip past in quick succession, each starting before the one above it has gone. */
-    leaves.forEach(function (l, i) {
-      var at = T.flip + i * T.flipGap;
-      go(l.page, [{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(-92deg)' }], at, T.flipLen, FLIP);
-      go(l.shade, [{ opacity: 0 }, { opacity: 0, offset: 0.35 }, { opacity: 0.26 }], at, T.flipLen, FLIP);
-      casts.push({ anim: go(l.cast, castFrames(size.W, size.P, 0.75), at, T.flipLen, FLIP), peak: 0.75 });
+    /* Beat 2: the cover opens toward the eye on its spine, darkening as it turns, its shadow drawing back across the page. */
+    go(cover, [{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(-100deg)' }], T.swing, T.swingLen, OPEN);
+    go(coverShade, [{ opacity: 0 }, { opacity: 0, offset: 0.15 }, { opacity: 0.5 }], T.swing, T.swingLen, OPEN);
+    casts.push({ anim: go(coverCast, castFrames(size.W, size.P, 1, 100), T.swing, T.swingLen, OPEN), peak: 1, to: 100, cover: true });
+    /* Beat 3: each line's number, then its letters a few at a time, and its underline along the rule. The names are the
+       step buttons' own, read once the page has been read, on the same clock as everything else. */
+    lines.forEach(function (l, i) {
+      var at = T.toc + i * (T.line + T.linePause);
+      go(l.n, [{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'scale(1)' }], at, 160);
+      go(l.ul, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], at + 140, T.line - 140, 'linear');   // a step behind the letters, finishing with the last
     });
-    /* Beat 4: the last page, lifted a little by the pages passing over it, settles flat as the notebook fades into the page. */
-    go(last, [{ transform: 'rotateY(-5deg)' }, { transform: 'rotateY(0deg)' }], T.settle, T.settleLen);
-    go(overlay, [{ opacity: 1 }, { opacity: 0 }], T.fade, T.fadeLen, 'cubic-bezier(.4, 0, .2, 1)').onfinish = finish;
+    document.addEventListener('DOMContentLoaded', function () {
+      if (over) return;
+      var names = document.querySelectorAll('.stepbtn__t');
+      lines.forEach(function (l, i) {
+        var text = names[i] ? names[i].textContent : '', at = T.toc + i * (T.line + T.linePause), chars = text.split(''), gap = (T.line - 180) / Math.max(1, chars.length - 1);
+        chars.forEach(function (ch, j) {
+          var c = mk('span', null, [ch]);
+          l.name.appendChild(c);
+          l.letters.push(c);
+          sync(go(c, [{ opacity: 0 }, { opacity: 1 }], at + 60 + j * gap, 120, 'linear'));
+        });
+      });
+      place();
+    });
+    /* Beat 4: the contents page, then the sheets under it, turn faster and faster. Each darkens as it turns, a curve
+       runs across it, its shadow follows its edge across the sheet below, and a blank sheet's free edge curls over
+       first, showing its ruled back. Light comes up through the paper meanwhile. */
+    sheets.forEach(function (sh, i) {
+      var at = T.burst + T.flips[i][0], len = T.flips[i][1];
+      go(sh.leaf, [{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(-100deg)' }], at, len, RIFFLE);
+      go(sh.shade, [{ opacity: 0 }, { opacity: 0, offset: 0.3 }, { opacity: 0.24 }], at, len, RIFFLE);
+      go(sh.curve, [{ opacity: 0, transform: 'translateX(240%)' }, { opacity: 1, offset: 0.2 }, { opacity: 0.9, offset: 0.7 }, { opacity: 0, transform: 'translateX(-60%)' }], at, len, RIFFLE);
+      /* Each strip bends a sixth of the curl, so the edge rolls over in a curve, darker the further it has turned. */
+      sh.segs.forEach(function (g, j) {
+        go(g.seg, [{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(-25deg)', offset: 0.24 }, { transform: 'rotateY(-13deg)', offset: 0.6 }, { transform: 'rotateY(-3deg)' }], at, len, RIFFLE);
+        go(g.shade, [{ opacity: 0 }, { opacity: 0.3, offset: 0.24 }, { opacity: 0.16, offset: 0.6 }, { opacity: 0 }], at, len, RIFFLE);
+      });
+      casts.push({ anim: go(sh.cast, castFrames(size.w, size.p, 0.7, 100), at, len, RIFFLE), peak: 0.7, to: 100 });
+    });
+    go(light, [{ opacity: 0 }, { opacity: 0.12, offset: 0.35 }, { opacity: 0.55, offset: 0.75 }, { opacity: 0.94 }], T.light, T.lightLen, 'cubic-bezier(.4, 0, .9, .6)');
+    /* Beat 5: the light fades down, and with it the notebook, into the page. */
+    go(overlay, [{ opacity: 1 }, { opacity: 0 }], T.fade, T.fadeLen, 'cubic-bezier(.3, 0, .2, 1)').onfinish = finish;
     /* In case the browser never reports the end (a tab in the background), it is gone soon after anyway. */
     timer = window.setTimeout(finish, T.fade + T.fadeLen + 900);
   } catch (err) {

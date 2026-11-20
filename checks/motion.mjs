@@ -18,7 +18,7 @@
 //       mode every band keeps its name.
 //   27. Sealed frame: inside a sandboxed frame that allows scripts only, no errors, and motion plays and pauses.
 //   29. Size and speed: the file is under 2 MB, and dragging the ruler across its range has no task over 100ms.
-//   31. The opening: on load with motion on the notebook plays under the top line for 3.3 seconds and then is gone; only
+//   31. The opening: on load with motion on the notebook plays under the top line for about 6 seconds and then is gone; only
 //       Skip Intro, Escape, the Skip To Content link or a top-line button ends it early; the page does not move or scroll
 //       meanwhile; and it never shows with motion off, reduced motion, on paper or with scripts off.
 // Item 28, the pixel check against main, is checks/pixels.mjs, because it needs the old page from git.
@@ -657,7 +657,7 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
         // once the page has drawn that frame: the second of two animation frames runs after the first one has been drawn.
         await settle(on);
         await install(on);
-        const opening = await on.evaluate((sels) => window.__watch.run(sels, 3600), FIRST), plain = await off.evaluate((sels) => window.__watch.boxes(sels), FIRST);
+        const opening = await on.evaluate((sels) => window.__watch.run(sels, 6200), FIRST), plain = await off.evaluate((sels) => window.__watch.boxes(sels), FIRST);
         const openDiff = FIRST.filter((sel) => opening.last[sel] !== plain[sel]);
         check(`no layout shift, ${size}: while the opening plays as the page opens (${opening.busy} frames with an effect playing)`, opening.moved.length === 0 && opening.shifts.length === 0 && openDiff.length === 0 && opening.busy > 0,
           JSON.stringify({ moved: opening.moved.slice(0, 4), shifts: opening.shifts.slice(0, 3), openDiff }));
@@ -1269,14 +1269,37 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
           readable: [...o.querySelectorAll('*')].filter((el) => !el.closest('[aria-hidden="true"]') && el.childNodes.length && [...el.childNodes].some((n) => n.nodeType === 3 && n.nodeValue.trim())).map((el) => el.textContent),
           skip: { tag: skip.tagName, type: skip.type, tab: skip.tabIndex, size: parseFloat(cs.fontSize), color: cs.color, bg: cs.backgroundColor, right: Math.round(r.right - sb.right), bottom: Math.round(r.bottom - sb.bottom), h: Math.round(sb.height), w: Math.round(sb.width) },
           title: o.querySelector('.intro__name').textContent, lede: o.querySelector('.intro__lede').textContent, page: document.getElementById('book-name').textContent,
-          // The pages lie with Step 3 at the bottom, so they are read in the order of their numbers.
-          steps: [...o.querySelectorAll('.intro__write')].map((w) => [w.querySelector('.intro__n').textContent, w.querySelector('.intro__t').textContent]).sort(), tabs: [...document.querySelectorAll('.stepbtn__t')].map((t, i) => [String(i + 1), t.textContent]),
+          // The contents page, in its own order, top to bottom: each line's circled number and name.
+          steps: [...o.querySelectorAll('.intro__line')].map((l) => [l.querySelector('.intro__n').textContent, l.querySelector('.intro__nm').textContent]), tabs: [...document.querySelectorAll('.stepbtn__t')].map((t, i) => [String(i + 1), t.textContent]),
           plateIn: plate.left >= r.left && plate.right <= r.right && plate.top >= r.top && plate.bottom <= r.bottom,
-          namesIn: [...o.querySelectorAll('.intro__t span, .intro__n')].every((s) => { const b = s.getBoundingClientRect(); return b.width > 0 && b.left >= r.left && b.right <= r.right + 0.5 && b.bottom <= r.bottom; }),
-          anims: document.getAnimations().filter(mine).map((a) => ({ cls: a.effect.target === o ? 'intro' : (a.effect.target.className || 'letter'), delay: a.effect.getTiming().delay, dur: a.effect.getTiming().duration, once: a.effect.getComputedTiming().iterations === 1,
+          // The paper: sheets that turn, each blank one with six curl strips that have a ruled back, a shadow for each turning sheet, the stack edge, the light.
+          paper: { sheets: o.querySelectorAll('.intro__sheet').length, strips: [...o.querySelectorAll('.intro__sheet')].map((sh) => sh.querySelectorAll('.intro__seg').length), versos: [...o.querySelectorAll('.intro__verso')].filter((v) => getComputedStyle(v).backgroundImage.includes('repeating-linear-gradient')).length,
+            casts: o.querySelectorAll('.intro__book .intro__cast').length, curves: o.querySelectorAll('.intro__curve').length, stack: getComputedStyle(o.querySelector('.intro__base')).boxShadow.split('px,').length, light: !!o.querySelector('.intro__light'), oldPages: o.querySelectorAll('.intro__write, .intro__t').length },
+          anims: document.getAnimations().filter(mine).map((a) => { const t = a.effect.target, line = t.closest ? t.closest('.intro__line') : null;
+            return { cls: t === o ? 'intro' : (t.className || (t.closest('.intro__nm') ? 'toc-letter' : 'letter')), line: line ? [...o.querySelectorAll('.intro__line')].indexOf(line) : -1, delay: a.effect.getTiming().delay, dur: a.effect.getTiming().duration, once: a.effect.getComputedTiming().iterations === 1,
             props: [...new Set(a.effect.getKeyframes().flatMap((k) => Object.keys(k)))].filter((k) => !['offset', 'computedOffset', 'easing', 'composite'].includes(k)).sort().join('+'),
-            turn: a.effect.getKeyframes().map((k) => k.transform || '').join(' ').includes('rotateY') })) };
+            turn: a.effect.getKeyframes().map((k) => k.transform || '').join(' ').includes('rotateY'), top: Math.max(...a.effect.getKeyframes().map((k) => (k.opacity === undefined ? 0 : Number(k.opacity)))) }; }) };
       });
+      // Watch the contents page live, a frame at a time, until all three lines are fully shown together: note when each
+      // first began to show and when it was fully shown, and at that moment where each line is and whether it is inside the
+      // window. A line is fully shown when its circled number and every letter of its name are at full opacity.
+      const tocWatch = (s) => {
+        const o = document.getElementById('intro');
+        if (!o) return { gone: true };
+        const st = window.__tocWatch || (window.__tocWatch = { began: [null, null, null], shown: [null, null, null] }), now = Math.round(performance.now());
+        const lines = [...o.querySelectorAll('.intro__line')], op = (el) => Number(getComputedStyle(el).opacity);
+        lines.forEach((l, i) => {
+          const parts = [l.querySelector('.intro__n'), ...l.querySelectorAll('.intro__nm span')];
+          if (st.began[i] === null && parts.some((el) => op(el) > 0.05)) st.began[i] = now;
+          if (st.shown[i] === null && parts.length > 1 && parts.every((el) => op(el) >= 0.99)) st.shown[i] = now;
+        });
+        const all = lines.length === 3 && lines.every((l) => [l.querySelector('.intro__n'), ...l.querySelectorAll('.intro__nm span')].every((el) => op(el) >= 0.99));
+        if (!all) return null;
+        const win = o.getBoundingClientRect();
+        return { began: st.began, shown: st.shown, text: lines.map((l) => l.querySelector('.intro__n').textContent + ' ' + l.querySelector('.intro__nm').textContent),
+          tops: lines.map((l) => Math.round(l.querySelector('.intro__nm').getBoundingClientRect().top)),
+          inside: lines.map((l) => [l.querySelector('.intro__n'), l.querySelector('.intro__nm'), l.querySelector('.intro__ul')].every((el) => { const b = el.getBoundingClientRect(); return b.width > 0 && b.left >= Math.max(0, win.left) && b.right <= Math.min(innerWidth, win.right) + 0.5 && b.top >= win.top && b.bottom <= Math.min(innerHeight, win.bottom); })) };
+      };
       // The contrast of the Skip Intro words against its own backing, laid over black (its worst case on the marble).
       const lum = (rgb) => { const [r, g, b] = rgb.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
       const contrast = (fg, bg) => { const f = fg.match(/[\d.]+/g).map(Number), b = bg.match(/[\d.]+/g).map(Number), a = b.length > 3 ? b[3] : 1, over = b.slice(0, 3).map((v) => v * a);
@@ -1310,28 +1333,44 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
         const offBoxes = await boxes(off), offWide = await widths(off);
         const on = await fresh(width, height, mobile);
         const first = await look(on), during = await widths(on), duringBoxes = await boxes(on);
-        await on.waitFor(() => !document.getElementById('intro'), { timeout: 8000 }).catch(() => {});
+        const toc = await until(on, tocWatch, null, 900);
+        await on.waitFor(() => !document.getElementById('intro'), { timeout: 10000 }).catch(() => {});
         const goneAt = await on.evaluate(() => (document.getElementById('intro') ? null : Math.round(performance.now())));
         await motionSettled(on);
         const after = await widths(on), afterBoxes = await boxes(on), moved = PIECES.filter((sel) => afterBoxes[sel] !== offBoxes[sel]), movedDuring = PIECES.filter((sel) => duringBoxes[sel] !== offBoxes[sel]);
         check(`opening, ${size}: it shows as the page opens, fixed under the top line and filling the rest of the window, with the "For education only" line in sight above it`,
           !!first && first.fixed === 'fixed' && first.top === first.barBottom && first.fills && first.noteSeen, JSON.stringify(first && { top: first.top, bar: first.barBottom, fills: first.fills, note: first.noteSeen }));
-        check(`opening, ${size}: the label, the three step names and the pages' numbers are inside the window, and the names are the step buttons' own`,
-          !!first && first.plateIn && first.namesIn && first.tabs.length === 3 && same(first.steps, first.tabs) && first.title === first.page && first.lede === 'You earned a pension.', JSON.stringify(first && { steps: first.steps, tabs: first.tabs, plate: first.plateIn, inside: first.namesIn, title: first.title }));
-        check(`opening, ${size}: with no input it is gone ${goneAt}ms after the page started to load (no more than 4.5 seconds), and the page is at the top`,
-          goneAt !== null && goneAt <= 4500 && after.y === 0 && after.x === 0, JSON.stringify({ goneAt, after }));
+        check(`opening, ${size}: the label is inside the window, and the contents page lists the three steps by number with the step buttons' own names, top to bottom`,
+          !!first && first.plateIn && first.tabs.length === 3 && same(first.steps, first.tabs) && first.title === first.page && first.lede === 'You earned a pension.', JSON.stringify(first && { steps: first.steps, tabs: first.tabs, plate: first.plateIn, title: first.title }));
+        check(`opening, ${size}: on the contents page the three lines are written in one after another (fully shown at ${toc && toc.shown ? toc.shown.join(', ') : '?'}ms), then are all shown together, in order top to bottom, each fully inside the window`,
+          !!toc && !toc.gone && same(toc.text, first.tabs.map((t) => t.join(' '))) && toc.began.every((t, i) => t !== null && (i === 0 || t > toc.began[i - 1])) && toc.shown.every((t, i) => t !== null && (i === 0 || t > toc.shown[i - 1]))
+          && toc.shown.every((t, i) => i === 2 || t <= toc.began[i + 1]) && toc.tops.every((y, i) => i === 0 || y > toc.tops[i - 1]) && toc.inside.every(Boolean), JSON.stringify(toc));
+        check(`opening, ${size}: with no input it is gone ${goneAt}ms after the page started to load (no more than 7.5 seconds), and the page is at the top`,
+          goneAt !== null && goneAt <= 7500 && after.y === 0 && after.x === 0, JSON.stringify({ goneAt, after }));
         check(`opening, ${size}: every first-screen piece is where it is with motion off, while it plays and afterward, and the page is as wide as with motion off throughout`,
           moved.length === 0 && movedDuring.length === 0 && same(during, offWide) && same(after, offWide), JSON.stringify({ moved, movedDuring, during, after, off: offWide }));
         if (width === 1366) {
-          const a = first.anims, letters = a.filter((x) => x.cls === 'letter'), turns = a.filter((x) => x.turn), flips = turns.filter((x) => /intro__page/.test(x.cls) && x.delay >= 2000 && /rotateY/.test(x.props + 'rotateY')).filter((x) => x.dur < 600).sort((m, n) => m.delay - n.delay);
-          const cover = turns.find((x) => /intro__cover/.test(x.cls)), fade = a.find((x) => x.cls === 'intro'), end = Math.max(...a.map((x) => x.delay + x.dur));
-          check('opening: only transform and opacity move, each once, and the whole of it lasts 3.3 seconds',
-            a.length > 20 && a.every((x) => x.once && ['opacity', 'transform', 'opacity+transform'].includes(x.props)) && end === 3300, JSON.stringify({ n: a.length, end, odd: a.filter((x) => !['opacity', 'transform', 'opacity+transform'].includes(x.props)) }));
-          check('opening: beat 1, the ten letters of "Full Credit" rise in one at a time, then the rule is drawn and the line fades in, all within 1.4 seconds; beat 2, the cover swings on its spine from 1.4 to 2.1 seconds',
-            letters.length === 10 && letters.every((x, i) => i === 0 || x.delay > letters[i - 1].delay) && letters.every((x) => x.delay + x.dur <= 1400) && !!cover && cover.delay === 1400 && cover.dur === 700, JSON.stringify({ letters: letters.map((x) => x.delay), cover }));
-          check('opening: beat 3, three pages flip past from 2.1 to about 2.9 seconds, each starting before the one above it has gone; beat 4, the last page settles as everything fades out over the last 0.4 seconds',
-            flips.length === 3 && flips[0].delay === 2100 && flips.every((x, i) => i === 0 || x.delay < flips[i - 1].delay + flips[i - 1].dur) && flips[2].delay + flips[2].dur <= 2950 && !!fade && fade.delay === 2900 && fade.dur === 400 && fade.props === 'opacity',
-            JSON.stringify({ flips, fade }));
+          const a = first.anims, letters = a.filter((x) => x.cls === 'letter'), turns = a.filter((x) => x.turn && /intro__leaf/.test(x.cls)), end = Math.max(...a.map((x) => x.delay + x.dur));
+          const cover = turns.find((x) => /intro__cover/.test(x.cls)), flips = turns.filter((x) => !/intro__cover/.test(x.cls)).sort((m, n) => m.delay - n.delay);
+          const light = a.find((x) => x.cls === 'intro__light'), fade = a.find((x) => x.cls === 'intro');
+          // Each contents line: its number, its letters and its underline, from the first of them to start to the last to end.
+          const lineSpan = [0, 1, 2].map((i) => { const mine = a.filter((x) => x.line === i); return { from: Math.min(...mine.map((x) => x.delay)), to: Math.max(...mine.map((x) => x.delay + x.dur)), letters: mine.filter((x) => x.cls === 'toc-letter').length, underline: mine.some((x) => x.cls === 'intro__ul') }; });
+          const gaps = flips.map((x, i) => (i ? x.delay - flips[i - 1].delay : null)).slice(1);
+          check(`opening: only transform and opacity move, each once, and the whole of it lasts about 6 seconds (${end}ms)`,
+            a.length > 60 && a.every((x) => x.once && ['opacity', 'transform', 'opacity+transform'].includes(x.props)) && end >= 5700 && end <= 6400, JSON.stringify({ n: a.length, end, odd: a.filter((x) => !['opacity', 'transform', 'opacity+transform'].includes(x.props)) }));
+          check('opening: beat 1, the ten letters of "Full Credit" rise in one at a time, then the rule and the line, all within 1.6 seconds; beat 2, the cover opens once, unhurried, from 1.6 to 2.5 seconds',
+            letters.length === 10 && letters.every((x, i) => i === 0 || x.delay > letters[i - 1].delay) && letters.every((x) => x.delay + x.dur <= 1600) && !!cover && cover.delay === 1600 && cover.dur === 900 && turns.filter((x) => /intro__cover/.test(x.cls)).length === 1,
+            JSON.stringify({ letters: letters.map((x) => x.delay), cover }));
+          check(`opening: beat 3, the contents page from 2.5 seconds: each line written in over about half a second (${lineSpan.map((l) => l.to - l.from).join(', ')}ms) with its underline, one after another with a pause, then all three hold for ${flips.length ? flips[0].delay - lineSpan[2].to : '?'}ms`,
+            lineSpan.every((l, i) => l.letters > 5 && l.underline && l.to - l.from <= 560 && l.to - l.from >= 400 && (i === 0 || l.from >= lineSpan[i - 1].to + 100)) && lineSpan[0].from >= 2500 && flips.length > 0 && flips[0].delay - lineSpan[2].to >= 500,
+            JSON.stringify(lineSpan));
+          check(`opening: beat 4, ${flips.length} pages flip past from ${flips.length ? flips[0].delay : '?'}ms, faster and faster (starting ${gaps.join(', ')}ms apart), within 0.7 seconds, as light comes up through the paper; beat 5, the light fades into the page over the last half second`,
+            flips.length >= 5 && flips.length <= 6 && gaps.every((g, i) => i === 0 || g < gaps[i - 1]) && flips.every((x, i) => i === 0 || x.dur < flips[i - 1].dur) && Math.max(...flips.map((x) => x.delay + x.dur)) - flips[0].delay <= 700
+            && !!light && light.delay === flips[0].delay && light.dur === 700 && light.top >= 0.9 && !!fade && fade.delay === light.delay + light.dur && fade.dur === 500 && fade.props === 'opacity' && end === fade.delay + fade.dur,
+            JSON.stringify({ flips: flips.map((x) => [x.cls, x.delay, x.dur]), light, fade }));
+          const pp = first.paper;
+          check(`opening: the paper reads as paper: ${pp.sheets} blank sheets under the contents page each curl their free edge with ${pp.strips.join('/')} strips that show a ruled back, each turning sheet casts its own shadow and carries a shaded curve, the page block shows the edges of the sheets under it, and there are no step pages left`,
+            pp.sheets >= 4 && pp.strips.every((n) => n === 6) && pp.versos === pp.sheets * 6 && pp.casts === pp.sheets + 1 && pp.curves === pp.sheets + 1 && pp.stack >= 6 && pp.light && pp.oldPages === 0, JSON.stringify(pp));
           const sk = first.skip, ratio = contrast(sk.color, sk.bg);
           check(`opening: a screen reader meets only the Skip Intro button. It is small gray type in the bottom corner, readable (contrast ${ratio.toFixed(1)} to 1 at worst) and in the Tab order`,
             first.stage === 'true' && same(first.readable, ['Skip Intro']) && sk.tag === 'BUTTON' && sk.type === 'button' && sk.tab === 0 && sk.size <= 14 && sk.size >= 12 && sk.color === 'rgb(86, 96, 90)' && ratio >= 4.5 && sk.right <= 24 && sk.bottom <= 24 && sk.h <= 40,
@@ -1352,7 +1391,7 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
         await desk._send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: mid.x, y: mid.y, deltaX: 0, deltaY: 500 }); await sleep(120); tries.push(['wheel', await showing(desk), (await widths(desk)).y]);
         for (const key of ['x', 'Enter', 'Space', 'PageDown', 'ArrowDown', 'End']) { await desk.press(key); await sleep(30); tries.push([key, await showing(desk), (await widths(desk)).y]); }
         const keptAll = await showing(desk);
-        await desk.waitFor(() => !document.getElementById('intro'), { timeout: 8000 });
+        await desk.waitFor(() => !document.getElementById('intro'), { timeout: 10000 });
         // The same wheel once it has gone does scroll, so the test above means something.
         await desk._send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: mid.x, y: mid.y, deltaX: 0, deltaY: 500 });
         await until(desk, () => scrollY > 0, null, 60);
@@ -1364,7 +1403,7 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
         taps.push(['tap', await showing(phone), (await widths(phone)).y]);
         await swipe(phone, Math.round(pm.x), Math.round(pm.y + 150), Math.round(pm.y - 150));
         taps.push(['swipe', await showing(phone), (await widths(phone)).y]);
-        await phone.waitFor(() => !document.getElementById('intro'), { timeout: 8000 });
+        await phone.waitFor(() => !document.getElementById('intro'), { timeout: 10000 });
         await swipe(phone, Math.round(pm.x), Math.round(pm.y + 150), Math.round(pm.y - 150));
         await until(phone, () => scrollY > 0, null, 60);
         const swipeLater = (await widths(phone)).y;
