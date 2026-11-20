@@ -4060,7 +4060,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     var gives = evenGives(r, list);
     [['stay', 'give-stay'], ['leave', 'give-leave']].forEach(function (g) {
       fill($(g[1]), gives[g[0]].length ? el('ul', null, gives[g[0]].map(function (line) { return el('li', null, line); }))
-        : el('p', { class: 'even__none', text: 'At this stop age, these numbers do not favor ' + EVEN_WORD[g[0]] + '. Reasons outside the numbers are yours to weigh.' }));
+        : el('p', { class: 'even__none', text: 'After work stops, no monthly amount is higher on this path.' }));
     });
     var cols = [
       { name: 'Stay Teaching', how: 'Teach until ' + age },
@@ -4318,10 +4318,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       teach.push(P(null, 'This plan already runs to age ' + TEACH_CAP + ', as far as the page looks.'));
     } else if (t.found) {
       var extraYears = t.age - e.sepAge;
-      teach.push(el('p', { class: 'way__big' }, [(which === 'A' ? 'Teach until ' : 'Leave at ') + t.age, el('small', { text: more(extraYears, 'year') + ' than this plan, for ' + yrs(t.e.pension.service) + ' of service credit.' })]));
+      /* With Leave picked this way means staying past the leaving date, which is another plan and not a fix to this one.
+         It says so, and that the other two ways keep the date. */
+      var other = which === 'B' ? ' That is a different plan. The other two ways keep your leaving date.' : '';
+      teach.push(el('p', { class: 'way__big' }, [(which === 'A' ? 'Teach until ' + t.age : 'If you stayed until ' + t.age + ' instead'), el('small', { text: more(extraYears, 'year') + ' than this plan, for ' + yrs(t.e.pension.service) + ' of service credit.' })]));
       teach.push(t.e.hasPension
-        ? P(null, 'Your pension would be about {*amt} a month from age {draw}, and that covers it.', { amt: usd(t.e.pensionMonthly), draw: t.e.drawAge })
-        : P(null, 'That covers it.'));
+        ? P(null, 'Your pension would be about {*amt} a month from age {draw}, and that covers it.' + other, { amt: usd(t.e.pensionMonthly), draw: t.e.drawAge })
+        : P(null, 'That covers it.' + other));
     } else {
       teach.push(el('p', { class: 'way__big' }, [(which === 'A' ? 'Teaching until ' : 'Leaving at ') + t.age + ' narrows it', el('small', { text: 'To ' + usd(t.gap) + ' a month at ' + t.wsnap.age + '. It does not cover all of it.' })]));
       teach.push(P(null, 'The page looks no further than age ' + TEACH_CAP + '. Pairing this with one of the other ways covers the rest.'));

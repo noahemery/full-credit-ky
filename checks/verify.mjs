@@ -72,6 +72,9 @@
 //  24. Fixes from the final review. On a phone the summary shows the line under Left To Plan For (the amount at the
 //      other ages checked), with the two amounts in that row level.
 //      The Leave plan card says why its target is higher when the new job pays more than teaching, and only then.
+//      An empty box in the comparison reads "After work stops, no monthly amount is higher on this path." (checked in
+//      section 20). In Step 3 with Leave picked, Teach Longer starts "If you stayed until {age} instead" and says that
+//      is a different plan; with Stay picked it still reads "Teach until {age}".
 
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -326,7 +329,7 @@ const stepAges = (S, L, age) => [...new Set([S, L].flatMap((e) => [e.hasPension 
 // paths are fully paying, more each month from the shared age, and more each month at 85. Pay while working is the
 // headline's second line, so no box says it.
 // Monthly amounts are whole dollars. Two amounts within 5% of the larger go in neither box. A box takes its first three.
-const NOTHING = { stay: 'At this stop age, these numbers do not favor staying. Reasons outside the numbers are yours to weigh.', leave: 'At this stop age, these numbers do not favor leaving. Reasons outside the numbers are yours to weigh.' };
+const NOTHING = { stay: 'After work stops, no monthly amount is higher on this path.', leave: 'After work stops, no monthly amount is higher on this path.' };
 function givesWant(be, age) {
   const { stay: S, leave: L, sameAge } = be.at(age), out = { stay: [], leave: [] };
   const give = (a, b, text) => { const side = sideOf(a, b); if (side !== 'same') out[side].push(text); };
@@ -2755,8 +2758,8 @@ try {
       const noneNote = await page.evaluate(() => document.getElementById('even-same').getClientRects().length > 0);
       check('same-age: with no "about the same" anywhere in the comparison, the 5% line is left out', !noneNote && !/about the same/.test(none.say + none.where + none.hint), JSON.stringify({ noneNote, say: none.say, where: none.where, hint: none.hint }));
     }
-    check('same-age: a box with nothing in it reads "At this stop age, these numbers do not favor leaving. Reasons outside the numbers are yours to weigh.", and the other box keeps to three lines',
-      same(none.gives.leave, []) && none.none.leave === 'At this stop age, these numbers do not favor leaving. Reasons outside the numbers are yours to weigh.' && none.none.leave === NOTHING.leave && none.none.stay === ''
+    check('same-age: a box with nothing in it reads "After work stops, no monthly amount is higher on this path.", with no word on which path the numbers favor, and the other box keeps to three lines',
+      same(none.gives.leave, []) && none.none.leave === 'After work stops, no monthly amount is higher on this path.' && none.none.leave === NOTHING.leave && !/favor|yours to weigh/.test(JSON.stringify(none)) && none.none.stay === ''
       && same(none.gives.stay, ['$3,529 a month from 55 to 60, against $187', '$3,369 a month from 60 to 67, against $539', '$1,961 more a month from 67']) && same(none.gives, givesWant(beNone, 55))
       && boxProblems(none, 55).length === 0, JSON.stringify([none.gives, none.none]) + '\n' + boxProblems(none, 55).join('\n'));
     await page.evaluate(() => document.getElementById('ruler-age').focus());
@@ -3242,6 +3245,29 @@ try {
         if (HIGHER.test(card) || w2.B.target > w2.A.target + 0.5) quiet.push(`${name}: ${card.match(HIGHER) ? card.match(HIGHER)[0] : 'targets ' + usd(w2.B.target) + ' and ' + usd(w2.A.target)}`);
       }
       check('final review, the Leave plan card: with a new job that pays less, the same, or no new job, the targets are not higher and the card does not say so', quiet.length === 0, quiet.join('\n'));
+    }
+    // Step 3's Teach Longer. With Leave picked it is about staying past the leaving date, which is another plan.
+    const teachLonger = async (which) => {
+      await page.click('.stepbtn[data-step="3"]');
+      await settle(page);
+      await page.click(`label:has(input[name="plan-step3"][value="${which}"])`);
+      await settle(page);
+      return page.evaluate(() => { const body = document.getElementById('way-teach-body'), big = body.querySelector('.way__big');
+        return { big: big ? big.firstChild.textContent.trim() : '', small: big && big.querySelector('small') ? big.querySelector('small').textContent.trim() : '', paras: [...body.querySelectorAll('p:not(.way__big)')].map((n) => n.textContent.replace(/\s+/g, ' ').trim()),
+          picked: document.querySelector('input[name="plan-step3"]:checked').value }; });
+    };
+    {
+      const w = await loadPlan('teach-longer', EXAMPLE), leave = await teachLonger('B');
+      // The first later leaving age that covers the Leave plan's target, from calc.js.
+      let found = null;
+      for (let a = w.B.sepAge + 1; a <= 80 && !found; a++) { const e = TG.evalPlan({ ...w.s, leaveIn: a - w.B.age0 }, 'B'); if (Math.max(...e.snaps.map((x) => x.gap)) < 0.5) found = { age: a, e }; }
+      check('final review, Step 3 with Leave picked: Teach Longer starts "If you stayed until 55 instead", quotes that pension from calc.js and says "That is a different plan. The other two ways keep your leaving date."',
+        leave.picked === 'B' && !!found && found.e.hasPension && leave.big === `If you stayed until ${found.age} instead` && leave.big === 'If you stayed until 55 instead'
+        && leave.paras[0] === `Your pension would be about ${usd(found.e.pensionMonthly)} a month from age ${found.e.drawAge}, and that covers it. That is a different plan. The other two ways keep your leaving date.`
+        && !/^Leave at/.test(leave.big), JSON.stringify(leave));
+      const stay = await teachLonger('A');
+      check('final review, Step 3 with Stay picked: Teach Longer still starts "Teach until" and does not call it a different plan',
+        stay.picked === 'A' && /^Teach until \d+$/.test(stay.big) && !/different plan|If you stayed/.test(stay.big + stay.paras.join(' ')), JSON.stringify(stay));
     }
     check('final review: no page errors', page.errors.length === 0, page.errors.join('\n'));
     await page.close();
