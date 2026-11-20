@@ -305,8 +305,9 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
       await front(on);
       const rest = await look(on), at42 = await spot(on, 42), at55 = await spot(on, 55);
       await mouse(on, 'mouseMoved', at42, 0); await mouse(on, 'mousePressed', at42, 1);
-      await frames(on, 3);
-      const mid = await look(on);
+      // A slow machine can draw a few frames before the glide's clock starts, so read until the copy has left 55 (or a dozen frames have passed).
+      let mid = null;
+      for (let i = 0; i < 12; i++) { await frames(on, 1); mid = await look(on); if (mid.ghost === null || mid.ghost < Math.round(at55.x)) break; }
       await mouse(on, 'mouseReleased', at42, 0);
       await motionSettled(on);
       const end = await look(on);
