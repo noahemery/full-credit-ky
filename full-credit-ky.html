@@ -820,6 +820,14 @@ html[data-motion="off"] .btn:hover, html[data-motion="off"] .btn:active { transf
 @keyframes ink-window { from { transform: translateX(-100%); } to { transform: translateX(0); } }
 @keyframes ink-name { from { transform: translateX(100%); } to { transform: translateX(0); } }
 @keyframes rule-draw { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+/* The Saved stamp: pressed onto the page just under the Save button after a save, held about a second, then gone.
+   It is fixed to the window, so it takes no room and nothing moves for it. With motion off it is never shown: the
+   line under the example banner already says the plan was saved, and that line is what a screen reader hears. */
+.stamp {
+  position: fixed; z-index: 40; left: 0; top: 0; padding: 3px 11px 4px; border: 2px solid var(--ink); border-radius: 5px; background: var(--card); color: var(--ink);
+  font: 700 15px/1.2 var(--display); letter-spacing: .03em; transform: rotate(-4deg); opacity: 0; pointer-events: none;   /* unseen at rest: only the effect shows it */
+}
+@media print { .stamp { display: none !important; } }
 /* Hover and press, for a mouse or trackpad only: a small lift under the pointer and a short press-down, on what can
    be pressed. That is the top-line buttons, the step tabs, the example's two buttons, the ages in a table, the
    account choices and the ruler's marker. (Wide buttons already did this.) The heads-up boxes never move, and
@@ -1496,6 +1504,9 @@ html[data-motion="off"] .btn:hover, html[data-motion="off"] .btn:active { transf
     <p>Copyright &copy; 2026 Noah Emery and Noah Crider. Released under the MIT License.</p>
   </div>
 </footer>
+
+<!-- The Saved stamp, shown for a moment after a save when motion is on. Screen readers hear the status line instead. -->
+<div class="stamp" id="saved-stamp" aria-hidden="true" hidden>Saved</div>
 
 <!-- ===== Rules And Sources ===== -->
 <dialog id="dlg-rules" aria-labelledby="dlg-rules-title">
@@ -2627,6 +2638,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     state.dirty = false;
     setStatus('Saved as ' + name + ' in your downloads folder. Open brings it back.');
     renderChrome();
+    stampSaved();
   }
   function showMessage(title, text, moreText) {
     $('dlg-msg-title').textContent = title;
@@ -4913,6 +4925,24 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       var gone = function () { if (ghost.parentNode) ghost.parentNode.removeChild(ghost); };
       if (!play(ghost, [{ opacity: 1 }, { opacity: 0 }], MS.mid, { fill: 'forwards' }, gone)) gone();
     }
+  }
+  /* ---- The Saved stamp ----
+     After a save the word Saved is pressed onto the page just under the Save button: it lands slightly large and
+     settles, holds about a second, then fades. It is fixed to the window. A second save while it shows starts it over. */
+  var stampFx = null;
+  function stampSaved() {
+    var stamp = $('saved-stamp'), btn = $('btn-save').getBoundingClientRect();
+    if (stampFx) stampFx.finish();
+    if (!motionOn || printing || !stamp.animate) return;
+    stamp.hidden = false;
+    var w = stamp.offsetWidth, wide = document.documentElement.clientWidth;
+    stamp.style.left = Math.round(clamp(btn.left + btn.width / 2 - w / 2, 8, Math.max(8, wide - w - 8))) + 'px';
+    stamp.style.top = Math.round(Math.max(8, btn.bottom + 4)) + 'px';
+    var at = 'rotate(-4deg) scale(1)';
+    var anim = play(stamp, [{ opacity: 0, transform: 'rotate(-4deg) scale(1.3)', easing: EASE }, { opacity: 1, transform: at, offset: 0.09 }, { opacity: 1, transform: at, offset: 0.84 }, { opacity: 0, transform: at }],
+      1400, { easing: 'linear', fill: 'none' }, function () { stamp.hidden = true; stampFx = null; });
+    stampFx = anim ? { finish: function () { try { anim.finish(); } catch (e) { /* over */ } stamp.hidden = true; stampFx = null; } } : null;
+    if (!anim) stamp.hidden = true;
   }
   /* ---- Milestone flags ----
      When the marker reaches or passes the age a flag stands at, the flag's words do one small pop, and its mark and

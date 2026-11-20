@@ -111,6 +111,9 @@
 //      button puts the marker at 85. It is hidden with the comparison and fits 320 and 390 wide.
 //      The label gets written: as the page opens the name is shown from left to right and the rule under the text is
 //      drawn, once, in under a second, with the name itself never moving. Afterwards the label is the plain one.
+//      The Saved stamp: after a save the word Saved is pressed on just under the Save button, fixed to the window,
+//      hidden from screen readers, for about a second and a half. Nothing moves for it, and it is never shown with
+//      motion off.
 
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -3897,6 +3900,31 @@ try {
       await page.click('.bar__nav > [data-motion-toggle]'); await page.click('.bar__nav > [data-motion-toggle]');
       const replay = await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done(document.getAnimations().filter((a) => a.animationName).length))));
       check('label: Pause Motion and then Play Motion does not write it again', replay === 0 && (await page.evaluate(() => document.documentElement.getAttribute('data-motion'))) === 'on', String(replay));
+      await front(page);
+    }
+    // The Saved stamp.
+    {
+      const stampNow = (p) => p.evaluate(() => { const s = document.getElementById('saved-stamp'), r = s.getBoundingClientRect(), b = document.getElementById('btn-save').getBoundingClientRect(), cs = getComputedStyle(s);
+        return { shown: !s.hidden && r.width > 0, text: s.textContent, hidden: s.getAttribute('aria-hidden'), fixed: cs.position, opacity: Number(cs.opacity), below: Math.round(r.top - b.bottom), across: Math.round(Math.abs((r.left + r.right) / 2 - (b.left + b.right) / 2)),
+          events: cs.pointerEvents, running: document.getAnimations().filter((a) => a.effect.target === s).map((a) => a.effect.getComputedTiming().iterations + ' ' + a.effect.getTiming().duration).join(), page: document.documentElement.scrollHeight + ' ' + document.documentElement.scrollWidth,
+          status: document.getElementById('file-status').textContent, bar: document.getElementById('notice-top').getBoundingClientRect().height }; });
+      await front(page);
+      const rest = await stampNow(page);
+      const saved = await saveAndRead(page);
+      await new Promise((r) => setTimeout(r, 350));
+      const held = await stampNow(page);
+      await new Promise((r) => setTimeout(r, 1500));
+      const gone = await stampNow(page);
+      check('stamp: after a save, "Saved" is pressed on just under the Save button, fixed to the window, fully shown, hidden from screen readers, and it lets clicks through',
+        !rest.shown && saved.json !== null && held.shown && held.text === 'Saved' && held.hidden === 'true' && held.fixed === 'fixed' && held.opacity === 1 && held.below >= 0 && held.below <= 12 && held.across <= 24 && held.events === 'none' && held.running === '1 1400',
+        JSON.stringify(held));
+      check('stamp: nothing on the page moves for it, the status line says the plan was saved, and about a second and a half later it is gone with nothing running',
+        held.page === gone.page && held.bar === rest.bar && /^Saved as full-credit-ky-.*\.json in your downloads folder/.test(held.status) && !gone.shown && gone.running === '', JSON.stringify([rest.page, held.page, gone]));
+      await front(quiet);
+      await saveAndRead(quiet);
+      await new Promise((r) => setTimeout(r, 300));
+      const offStamp = await stampNow(quiet);
+      check('stamp: with motion off it is never shown, and the status line still says the plan was saved', !offStamp.shown && offStamp.running === '' && /^Saved as /.test(offStamp.status), JSON.stringify(offStamp));
       await front(page);
     }
     // Hover and press. The pointer is moved with real mouse events, then the element's own transform is read.
