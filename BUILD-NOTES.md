@@ -60,6 +60,8 @@ Phase C was done before Phase B, because the brief ranks it higher and its check
 
 - **Item 27, sealed frame.** A small host page holds the entry in `<iframe sandbox="allow-scripts">`, which gives it an origin of its own and no storage, downloads or pop-ups. Inside it the page opens with motion on, the big number is $3,342 and Play The Years rests at 85. After a ruler move amounts count, with the new amount already underneath. Pause Motion ends everything at once and reads Play Motion. Play Motion brings it back: amounts count again and Play The Years runs. No page error and nothing written to the console as an error. The check finds the frame whether the browser keeps it in the same process or gives it one of its own. Nothing needed fixing.
 
+- **Item 29, size and speed.** `full-credit-ky.html` is 339,400 bytes (331 KB), up from 294,018 on `main` and well under the 2 MB limit, and still one file with no script or style sheet to fetch. With motion on, the ruler is dragged with real mouse events from where it stands to the left end, to the right end and back (all 38 ages), then moved one age a frame up and down the range (77 moves). The browser reported no main-thread task of 50ms or more, against a limit of 100ms, and the longest frame was about 26ms. Nothing needed fixing.
+
 **Final Review And Its Fixes, November 20**
 
 What was asked, first: a read-only final review. Run the two reviewer agents (a judge and a Kentucky teacher) on the page as it stood at `740d223`, and report the pass/fail gate rule by rule, the judge's scores beside the first review's 24 of 30, ranked findings, anything that looks factually wrong, and what could not be checked. Nothing was edited in that step.

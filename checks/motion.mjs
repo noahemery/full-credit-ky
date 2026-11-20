@@ -749,6 +749,44 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
       await page.close();
     } catch (err) { check('sealed frame: ran to the end', false, err.stack || err); }
   }
+
+  // ---- 29. Size and speed ----
+  if (want(29)) {
+    try {
+      const bytes = fs.statSync(PAGE_FILE).size;
+      check(`size: full-credit-ky.html is ${bytes.toLocaleString('en-US')} bytes (${(bytes / 1024).toFixed(0)} KB), under the 2 MB limit, and still one file with no script or style sheet of its own to fetch`,
+        bytes < 2 * 1024 * 1024 && !/<script[^>]+src=|<link[^>]+rel=["']?stylesheet/i.test(fs.readFileSync(PAGE_FILE, 'utf8')), String(bytes));
+      const page = await openAt(browser, MOTION_URL);
+      await front(page);
+      await page.evaluate(() => { window.__long = []; new PerformanceObserver((list) => { for (const e of list.getEntries()) window.__long.push(Math.round(e.duration)); }).observe({ type: 'longtask', buffered: false }); });
+      // A real drag: press on the marker, carry it to the left end, to the right end and back, in small steps.
+      const geo = await page.evaluate(() => { const r = document.getElementById('ruler-age'), b = r.getBoundingClientRect(), min = Number(r.min), max = Number(r.max), thumb = 30;
+        return { y: b.top + b.height / 2, left: b.left + thumb / 2, right: b.right - thumb / 2, x: b.left + thumb / 2 + (Number(r.value) - min) / (max - min) * (b.width - thumb), min, max }; });
+      const mouse = (type, x, buttons) => page._send('Input.dispatchMouseEvent', { type, x, y: geo.y, button: type === 'mouseMoved' && !buttons ? 'none' : 'left', buttons, clickCount: type === 'mouseMoved' ? 0 : 1 });
+      await mouse('mouseMoved', geo.x, 0); await mouse('mousePressed', geo.x, 1);
+      const seenAges = new Set();
+      const sweep = async (from, to, steps) => { for (let i = 1; i <= steps; i++) { await mouse('mouseMoved', from + (to - from) * i / steps, 1); seenAges.add(await page.evaluate(() => document.getElementById('ruler-age').value)); } };
+      const t0 = Date.now();
+      await sweep(geo.x, geo.left, 40); await sweep(geo.left, geo.right, 90); await sweep(geo.right, geo.left, 90); await sweep(geo.left, geo.x, 40);
+      await mouse('mouseReleased', geo.x, 0);
+      const dragMs = Date.now() - t0;
+      // And the worst case: every age in turn, one a frame, with the frames timed from inside the page.
+      const frames = await page.evaluate(() => new Promise((done) => {
+        const r = document.getElementById('ruler-age'), min = Number(r.min), max = Number(r.max), ages = [], gaps = [];
+        for (let a = min; a <= max; a++) ages.push(a);
+        for (let a = max; a >= min; a--) ages.push(a);
+        let i = 0, last = performance.now();
+        const tick = () => { const now = performance.now(); gaps.push(now - last); last = now; if (i < ages.length) { r.value = String(ages[i++]); r.dispatchEvent(new Event('input', { bubbles: true })); requestAnimationFrame(tick); } else done({ worst: Math.round(Math.max(...gaps.slice(1))), frames: gaps.length, long: window.__long }); };
+        requestAnimationFrame(tick);
+      }));
+      await motionSettled(page);
+      const worstTask = Math.max(0, ...frames.long);
+      check(`speed: dragging the ruler across its whole range and back with motion on (${seenAges.size} ages by mouse in ${dragMs}ms, then ${frames.frames} moves one a frame) has no main-thread task over 100ms: the longest reported was ${worstTask || 'under 50'}ms and the longest frame ${frames.worst}ms`,
+        seenAges.size >= geo.max - geo.min && worstTask <= 100 && frames.worst <= 100, JSON.stringify({ long: frames.long, worstFrame: frames.worst, ages: seenAges.size }));
+      check('size and speed: no page errors', page.errors.length === 0, page.errors.join('\n'));
+      await page.close();
+    } catch (err) { check('size and speed: ran to the end', false, err.stack || err); }
+  }
 }
 
 // ---- run alone ----
