@@ -3323,7 +3323,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
      less by then in today's dollars, and a second line says what it starts at. */
   function pathPension(e, also, at) {
     var v = { at: usd(wholeParts(e.at(at)).pension), p: usd(e.pensionMonthly), d: e.drawAge };
-    if (e.drawAge < at) return [pathLine('Pension {at} a month by then' + also + '.', v), pathLine('The pension starts at {p} a month at {d}.', v)];
+    if (e.drawAge < at) return [pathLine('Pension {at} a month by then, in today’s dollars' + also + '.', v), pathLine('The pension starts at {p} a month at {d}.', v)];
     return [pathLine('Pension {p} a month' + (e.drawAge > e.sepAge ? ' from {d}' : '') + also + '.', v)];
   }
   function renderPaths() {

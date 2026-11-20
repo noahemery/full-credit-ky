@@ -295,7 +295,7 @@ function cardWant(w, which) {
   const ss = which === 'B' && e.ss.monthly >= 0.5, work = e.hasNext ? 'your new work' : 'your other work', also = ss ? `, plus Social Security from ${work}` : '';
   const none = !e.pension.vested ? 'A pension starts at 5 years of service credit.' : e.mode === 'cash' ? 'The account is taken as cash, so no pension is drawn.' : 'The account is rolled over, so no pension is drawn.';
   if (!e.hasPension) lines.push((ss ? `Social Security from ${work}. ` : '') + none);
-  else if (e.drawAge < at) lines.push(`Pension ${usd(wholeParts(e.at(at)).pension)} a month by then${also}.`, `The pension starts at ${usd(e.pensionMonthly)} a month at ${e.drawAge}.`);
+  else if (e.drawAge < at) lines.push(`Pension ${usd(wholeParts(e.at(at)).pension)} a month by then, in today’s dollars${also}.`, `The pension starts at ${usd(e.pensionMonthly)} a month at ${e.drawAge}.`);
   else lines.push(`Pension ${usd(e.pensionMonthly)} a month${e.drawAge > e.sepAge ? ` from ${e.drawAge}` : ''}${also}.`);
   return lines;
 }
@@ -1902,11 +1902,11 @@ try {
       eg.shown && eg.underNumber && eg.underRuler && eg.inBook && eg.stay.top === eg.leave.top && eg.stay.right < eg.leave.left, JSON.stringify(eg));
     check('cards, the example: the Stay card gives its income at 67, the age both plans have every check running, says "The pension and savings have been paying since 55.", then the pension at 67 and what it starts at',
       eg.stay.title === 'Stay Until 55' && same(eg.stay.lines, cardWant(w, 'A')) && sharedAge(w) === 67 && w.A.allAge === 55
-      && same(eg.stay.lines, ['$3,158 a month at 67', 'The pension and savings have been paying since 55.', 'Pension $2,971 a month by then.', 'The pension starts at $3,342 a month at 55.']), JSON.stringify(eg.stay));
+      && same(eg.stay.lines, ['$3,158 a month at 67', 'The pension and savings have been paying since 55.', 'Pension $2,971 a month by then, in today’s dollars.', 'The pension starts at $3,342 a month at 55.']), JSON.stringify(eg.stay));
     const next = TG.pensionAt(w.s, w.B.sepAge + 1);
     check('cards, the example: the Leave card gives its income at the same age, 67, says "The pension has been paying since 60, the rest from 67.", then the pension as it is worth at that age and what it starts at',
       eg.leave.title === `Leave At ${w.B.sepAge}` && w.B.sepAge === new Date().getFullYear() - EXAMPLE.birthYear + 3 && same(eg.leave.lines.slice(0, 4), cardWant(w, 'B'))
-      && same(eg.leave.lines.slice(0, 4), ['$3,026 a month at 67', 'The pension has been paying since 60, the rest from 67.', 'Pension $328 a month by then, plus Social Security from your new work.', 'The pension starts at $351 a month at 60.'])
+      && same(eg.leave.lines.slice(0, 4), ['$3,026 a month at 67', 'The pension has been paying since 60, the rest from 67.', 'Pension $328 a month by then, in today’s dollars, plus Social Security from your new work.', 'The pension starts at $351 a month at 60.'])
       && w.B.drawAge < w.B.allAge && w.B.primary.pension < w.B.pensionMonthly && w.B.hasNext && w.B.ss.monthly > 0, JSON.stringify(eg.leave));
     check('cards, the example: both amounts are at one age, so they can be set side by side', /a month at 67$/.test(eg.stay.lines[0]) && /a month at 67$/.test(eg.leave.lines[0])
       && eg.stay.lines[0] === `${usd(w.A.at(67).total)} a month at 67` && eg.leave.lines[0] === `${usd(w.B.at(67).total)} a month at 67`, JSON.stringify([eg.stay.lines[0], eg.leave.lines[0]]));
