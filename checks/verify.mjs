@@ -95,8 +95,8 @@
 //      then showing, and with motion off no count appears.
 //      The comparison glide: a new Stop Working At age or Social Security age makes the amounts in the table count,
 //      a box line with new words fades in, and the old headline fades out over the new one without taking room.
-//      The milestone flags: a flag the marker reaches or passes pops once, with its mark and the ruler's tick. A flag
-//      that was not crossed does not move, and nothing is left running.
+//      The milestone flags: a flag the marker reaches or passes going up pops once, with its mark and the ruler's
+//      tick. Going down past a flag does nothing. A flag that was not crossed does not move, and nothing is left running.
 //      The bars: the first time a step's bars come into view they grow from zero, once. In an income bar the hatched
 //      Left To Plan For part starts last. They end at the size they have with motion off.
 //      Hover and press: with a mouse, a step tab, a top-line button and an account choice lift under the pointer and
@@ -3587,8 +3587,10 @@ try {
       const POP = ['50 x1', '50::after x1', 'tick 50::before x1'];
       check('flags: sliding the marker up from 47 to 52 pops the flag at 50 once, with its mark and the ruler tick under it. The flags at 34 and 44 do not move',
         same(up.ages, ['34', '44', '50']) && same(up.moving, POP) && up.peak > 1.05 && up.peak <= 1.12, JSON.stringify(up));
-      check('flags: sliding back down past 50 pops it again. Sliding off a flag the marker was standing on does not',
-        same(down.moving, POP) && away.moving.length === 0 && away.peak === 1, `${JSON.stringify(down)}\n${JSON.stringify(away)}`);
+      check('flags: sliding back down past 50 does nothing: a flag pops only on the way up. Sliding off a flag the marker was standing on does nothing either',
+        down.moving.length === 0 && down.peak === 1 && away.moving.length === 0 && away.peak === 1, `${JSON.stringify(down)}\n${JSON.stringify(away)}`);
+      const upAgain = await flagState(page, 53);
+      check('flags: going up past 50 a second time pops it again', same(upAgain.moving, POP), JSON.stringify(upAgain));
       check('flags: afterwards every flag is where it was and nothing is running', same(up.rest, up.after) && same(down.rest, down.after) && up.left === 0 && down.left === 0, JSON.stringify(down));
       check('flags: with motion off no flag moves', off.moving.length === 0 && off.peak === 1, JSON.stringify(off));
       await motionSettled(page);

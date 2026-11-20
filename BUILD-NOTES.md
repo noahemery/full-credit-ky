@@ -128,6 +128,10 @@ Choices that run across items: (1) every effect is started by the script over a 
 
 - **A caption under the Play The Years tracks.** "The marker shows one month at that age. The sentence above adds up every month through 85." It is the last thing in the block, under the tracks and clear of the marker's tab, set like the comparison's other small lines (14.5px, muted). It prints with the block. A check in section 26 of `verify.mjs` reads its words and its place.
 
+- **A ruler flag pops only on the way up.** Before, a flag popped when the marker reached or passed it in either direction, and the teacher reviewer found the pop going down felt like a buzzer when sliding to a real leaving age. Now only going up to or past a flag pops it. Going down past one does nothing, and going up past it again pops it again. The flag checks in section 26 of `verify.mjs` were changed to match and one was added for the second time up.
+
+After these three, `node test.js` passes 123 and `node checks/verify.mjs` passes 767. The number roll was left as it is, by the team's decision. One thing to look at by eye that follows from the first change: with the marker resting on the stop age, it stands over the first letters of the band names that start there (Savings, Left To Plan For) until it is moved or played.
+
 **Final Review And Its Fixes, November 20**
 
 What was asked, first: a read-only final review. Run the two reviewer agents (a judge and a Kentucky teacher) on the page as it stood at `740d223`, and report the pass/fail gate rule by rule, the judge's scores beside the first review's 24 of 30, ranked findings, anything that looks factually wrong, and what could not be checked. Nothing was edited in that step.

@@ -601,8 +601,8 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
         check(`no layout shift, ${size}: while the label is written as the page opens (${opening.busy} frames with an effect playing)`, opening.moved.length === 0 && opening.shifts.length === 0 && openDiff.length === 0 && opening.busy > 0,
           JSON.stringify({ moved: opening.moved.slice(0, 4), shifts: opening.shifts.slice(0, 3), openDiff }));
         const span = await on.evaluate(() => [Number(document.getElementById('ruler-age').min), Number(document.getElementById('ruler-age').max)]);
-        await during('while the amounts roll and a flag pops after the ruler moves', size, on, off, FIRST, (p) => moveRuler(p, 49));
-        await during('while the amounts roll again from a second move made mid-count', size, on, off, FIRST, async (p) => { await moveRuler(p, span[1]); await sleep(90); await moveRuler(p, 52); });
+        await during('while the amounts roll after the ruler moves down', size, on, off, FIRST, (p) => moveRuler(p, 49));
+        await during('while a flag pops on the way up and the amounts roll again from a second move made mid-count', size, on, off, FIRST, async (p) => { await moveRuler(p, span[1]); await sleep(90); await moveRuler(p, 52); });
         // A count is drawn in the finished amount's box. Coming down from a longer number ($1,607 to $789) it must still fit, or it would run over the words after it.
         {
           await moveRuler(on, 49); await settle(on); await motionSettled(on);

@@ -5051,15 +5051,16 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     if (!anim) stamp.hidden = true;
   }
   /* ---- Milestone flags ----
-     When the marker reaches or passes the age a flag stands at, the flag's words do one small pop, and its mark and
-     the ruler's tick under it thicken and darken for a moment. Only the flag that was crossed moves. */
+     When the marker goes up to or past the age a flag stands at, the flag's words do one small pop, and its mark and
+     the ruler's tick under it thicken and darken for a moment. Only the flag that was crossed moves, and only on
+     the way up: sliding down past a flag does nothing. */
   var rulerWas = null, rulerKeyWas = '';
   function flagsCrossed(a, b) {
     var min = Number($('ruler-age').min), ticks = $('ruler-ticks').children;
     var words = 'translateX(calc(-50% + var(--shift, 0px)))';   // where fitFlags put the words. The pop keeps it.
     flagNodes.forEach(function (n) {
       var age = Number(n.getAttribute('data-age')), tick = ticks[age - min];
-      if (n.hidden || !(b > a ? (age > a && age <= b) : (age < a && age >= b))) return;
+      if (n.hidden || !(b > a && age > a && age <= b)) return;   // going up only: sliding down past a flag does nothing
       play(n.firstChild, [{ transform: words + ' scale(1)' }, { transform: words + ' scale(1.12)', offset: 0.4 }, { transform: words + ' scale(1)' }], MS.slow);
       play(n, [{ transform: 'scaleX(1)' }, { transform: 'scaleX(3)', offset: 0.4 }, { transform: 'scaleX(1)' }], MS.slow, { pseudoElement: '::after' });
       if (tick) {
