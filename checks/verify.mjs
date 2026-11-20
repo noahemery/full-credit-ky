@@ -75,6 +75,8 @@
 //      An empty box in the comparison reads "After work stops, no monthly amount is higher on this path." (checked in
 //      section 20). In Step 3 with Leave picked, Teach Longer starts "If you stayed until {age} instead" and says that
 //      is a different plan; with Stay picked it still reads "Teach until {age}".
+//      Work After Teaching says "Working longer at the same pay does not change it." when no later age lowers the
+//      amount, and keeps "Working until {age} narrows it" when one does.
 
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -3268,6 +3270,25 @@ try {
       const stay = await teachLonger('A');
       check('final review, Step 3 with Stay picked: Teach Longer still starts "Teach until" and does not call it a different plan',
         stay.picked === 'A' && /^Teach until \d+$/.test(stay.big) && !/different plan|If you stayed/.test(stay.big + stay.paras.join(' ')), JSON.stringify(stay));
+    }
+    // Step 3's Work After Teaching, when more years at the same pay bring the amount down and when they do not.
+    {
+      const workWay = async () => {
+        await page.click('.stepbtn[data-step="3"]');
+        await settle(page);
+        return page.evaluate(() => [...document.getElementById('way-work-body').children].map((n) => n.textContent.replace(/\s+/g, ' ').trim()).join(' '));
+      };
+      const worst = (e) => Math.max(...e.snaps.map((x) => x.gap));
+      // The lowest amount left at any later work-until age up to 75, from calc.js.
+      const lowest = (w) => { let best = Infinity; for (let u = w.B.stopAge + 1; u <= 75; u++) best = Math.min(best, worst(TG.evalPlan({ ...w.s, workUntilB: u }, 'B'))); return best; };
+      const flat = { ...EXAMPLE, birthYear: 1994, entryYear: 2017, service: 9, salary: 54000, retireAge: null, leaveIn: 0, nextPayB: 68000, balance: 0, monthly: 0, pastYears: 0, pastPay: 0, plan: 'B' };
+      const wFlat = await loadPlan('work-flat', flat), saidFlat = await workWay();
+      check('final review, Work After Teaching: when no later age lowers the amount ($1,723 a month either way) it says "Working longer at the same pay does not change it." and not that working longer narrows it',
+        Math.round(lowest(wFlat)) === Math.round(worst(wFlat.B)) && usd(worst(wFlat.B)) === '$1,723'
+        && saidFlat === 'This plan already has new work: $68,000 a year until age 67. Working longer at the same pay does not change it.' && !/narrows/.test(saidFlat), saidFlat);
+      const wEx = await loadPlan('work-narrows', { ...EXAMPLE, plan: 'B' }), saidEx = await workWay();
+      check('final review, Work After Teaching: when a later age does lower the amount it still says "Working until 75 narrows it", with the lower amount from calc.js',
+        Math.round(lowest(wEx)) < Math.round(worst(wEx.B)) && saidEx.includes(`Working until 75 narrows itTo ${usd(lowest(wEx))} a month. It does not cover all of it.`) && !/does not change it/.test(saidEx), saidEx);
     }
     check('final review: no page errors', page.errors.length === 0, page.errors.join('\n'));
     await page.close();

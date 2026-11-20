@@ -4344,6 +4344,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       else {
         var wl = workLonger(e.nextPay);
         if (wl && wl.found) work.push(el('p', { class: 'way__big' }, ['Work until ' + wl.until, el('small', { text: more(wl.until - e.stopAge, 'year') + ' at the same pay covers it.' })]));
+        /* No later age brings the amount down by a whole dollar: more years at this pay add nothing here, so it does not say "narrows". */
+        else if (wl && Math.round(wl.gap) >= Math.round(gap)) work.push(P(null, 'Working longer at the same pay does not change it.'));
         else if (wl) work.push(el('p', { class: 'way__big' }, ['Working until ' + wl.until + ' narrows it', el('small', { text: 'To ' + usd(wl.gap) + ' a month. It does not cover all of it.' })]));
         else work.push(P(null, 'This plan already works to age ' + TEACH_CAP + ', as far as the page looks.'));
       }
