@@ -59,6 +59,8 @@
 //      what the comparison needs while Step 1, the leaving date or the new-job pay is not there. It fits 320 and 390
 //      wide, has a table view with the same amounts, prints without its box, and the engine in the page is calc.js
 //      byte for byte.
+//  21. A file saved before the plans were renamed Stay and Leave (checks/saved-before-rename.json) still opens with
+//      every number, its saved choice still picks the same plan, and saving it again writes the same format and keys.
 
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -2976,6 +2978,28 @@ try {
     const open = '<script id="engine">\n', from = html.indexOf(open) + open.length, inlined = html.slice(from, html.indexOf('</script>', from));
     check('same-age: the engine inside the page is calc.js, byte for byte', html.includes(open) && inlined === calc, `the page holds ${inlined.length} characters, calc.js ${calc.length}`);
   } catch (err) { check('same-age: ran to the end', false, err.stack || err); }
+
+  // ------------------------------------------------------------------ 21. A file saved before the Stay and Leave names
+  // checks/saved-before-rename.json was saved by the page while the plans were still called Plan A and Plan B, with
+  // Plan B picked and a salary of $61,000. The names on screen changed; the file format and its keys did not.
+  try {
+    const old = path.resolve(here, 'saved-before-rename.json'), oldJson = JSON.parse(fs.readFileSync(old, 'utf8'));
+    const pg = await openPage(browser);
+    await openFile(pg, old);
+    await pg.waitFor(() => window.fullCreditKY.snapshot().data.salary === 61000, { timeout: 4000 }).catch(() => {});
+    await settle(pg);
+    const snap = await snapshot(pg), picks = await planPicks(pg);
+    check('old file: a file saved before the rename opens with no message, and every number comes back',
+      !(await messageOpen(pg)) && same(snap.data, oldJson.data) && snap.isExample === false && snap.dirty === false, JSON.stringify(snap));
+    check('old file: its saved choice "B" opens picked in the summary and in Step 3',
+      picks.strip.B.checked && picks.step3.B.checked,
+      JSON.stringify(picks));
+    const again = await saveAndRead(pg);
+    check('old file: saving it again writes the same format, version and keys, with "plan" still "B"',
+      !!again.json && again.json.app === oldJson.app && again.json.version === oldJson.version && same(Object.keys(again.json.data), Object.keys(oldJson.data))
+      && same(again.json.data, oldJson.data), again.text.slice(0, 300));
+    await pg.close();
+  } catch (err) { check('old file: ran to the end', false, err.stack || err); }
 } finally {
   await browser.close();
   fs.rmSync(tmp, { recursive: true, force: true });
