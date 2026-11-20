@@ -584,6 +584,74 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
       await on.close(); await off.close();
     } catch (err) { check('save and open: ran to the end', false, err.stack || err); }
   }
+
+  // ---- 25. Print and scripts off ----
+  if (want(25)) {
+    try {
+      const on = await openAt(browser, MOTION_URL), off = await openAt(browser, QUIET_URL);
+      // Start effects everywhere, then print while they are in flight. The motion-off page is taken through the same steps.
+      const stir = (p) => p.evaluate(() => new Promise(async (done) => {
+        const frame = () => new Promise((r) => requestAnimationFrame(() => r())), r = document.getElementById('ruler-age');
+        document.getElementById('c1-plot').scrollIntoView({ block: 'center' }); await frame();
+        r.value = '58'; r.dispatchEvent(new Event('input', { bubbles: true })); await frame();
+        document.querySelector('.stepbtn[data-step="2"]').click(); await frame();
+        document.getElementById('stop-up').click(); document.getElementById('years-play').click(); await frame();
+        document.getElementById('btn-save').click(); await frame(); await frame();
+        done({ anims: document.getAnimations().length, running: window.fullCreditKY.motion().running });
+      }));
+      const paper = async (p) => {
+        await front(p);
+        const live = await stir(p);
+        await p.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+        await p.emulateMedia({ media: 'print' });
+        const seen = await p.evaluate(() => {
+          const size = (el) => { const r = el.getBoundingClientRect(); return Math.round(r.width * 10) / 10 + 'x' + Math.round(r.height * 10) / 10; };
+          const all = (sel) => [...document.querySelectorAll(sel)].filter((el) => el.getClientRects().length);
+          // Everything drawn on paper whose own opacity is below 1. The three account choices are left out: each is a
+          // card drawn over the browser's own radio button, which the page has always kept unseen under it.
+          const faded = [...document.body.querySelectorAll('*')].filter((el) => el.getClientRects().length && Number(getComputedStyle(el).opacity) < 1 && !el.matches('.choice input')).map((el) => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (typeof el.className === 'string' && el.className ? '.' + el.className.split(' ').join('.') : ''));
+          const turned = [...document.body.querySelectorAll('.col, .part, .meter rect, #years rect, .years__mark, .flag b, .ink, .ink__in, .rollbox, #s1-formula .facts > div')].filter((el) => el.getClientRects().length && getComputedStyle(el).transform !== 'none').length;
+          return { bars: all('#c1-plot path.col').map(size), parts: all('.cov__bar .part').map(size), credits: all('.meter rect').map(size), bands: all('#years rect[class^="f-"]').map(size), faded, turned,
+            extras: all('.roll, .ghost, .stamp, .years__range, #years-play').length, years: document.getElementById('years-tab').textContent + ' ' + document.getElementById('years-sum-stay').textContent + ' ' + document.getElementById('years-sum-leave').textContent,
+            mark: all('.years__mark').map((m) => Math.round(m.getBoundingClientRect().right - m.parentNode.getBoundingClientRect().right)), anims: document.getAnimations().length, running: window.fullCreditKY.motion().running,
+            steps: all('.step').length, text: ['#notice-top', 'main', '.foot'].map((s) => document.querySelector(s).innerText).join('\n').replace(/\s+/g, ' ').trim() };
+        });
+        await p.emulateMedia({ media: '' });
+        await p.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+        return { live, seen };
+      };
+      const a = await paper(on), b = await paper(off);
+      check(`print: printing mid-effect (${a.live.anims} animations in flight) ends them first: on paper nothing is animating, turned or scaled, and no count, copy, stamp, slider or Play button is drawn`,
+        a.live.anims > 5 && a.seen.anims === 0 && a.seen.running === 0 && a.seen.turned === 0 && a.seen.extras === 0, JSON.stringify({ live: a.live, anims: a.seen.anims, running: a.seen.running, turned: a.seen.turned, extras: a.seen.extras }));
+      check(`print: every bar and band is at its full size on paper: ${a.seen.bars.length} chart bars, ${a.seen.parts.length} income bar parts, ${a.seen.credits.length} credits bars and ${a.seen.bands.length} Play The Years bands, each the size it has with motion off`,
+        a.seen.steps === 3 && a.seen.bars.length > 10 && a.seen.parts.length > 5 && a.seen.bands.length >= 6 && same(a.seen.bars, b.seen.bars) && same(a.seen.parts, b.seen.parts) && same(a.seen.credits, b.seen.credits) && same(a.seen.bands, b.seen.bands),
+        `bars ${a.seen.bars.slice(0, 5)} | off ${b.seen.bars.slice(0, 5)}\nparts ${a.seen.parts.slice(0, 5)} | off ${b.seen.parts.slice(0, 5)}\nbands ${a.seen.bands} | off ${b.seen.bands}`);
+      check('print: nothing on paper has opacity below 1, Play The Years prints with its marker at 85 at the right end, and the printed words are the same as with motion off',
+        a.seen.faded.length === 0 && b.seen.faded.length === 0 && a.seen.years.startsWith('85 ') && a.seen.years === b.seen.years && a.seen.mark.every((m) => m === 0) && a.seen.text === b.seen.text,
+        `faded: ${a.seen.faded.slice(0, 8).join(', ')}\noff: ${b.seen.faded.slice(0, 8).join(', ')}\n${a.seen.years} | ${b.seen.years} | ${a.seen.mark}\n` + (a.seen.text === b.seen.text ? '' : firstDiff(a.seen.text, b.seen.text)));
+      check('print: no page errors', on.errors.length + off.errors.length === 0, on.errors.concat(off.errors).join('\n'));
+      await on.close(); await off.close();
+
+      // Scripts off. The page cannot work, but nothing may be hidden or waiting on an effect that will never come.
+      for (const [width, height] of [[1280, 800], [390, 664]]) {
+        const p = await browser.newPage({ width, height });
+        await p._send('Emulation.setScriptExecutionDisabled', { value: true });
+        await p.goto(MOTION_URL);
+        const seen = await p.evaluate(() => {
+          const drawn = [...document.body.querySelectorAll('*')].filter((el) => el.getClientRects().length);
+          const own = (el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.nodeValue.trim());
+          const name = (el) => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (typeof el.className === 'string' && el.className ? '.' + el.className.split(' ').join('.') : '');
+          const seeThrough = (el) => { for (let n = el; n && n.nodeType === 1; n = n.parentNode) { const cs = getComputedStyle(n); if (Number(cs.opacity) < 1 || cs.visibility === 'hidden') return true; } return false; };
+          return { attr: document.documentElement.getAttribute('data-motion'), hidden: drawn.filter((el) => own(el) && seeThrough(el)).map(name), moved: drawn.filter((el) => getComputedStyle(el).transform !== 'none' && !el.matches('.skip, .tip, .chev, .ruler__tab, .ruler__ticks span, .flag b, .stamp, .years__mark')).map(name),
+            animating: drawn.filter((el) => getComputedStyle(el).animationName !== 'none').map(name), anims: document.getAnimations().length, name: document.getElementById('book-name').innerText, nameWide: Math.round(document.querySelector('.ink__in').getBoundingClientRect().width),
+            rule: getComputedStyle(document.getElementById('built-for')).borderTopColor, stamp: document.getElementById('saved-stamp').getClientRects().length, notice: !!document.getElementById('noscript-notice') };
+        });
+        check(`scripts off at ${width} wide: there is no motion switch, so nothing is hidden, see-through, moved or waiting on an effect: the label and its rule are plain, and no stamp shows`,
+          seen.attr === null && seen.hidden.length === 0 && seen.moved.length === 0 && seen.animating.length === 0 && seen.anims === 0 && seen.name === 'Full Credit' && seen.nameWide > 100 && seen.rule === 'rgb(20, 23, 26)' && seen.stamp === 0 && seen.notice, JSON.stringify(seen));
+        await p.close();
+      }
+    } catch (err) { check('print and scripts off: ran to the end', false, err.stack || err); }
+  }
 }
 
 // ---- run alone ----
