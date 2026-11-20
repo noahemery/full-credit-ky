@@ -696,6 +696,59 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
       await hc.close();
     } catch (err) { check('keyboard and contrast: ran to the end', false, err.stack || err); }
   }
+
+  // ---- 27. Sealed frame ----
+  // A gallery viewer may show the entry inside a sandboxed frame that allows scripts and nothing else: no storage,
+  // no downloads, no pop-ups, and an origin of its own. The page must still open, and motion must play and pause.
+  if (want(27)) {
+    try {
+      const host = path.join(tmp, 'motion-frame-host.html');
+      fs.writeFileSync(host, `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Viewer</title></head><body style="margin:0"><iframe id="entry" sandbox="allow-scripts" src="${MOTION_URL}" style="display:block;width:1280px;height:900px;border:0"></iframe></body></html>`);
+      const page = await browser.newPage({ width: 1300, height: 920 });
+      await front(page);
+      const logs = [];
+      const onEvent = page._onEvent.bind(page);
+      page._onEvent = (method, p) => { if (method === 'Log.entryAdded' && p.entry && p.entry.level === 'error') logs.push(p.entry.text); if (method === 'Runtime.consoleAPICalled' && p.type === 'error') logs.push(p.args.map((x) => x.value || x.description).join(' ')); return onEvent(method, p); };
+      await page.goto(fileUrl(host));
+      // Find the frame, whether the browser keeps it in this process or gives it one of its own.
+      const inFrame = async () => {
+        const tree = (await page._send('Page.getFrameTree')).frameTree, child = (tree.childFrames || [])[0];
+        if (child) { const { executionContextId } = await page._send('Page.createIsolatedWorld', { frameId: child.frame.id, worldName: 'check' }); return { send: (m, a) => page._send(m, a), contextId: executionContextId, sandboxed: true }; }
+        for (const [sessionId, sub] of page._browser._pages) { if (sub !== page && sub._parent === page) return { send: (m, a) => page._browser._send(m, a, sessionId), contextId: undefined }; }
+        const { targetInfos } = await page._browser._send('Target.getTargets');
+        const t = targetInfos.find((x) => x.type === 'iframe' && x.url.startsWith('file:') && x.url.includes('full-credit-ky.html'));
+        if (!t) return null;
+        const { sessionId } = await page._browser._send('Target.attachToTarget', { targetId: t.targetId, flatten: true });
+        await page._browser._send('Runtime.enable', {}, sessionId);
+        return { send: (m, a) => page._browser._send(m, a, sessionId), contextId: undefined };
+      };
+      let frame = null;
+      for (let i = 0; i < 40 && !frame; i++) { frame = await inFrame().catch(() => null); if (!frame) await sleep(100); }
+      const run = async (expression) => {
+        const { result, exceptionDetails } = await frame.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true, ...(frame.contextId ? { contextId: frame.contextId } : {}) });
+        if (exceptionDetails) throw new Error('in the frame: ' + (exceptionDetails.exception ? exceptionDetails.exception.description : exceptionDetails.text));
+        return result.value;
+      };
+      for (let i = 0; i < 50; i++) { if (await run(`!!document.getElementById('hero-num') && document.getElementById('hero-num').textContent.length > 0`).catch(() => false)) break; await sleep(100); }
+      const opened = await run(`({ origin: (() => { try { return String(window.origin); } catch (e) { return 'unknown'; } })(), motion: document.documentElement.getAttribute('data-motion'), hero: document.getElementById('hero-num').textContent, toggle: document.querySelector('.bar__nav > [data-motion-toggle]').textContent,
+        years: document.getElementById('years-tab').textContent, strip: document.getElementById('strip-pension').textContent, label: document.querySelector('.plate').hasAttribute('data-inked') || document.getAnimations().length > 0 })`);
+      const moving = await run(`new Promise((done) => { const r = document.getElementById('ruler-age'); r.value = '49'; r.dispatchEvent(new Event('input', { bubbles: true }));
+        requestAnimationFrame(() => requestAnimationFrame(() => done({ counts: document.querySelectorAll('.roll').length, anims: document.getAnimations().length, under: document.querySelector('#hero-num .rollbox__final') ? document.querySelector('#hero-num .rollbox__final').textContent : null }))); })`);
+      const paused = await run(`(() => { document.querySelector('.bar__nav > [data-motion-toggle]').click(); return { motion: document.documentElement.getAttribute('data-motion'), counts: document.querySelectorAll('.roll').length, anims: document.getAnimations().length,
+        toggle: document.querySelector('.bar__nav > [data-motion-toggle]').textContent, hero: document.getElementById('hero-num').textContent }; })()`);
+      const again = await run(`new Promise((done) => { document.querySelector('.bar__nav > [data-motion-toggle]').click(); const r = document.getElementById('ruler-age'); r.value = '60'; r.dispatchEvent(new Event('input', { bubbles: true }));
+        requestAnimationFrame(() => requestAnimationFrame(() => { const counts = document.querySelectorAll('.roll').length; document.querySelector('.stepbtn[data-step="2"]').click(); document.getElementById('years-play').click();
+          requestAnimationFrame(() => requestAnimationFrame(() => done({ motion: document.documentElement.getAttribute('data-motion'), counts, playing: document.getAnimations().filter((a) => a.effect.target.classList && a.effect.target.classList.contains('years__mark')).length }))); })); })`);
+      const want49 = usd(TG.pensionAt(workOut(EXAMPLE).s, 49).monthly);
+      check('sealed frame: inside a sandboxed frame that allows scripts only, the page opens with motion on and its numbers worked out',
+        opened.origin === 'null' && opened.motion === 'on' && opened.hero === '$3,342' && opened.toggle === 'Pause Motion' && opened.years === '85' && opened.label, JSON.stringify(opened));
+      check('sealed frame: motion plays there (amounts count after a ruler move, Play The Years runs) and Pause Motion stops it at once, then Play Motion brings it back',
+        moving.counts > 0 && moving.anims > 0 && moving.under === want49 && same(paused, { motion: 'off', counts: 0, anims: 0, toggle: 'Play Motion', hero: want49 }) && again.motion === 'on' && again.counts > 0 && again.playing === 2, JSON.stringify({ moving, paused, again }));
+      await sleep(300);
+      check('sealed frame: no page errors and nothing written to the console as an error', page.errors.length === 0 && logs.length === 0, page.errors.concat(logs).join('\n'));
+      await page.close();
+    } catch (err) { check('sealed frame: ran to the end', false, err.stack || err); }
+  }
 }
 
 // ---- run alone ----
