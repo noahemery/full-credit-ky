@@ -25,9 +25,8 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
-import { launch, fileUrl } from './cdp.mjs';
+import { launch, fileUrl, readPng } from './cdp.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(here, '..');
@@ -77,37 +76,6 @@ async function shoot(browser, file, query, outDir) {
     }
   }
   return marks;
-}
-
-// ---- a small PNG reader: 8-bit RGB or RGBA, not interlaced, which is what Chrome writes ----
-function readPng(file) {
-  const buf = fs.readFileSync(file);
-  let at = 8, width = 0, height = 0, type = 0;
-  const data = [];
-  while (at < buf.length) {
-    const len = buf.readUInt32BE(at), kind = buf.toString('latin1', at + 4, at + 8), body = buf.subarray(at + 8, at + 8 + len);
-    if (kind === 'IHDR') { width = body.readUInt32BE(0); height = body.readUInt32BE(4); type = body[9]; if (body[8] !== 8 || (type !== 2 && type !== 6) || body[12]) throw new Error('unexpected PNG format in ' + file); }
-    else if (kind === 'IDAT') data.push(body);
-    at += 12 + len;
-  }
-  const bpp = type === 6 ? 4 : 3, stride = width * bpp, raw = zlib.inflateSync(Buffer.concat(data)), px = Buffer.alloc(width * height * 4);
-  let prev = Buffer.alloc(stride);
-  for (let y = 0; y < height; y++) {
-    const f = raw[y * (stride + 1)], line = Buffer.from(raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1)));
-    for (let i = 0; i < stride; i++) {
-      const a = i >= bpp ? line[i - bpp] : 0, b = prev[i], c = i >= bpp ? prev[i - bpp] : 0;
-      let add = 0;
-      if (f === 1) add = a; else if (f === 2) add = b; else if (f === 3) add = (a + b) >> 1;
-      else if (f === 4) { const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c); add = pa <= pb && pa <= pc ? a : (pb <= pc ? b : c); }
-      line[i] = (line[i] + add) & 255;
-    }
-    for (let x = 0; x < width; x++) {
-      px[(y * width + x) * 4] = line[x * bpp]; px[(y * width + x) * 4 + 1] = line[x * bpp + 1]; px[(y * width + x) * 4 + 2] = line[x * bpp + 2];
-      px[(y * width + x) * 4 + 3] = bpp === 4 ? line[x * bpp + 3] : 255;
-    }
-    prev = line;
-  }
-  return { width, height, px };
 }
 
 // Compare rows [fromA, fromA + rows) of picture a with rows [fromB, fromB + rows) of picture b. Pixels inside a mask

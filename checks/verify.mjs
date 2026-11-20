@@ -125,7 +125,7 @@ import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { launch, fileUrl } from './cdp.mjs';
+import { launch, fileUrl, readPng } from './cdp.mjs';
 import { motionChecks, endIntro } from './motion.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -3807,9 +3807,9 @@ try {
       const wantBands = (e, stop) => Object.keys(NAMES).flatMap((k) => runsOf(e, k, stop).map((r) => `${NAMES[k]} ${r}`));
       const read = (p) => p.evaluate(() => {
         const q = (s) => document.querySelector(s), years = q('#years'), marks = [...document.querySelectorAll('.years__mark')], input = q('#years-age');
-        const track = (id) => { const svg = q(`#years-svg-${id} svg`); return { names: [...svg.querySelectorAll('text.yname')].map((t) => t.textContent), bands: [...svg.querySelectorAll('rect title')].map((t) => t.textContent),
+        const track = (id) => { const svg = q(`#years-svg-${id} svg`), box = q(`#years-svg-${id}`); return { names: [...box.querySelectorAll('text.yname')].map((t) => t.textContent), bands: [...svg.querySelectorAll('rect title')].map((t) => t.textContent),
           classes: [...new Set([...svg.querySelectorAll('rect[class^="f-"]')].map((r) => r.getAttribute('class')))], label: svg.getAttribute('aria-label'), ticks: svg.querySelectorAll('line.ytick').length,
-          starts: [...svg.querySelectorAll('rect[class^="f-"]')].map((r) => Math.round(r.getBoundingClientRect().left)), nameAt: [...svg.querySelectorAll('text.yname')].map((t) => Math.round(t.getBoundingClientRect().left)) }; };
+          starts: [...svg.querySelectorAll('rect[class^="f-"]')].map((r) => Math.round(r.getBoundingClientRect().left)), nameAt: [...box.querySelectorAll('text.yname')].map((t) => Math.round(t.getBoundingClientRect().left)) }; };
         const mid = (el) => { const r = el.getBoundingClientRect(); return Math.round((r.left + r.width / 2) * 10) / 10; };
         const tickAt = (age) => { const lines = [...q('#years-svg-stay svg').querySelectorAll('line.ytick')]; return mid(lines[age - Number(input.min)]); };
         return { shown: years.getClientRects().length > 0, inCard: !!years.closest('#s2-even'), after: years.previousElementSibling.className, before: years.nextElementSibling.id,
@@ -3927,6 +3927,50 @@ try {
         check(`play the years: at ${width} wide it fits with no sideways scroll, at rest and while it runs, and every band name stays on its track`,
           seen.shown && seen.sideways <= 0 && mid.sideways <= 0 && mid.names && mid.marks.every((m) => m[0] >= 0 && m[1] <= mid.wide) && seen.leave.names.length >= 3, JSON.stringify({ sideways: [seen.sideways, mid.sideways], mid }));
         await phone.close();
+      }
+      // Every band name stays whole wherever the marker stands. With the marker hidden, the dark pixels inside each name's
+      // box are its letters. With the marker on each age in turn, from the stop age where it rests to 85, every one of
+      // those pixels must be unchanged: the marker passes behind the names, never over them.
+      for (const [width, height, mobile] of [[1366, 650, false], [390, 664, true], [320, 664, true]]) {
+        const p = await browser.newPage({ width, height, mobile });
+        await p.goto(PAGE_URL + '#step-2');
+        await p.waitFor(() => !!window.fullCreditKY && document.querySelectorAll('#years text.yname').length > 0);
+        const geo = await p.evaluate(() => {
+          document.getElementById('years-plot').scrollIntoView({ block: 'center' });
+          const plot = document.getElementById('years-plot').getBoundingClientRect(), input = document.getElementById('years-age');
+          return { clip: { x: Math.floor(plot.left + scrollX), y: Math.floor(plot.top + scrollY), width: Math.ceil(plot.width), height: Math.ceil(plot.height) }, left: Math.floor(plot.left), top: Math.floor(plot.top),
+            min: Number(input.min), max: Number(input.max), value: Number(input.value),
+            names: [...document.querySelectorAll('#years text.yname')].map((t) => { const r = t.getBoundingClientRect(); return { text: t.textContent, x0: Math.floor(r.left), y0: Math.floor(r.top), x1: Math.ceil(r.right), y1: Math.ceil(r.bottom) }; }),
+            layer: [...document.querySelectorAll('#years .ytrack__plot')].map((pl) => { const a = pl.querySelector('svg[role="img"]').getBoundingClientRect(), b = pl.querySelector('svg.ytrack__names'), c = b.getBoundingClientRect();
+              return { same: [a.left, a.top, a.width, a.height].join() === [c.left, c.top, c.width, c.height].join(), out: getComputedStyle(b).position === 'absolute', hidden: b.getAttribute('aria-hidden'), inTrack: pl.querySelectorAll('svg[role="img"] text.yname').length }; }) };
+        });
+        const shot = async (name) => readPng(await p.screenshot(path.join(tmp, `years-names-${width}-${name}.png`), { clip: geo.clip }));
+        await p.evaluate(() => { const s = document.createElement('style'); s.id = 'no-mark'; s.textContent = '.years__mark { visibility: hidden !important; }'; document.head.appendChild(s); });
+        await settle(p);
+        const ref = await shot('ref');
+        await p.evaluate(() => document.getElementById('no-mark').remove());
+        // The letters of each name: its dark pixels with no marker in the way.
+        const at = (img, x, y) => (y * img.width + x) * 4;
+        const letters = geo.names.map((n) => { const px = []; for (let y = Math.max(0, n.y0 - geo.top); y < Math.min(ref.height, n.y1 - geo.top); y++) for (let x = Math.max(0, n.x0 - geo.left); x < Math.min(ref.width, n.x1 - geo.left); x++) { const i = at(ref, x, y); if (0.2126 * ref.px[i] + 0.7152 * ref.px[i + 1] + 0.0722 * ref.px[i + 2] < 110) px.push([x, y]); } return px; });
+        const bad = [], crossed = new Set();
+        for (let age = geo.min; age <= geo.max; age++) {
+          const over = await p.evaluate((age) => {
+            const r = document.getElementById('years-age'); r.value = String(age); r.dispatchEvent(new Event('input', { bubbles: true }));
+            const marks = [...document.querySelectorAll('.years__mark')].map((m) => m.getBoundingClientRect());
+            return [...document.querySelectorAll('#years text.yname')].filter((t) => { const b = t.getBoundingClientRect(); return marks.some((m) => m.left < b.right && m.right > b.left && m.top < b.bottom && m.bottom > b.top); }).map((t) => t.textContent);
+          }, age);
+          await settle(p);
+          if (!over.length) continue;
+          over.forEach((t) => crossed.add(age + ' ' + t));
+          const img = await shot('at-' + age);
+          letters.forEach((px, k) => { const changed = px.filter(([x, y]) => { const i = at(img, x, y); return Math.abs(img.px[i] - ref.px[i]) + Math.abs(img.px[i + 1] - ref.px[i + 1]) + Math.abs(img.px[i + 2] - ref.px[i + 2]) > 30; }).length; if (changed) bad.push(`${geo.names[k].text} at ${age}: ${changed} of ${px.length} letter pixels`); });
+        }
+        const atRest = [...crossed].filter((c) => c.startsWith(geo.min + ' ')).map((c) => c.slice(String(geo.min).length + 1));
+        check(`play the years at ${width} wide: every band name stays whole wherever the marker stands. The marker crossed a name at ${new Set([...crossed].map((c) => c.split(' ')[0])).size} ages, at rest on ${geo.min} too (${atRest.join(', ')}), and not one letter pixel of any name changed`,
+          geo.value === geo.min && atRest.length > 0 && letters.every((px) => px.length > 20) && bad.length === 0, JSON.stringify({ bad: bad.slice(0, 8), atRest, letters: letters.map((px) => px.length) }));
+        check(`play the years at ${width} wide: the names lie in a layer of the track's own size and place, hidden from screen readers and taking no room, so the block keeps its size`,
+          geo.layer.length === 2 && geo.layer.every((l) => l.same && l.out && l.hidden === 'true' && l.inTrack === 0), JSON.stringify(geo.layer));
+        await p.close();
       }
       check('play the years: no page errors', yp.errors.length + yq.errors.length === 0, yp.errors.concat(yq.errors).join('\n'));
       await yp.close(); await yq.close();

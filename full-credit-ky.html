@@ -655,7 +655,13 @@ p, li, dd { text-wrap: pretty; }
 .ytick { stroke: var(--ruler-ink); stroke-width: 1; opacity: .8; }
 .ytick--five { stroke-width: 1.5; opacity: 1; }
 .ynum { font: 700 12px/1 var(--font); fill: var(--ruler-ink); font-variant-numeric: lining-nums tabular-nums; }
-.yname { font-size: 12.5px; font-weight: 600; fill: var(--ink); }
+/* The band names lie in a drawing of their own laid over each track, above the marker, and each is edged in paper,
+   so the marker passes behind a name and never over it: every name stays whole wherever the marker stands. The edge
+   is wide enough to cover a letter's softened rim, and each name's edge is clipped to its own row, so it never cuts
+   into the band below or the ruler above. The layer has the track's own size and place, takes no room and lets the
+   pointer through to the slider. */
+.ytrack__plot .ytrack__names { position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; }
+.yname { font-size: 12.5px; font-weight: 600; fill: var(--ink); paint-order: stroke; stroke: var(--card); stroke-width: 6px; stroke-linejoin: round; }
 /* See Every Number: the whole table, closed until the reader asks for it. On paper it is open. */
 .evenall { margin-top: 16px; border-top: 1px solid var(--line); }
 .evenall > summary { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; font-size: 16px; font-weight: 600; cursor: pointer; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; list-style: none; border-radius: 4px; }
@@ -964,7 +970,7 @@ main { position: relative; }
   }
   .tip { border: 1px solid CanvasText; }
   /* Play The Years: the ruler strips keep their yellow, as the first ruler does. The band names, the marker and its tab follow the system. */
-  .yname { fill: CanvasText; }
+  .yname { fill: CanvasText; stroke: Canvas; }
   .years__mark { forced-color-adjust: none; border-color: CanvasText; background: linear-gradient(90deg, transparent calc(50% - 1px), CanvasText calc(50% - 1px), CanvasText calc(50% + 1px), transparent calc(50% + 1px)); box-shadow: none; }
   .years__range:focus-visible ~ .ytrack .years__mark { box-shadow: 0 0 0 2px Canvas, 0 0 0 5px Highlight; }
   .years__tab { background: CanvasText; color: Canvas; }
@@ -4507,6 +4513,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       var lanes = YEARS_LANES.map(function (l) { return { key: l[0], cls: l[1], name: l[2], runs: yearsRuns(e, l[0]) }; }).filter(function (l) { return l.runs.length; });
       var H = STRIP + lanes.length * LANE + 4, said = [];
       var svg = sv('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img' });
+      /* The names go in the layer over the marker. The track's own label already says them to a screen reader. */
+      var names = sv('svg', { class: 'ytrack__names', viewBox: '0 0 ' + W + ' ' + H, 'aria-hidden': 'true', focusable: 'false' });
       svg.appendChild(sv('rect', { class: 'yruler', x: 0.5, y: 0.5, width: W - 1, height: STRIP - 1, rx: 3 }));
       for (var a = r.age; a <= EVEN_END; a++) {
         var five = a % 5 === 0;
@@ -4517,7 +4525,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
         var top = STRIP + i * LANE + 4, first = lane.runs[0][0];
         /* The name stands above the start of its band. Near the right end it is set flush with the place the marker rests. */
         var nameW = lane.name.length * 6.9, nx = X(first), end = nx + nameW > W - T;
-        svg.appendChild(sv('text', { class: 'yname', x: end ? W - T - 2 : nx, y: top + 11, 'text-anchor': end ? 'end' : 'start', text: lane.name }));
+        var row = 'yrow-' + t[0] + '-' + i;
+        names.appendChild(sv('clipPath', { id: row }, sv('rect', { x: 0, y: top - 4, width: W, height: 19 })));
+        names.appendChild(sv('text', { class: 'yname', x: end ? W - T - 2 : nx, y: top + 11, 'text-anchor': end ? 'end' : 'start', 'clip-path': 'url(#' + row + ')', text: lane.name }));
         lane.runs.forEach(function (run) {
           /* A check that is still paying at 85 runs to the edge. One that ends sooner stops where the next age starts. */
           var x1 = X(run[0]), x2 = run[1] >= EVEN_END ? W : X(run[1] + 1), band = lane.key === 'gap'
@@ -4529,7 +4539,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
         said.push(lane.name + ' ' + lane.runs.map(function (run) { return run[1] >= EVEN_END ? 'from ' + run[0] : 'from ' + run[0] + ' to ' + run[1]; }).join(' and '));
       });
       svg.setAttribute('aria-label', t[2] + ', ages ' + r.age + ' to ' + EVEN_END + ': ' + (said.length ? said.join(', ') : 'no income') + '.');
-      fill(host, svg);
+      fill(host, [svg, names]);
     });
     yearsPlace();
   }

@@ -1095,13 +1095,13 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
       // High contrast mode: every band on both tracks keeps its name, in the system's text color, and stays drawn.
       const hc = await openAt(browser, MOTION_URL + '#step-2', { before: (p) => p.emulateMedia({ features: [{ name: 'forced-colors', value: 'active' }] }) });
       const tracks = await hc.evaluate(() => ({ forced: matchMedia('(forced-colors: active)').matches, page: getComputedStyle(document.body).backgroundColor,
-        tracks: ['stay', 'leave'].map((id) => { const svg = document.querySelector(`#years-svg-${id} svg`);
+        tracks: ['stay', 'leave'].map((id) => { const svg = document.querySelector(`#years-svg-${id} svg`), box = document.querySelector(`#years-svg-${id}`);
           return { lanes: [...new Set([...svg.querySelectorAll('rect[class^="f-"]')].map((r) => r.getAttribute('class')))], bands: [...svg.querySelectorAll('rect[class^="f-"]')].map((r) => { const b = r.getBoundingClientRect(); return [getComputedStyle(r).fill, Math.round(b.width), Math.round(b.height)].join(' '); }),
-            names: [...svg.querySelectorAll('text.yname')].map((t) => { const b = t.getBoundingClientRect(); return { text: t.textContent, fill: getComputedStyle(t).fill, wide: Math.round(b.width), tall: Math.round(b.height) }; }) }; }),
+            names: [...box.querySelectorAll('text.yname')].map((t) => { const b = t.getBoundingClientRect(); return { text: t.textContent, fill: getComputedStyle(t).fill, edge: getComputedStyle(t).stroke, wide: Math.round(b.width), tall: Math.round(b.height) }; }) }; }),
         mark: getComputedStyle(document.querySelector('.years__mark')).borderTopColor, tab: getComputedStyle(document.getElementById('years-tab')).color }));
       const WORDS = { 'f-pension': 'Pension', 'f-ss': 'Social Security', 'f-savings': 'Savings', 'f-left': 'Left To Plan For' };
-      check('contrast: in high contrast mode every Play The Years band is still drawn and still has its name above it, in the system\'s text color and not the page\'s',
-        tracks.forced && tracks.tracks.every((t) => t.lanes.length >= 3 && same(t.lanes.map((c) => WORDS[c]), t.names.map((n) => n.text)) && t.names.every((n) => n.wide > 20 && n.tall > 6 && n.fill !== tracks.page && n.fill !== 'none')
+      check('contrast: in high contrast mode every Play The Years band is still drawn and still has its name above it, in the system\'s text color and not the page\'s, edged in the page\'s color',
+        tracks.forced && tracks.tracks.every((t) => t.lanes.length >= 3 && same(t.lanes.map((c) => WORDS[c]), t.names.map((n) => n.text)) && t.names.every((n) => n.wide > 20 && n.tall > 6 && n.fill !== tracks.page && n.fill !== 'none' && n.edge === tracks.page)
           && t.bands.every((b) => !b.startsWith('none') && Number(b.split(' ').slice(-2)[0]) >= 2)) && tracks.mark !== tracks.page, JSON.stringify(tracks));
       check('contrast: no page errors', hc.errors.length === 0, hc.errors.join('\n'));
       await hc.close();
