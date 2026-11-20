@@ -62,6 +62,8 @@
 //      byte for byte.
 //  21. A file saved before the plans were renamed Stay and Leave (checks/saved-before-rename.json) still opens with
 //      every number, its saved choice still picks the same plan, and saving it again writes the same format and keys.
+//  22. With scripts off, as in a phone's file preview, a notice near the top of the page says it needs a web browser and
+//      how to open it, and the for-education lines stay visible. With scripts on, the notice is not shown.
 
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -3054,6 +3056,42 @@ try {
     check('names: no page errors', pg.errors.length === 0, pg.errors.join('\n'));
     await pg.close();
   } catch (err) { check('names: ran to the end', false, err.stack || err); }
+
+  // ---- 22. Scripts off: the notice for a phone's file preview ----
+  try {
+    const NOTICE = 'This page needs a web browser to work. On a phone, a file preview will not run it. Open the file in Safari, Chrome or Edge, or on a computer by double-clicking it.';
+    const html = fs.readFileSync(PAGE_FILE, 'utf8');
+    const blocks = [...html.matchAll(/<noscript>([\s\S]*?)<\/noscript>/g)];
+    const plain = (t) => t.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+    const at = (re) => html.search(re);
+    const where = blocks.length ? blocks[0].index : -1;
+    check('noscript: the HTML has one <noscript> notice with the exact words, after the top for-education line and before the main content',
+      blocks.length === 1 && plain(blocks[0][1]) === NOTICE && where > at(/<header class="bar" id="notice-top">/) && where < at(/<main\b/),
+      blocks.map((b) => plain(b[1])).join('\n') || 'no <noscript> block');
+
+    const on = await openPage(browser);
+    const shownOn = await on.evaluate(() => ({
+      el: !!document.getElementById('noscript-notice'),
+      text: document.body.innerText.includes('needs a web browser'),
+    }));
+    check('noscript: with scripts on, the notice is not on the page', !shownOn.el && !shownOn.text, JSON.stringify(shownOn));
+    await on.close();
+
+    for (const [w, h] of [[1280, 800], [390, 664]]) {
+      const off = await browser.newPage({ width: w, height: h });
+      await off._send('Emulation.setScriptExecutionDisabled', { value: true });
+      await off.goto(PAGE_URL);
+      const seen = await off.evaluate(() => {
+        const box = (id) => { const el = document.getElementById(id); if (!el) return null; const r = el.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), w: Math.round(r.width), text: el.innerText.replace(/\s+/g, ' ').trim() }; };
+        return { notice: box('noscript-notice'), top: box('notice-top'), bottom: box('notice-bottom'), vh: innerHeight, sw: document.documentElement.scrollWidth, vw: innerWidth };
+      });
+      const n = seen.notice;
+      check(`noscript: with scripts off at ${w} wide, the notice shows on the first screen, under the for-education line, and both read in full`,
+        !!n && n.w > 0 && n.text === NOTICE && n.bottom <= seen.vh && !!seen.top && seen.top.bottom <= n.top + 1 && seen.top.text.startsWith('For education only.') &&
+        !!seen.bottom && seen.bottom.text.startsWith('For education only.') && seen.sw <= seen.vw, JSON.stringify(seen));
+      await off.close();
+    }
+  } catch (err) { check('noscript: ran to the end', false, err.stack || err); }
 } finally {
   await browser.close();
   fs.rmSync(tmp, { recursive: true, force: true });

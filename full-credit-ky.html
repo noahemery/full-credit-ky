@@ -127,6 +127,14 @@ p, li, dd { text-wrap: pretty; }
 }
 .linkbtn:hover { text-decoration-thickness: 2px; }
 
+/* ===== Scripts off: shown only when the page cannot run, such as in a phone's file preview ===== */
+.noscript { padding-block: 20px 4px; }
+.noscript__box {
+  max-width: 640px; padding: 18px 20px; background: var(--card); border: 2px solid var(--ink); border-radius: var(--r-lg);
+  font-size: 17px; line-height: 1.5; color: var(--ink);
+}
+.noscript__box strong { display: block; margin-bottom: 4px; font: 700 21px/1.25 var(--display); }
+
 /* ===== Top line: the for-education notice and the file buttons ===== */
 .bar { background: var(--card); border-bottom: 1px solid var(--line); }
 .bar .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
@@ -907,6 +915,13 @@ dialog[open] { display: flex; flex-direction: column; }
   </div>
 </header>
 
+<!-- Scripts off: a phone's file preview shows the page without running it. The for-education line above stays visible. -->
+<noscript>
+  <div class="wrap noscript" id="noscript-notice">
+    <p class="noscript__box" role="alert"><strong>This page needs a web browser to work.</strong> On a phone, a file preview will not run it. Open the file in Safari, Chrome or Edge, or on a computer by double-clicking it.</p>
+  </div>
+</noscript>
+
 <main id="main" tabindex="-1">
   <div class="wrap">
     <!-- The book: a composition notebook cover with the name on its label, and the first page with Step 1's result. -->
@@ -1528,10 +1543,6 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 </dialog>
 
 <input type="file" id="file-input" accept=".json,application/json" class="sr" tabindex="-1" aria-hidden="true">
-
-<noscript>
-  <div class="wrap" style="padding-block:24px"><p><strong>This page needs JavaScript to do its math.</strong> Nothing is sent anywhere: the math runs on your own device.</p></div>
-</noscript>
 
 <!-- ENGINE START: calc.js, included unchanged. `node test.js` checks this same code. -->
 <script id="engine">
