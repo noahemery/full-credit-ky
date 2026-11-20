@@ -1,10 +1,29 @@
 # Full Credit KY: Build Notes
 
-Written November 12, 2026. The build was stopped early at the team's request, so this file records an unfinished job. Read "Where I Stopped" first. Updated later the same day, after the team's fix to the final average salary went into the page, and again after the save and open checks were written and run. Updated November 13 after the New and Open checks and the other-teacher loads, and again that day after the nine fixes from that report. Updated once more on November 13 from the git log, after Step 3 was cut short by a usage limit. Updated that evening after Step 4, the notebook top, which is on the branch `notebook-top`. Updated again after Step 5, the team's decisions and the rest of the visual check, on the same branch. Updated November 18 after the high pass on a reviewer's notes, on the branch `feedback/high-pass`, and again that day after three follow-ups on the same branch. Updated November 19 after the break-even comparison, pass 2 of 3, on the branch `feedback/break-even`, and again that day after the same-age comparison, pass 2b, on the branch `feedback/same-age`. Updated that evening after the rework of the comparison on the same branch. Updated November 19 after the copy pass, pass 3 of 3, on the branch `claude/zealous-rubin-2ces4v`. Updated November 20 after the Stay and Leave names, on the branch `claude/keen-ptolemy-es3cm8`.
+Written November 12, 2026. The build was stopped early at the team's request, so this file records an unfinished job. Read "Where I Stopped" first. Updated later the same day, after the team's fix to the final average salary went into the page, and again after the save and open checks were written and run. Updated November 13 after the New and Open checks and the other-teacher loads, and again that day after the nine fixes from that report. Updated once more on November 13 from the git log, after Step 3 was cut short by a usage limit. Updated that evening after Step 4, the notebook top, which is on the branch `notebook-top`. Updated again after Step 5, the team's decisions and the rest of the visual check, on the same branch. Updated November 18 after the high pass on a reviewer's notes, on the branch `feedback/high-pass`, and again that day after three follow-ups on the same branch. Updated November 19 after the break-even comparison, pass 2 of 3, on the branch `feedback/break-even`, and again that day after the same-age comparison, pass 2b, on the branch `feedback/same-age`. Updated that evening after the rework of the comparison on the same branch. Updated November 19 after the copy pass, pass 3 of 3, on the branch `claude/zealous-rubin-2ces4v`. Updated November 20 after the Stay and Leave names, on the branch `claude/keen-ptolemy-es3cm8`. Updated again November 20 after the message when scripts are off, on the branch `claude/sleepy-mayer-954h61`.
 
 ## Where I Stopped
 
-Updated November 20, 2026, after the Stay and Leave names. The work is on the branch `claude/keen-ptolemy-es3cm8` (the cloud session's required branch name), cut from `main` at `c3572bf`, the merge of pull request #3. It is pushed and not merged, with a pull request into `main` titled "Stay and Leave names". No tag was made.
+Updated November 20, 2026, after the message when scripts are off. The work is on the branch `claude/sleepy-mayer-954h61` (the cloud session's required branch name), cut from `main` at `ae2bf7d`, the merge of pull request #4. It is pushed and not merged, with a pull request into `main` titled "Message when scripts are off". No tag was made.
+
+**Message When Scripts Are Off, November 20**
+
+What was asked: a `<noscript>` block near the top of the body with a clear, styled notice, in these words: "This page needs a web browser to work. On a phone, a file preview will not run it. Open the file in Safari, Chrome or Edge, or on a computer by double-clicking it." Keep the "For education only" line visible too. Add a check that the notice is in the HTML and hidden when scripts run. One small change, no engine change.
+
+What I produced, in two commits:
+
+1. In `full-credit-ky.html`, a `<noscript>` block right after the top bar (`#notice-top`), so the "For education only" line stays above it. The first sentence is a serif heading line and the rest sits under it, in a white box with a 2px ink border on the desk gray, using the page's own tokens. No warning color: nothing here is irreversible. The old one-line `<noscript>` near the end of the body ("This page needs JavaScript to do its math...") is removed, since a preview would show it far below the fold and two notices would repeat each other. Section 22 of `checks/verify.mjs` checks that the HTML has exactly one `<noscript>` with those exact words, placed after the top for-education line and before `<main>`; that with scripts on the notice is not on the page; and that with scripts off (Chrome's script execution turned off) at 1280 and 390 wide it shows in full on the first screen, under the top for-education line, with the footer's for-education notice still there and no sideways scroll.
+2. This file.
+
+Screenshots with scripts off at 1280 and 390 wide were looked at: the notice sits under the top line, above the notebook cover, and fits the first screen at both widths. The design-taste-frontend skill named in CLAUDE.md was not available in this session, so the notice follows the page's existing tokens and card style.
+
+Results: `node test.js` 123 passed; `node checks/verify.mjs` 558 passed, 0 failed, run with the project fonts (`bash checks/fonts.sh`, then `FONTCONFIG_FILE=$PWD/checks/fonts.conf`).
+
+What a human changed: nothing yet on this branch.
+
+**Earlier: Stay And Leave Names, Where It Stopped**
+
+Updated November 20, 2026, after the Stay and Leave names. The work is on the branch `claude/keen-ptolemy-es3cm8` (the cloud session's required branch name), cut from `main` at `c3572bf`, the merge of pull request #3. It was merged into `main` as pull request #4 (`ae2bf7d`). No tag was made.
 
 **Stay And Leave Names, November 20**
 
@@ -35,7 +54,8 @@ Updated November 19, 2026, at the end of the copy pass, pass 3 of 3. The work is
 | Break-even comparison, pass 2 of 3, November 19 | `feedback/break-even` | #1 | yes, `c4aca87` |
 | Same-age comparison, pass 2b, and the rework of the comparison, November 19 | `feedback/same-age` | #2, "Same-age comparison, pass 2b" | yes, `81bb2ac` |
 | Medium and low copy, pass 3 of 3, November 19 | `claude/zealous-rubin-2ces4v` | #3, "Medium and low copy, pass 3 of 3" | yes, `c3572bf` |
-| Stay and Leave names, November 20 | `claude/keen-ptolemy-es3cm8` | "Stay and Leave names" | no, open |
+| Stay and Leave names, November 20 | `claude/keen-ptolemy-es3cm8` | #4, "Stay and Leave names" | yes, `ae2bf7d` |
+| Message when scripts are off, November 20 | `claude/sleepy-mayer-954h61` | "Message when scripts are off" | no, open |
 
 Earlier sections of this file were written while each pass was open and say "not merged" for it. The table above is the current state.
 
