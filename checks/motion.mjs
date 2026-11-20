@@ -191,6 +191,38 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
     } catch (err) { check('tally: ran to the end', false, err.stack || err); }
   }
 
+  if (want(11)) {
+    try {
+      const on = await openAt(browser, MOTION_URL), off = await openAt(browser, QUIET_URL);
+      const boxes = (p) => p.evaluate(() => ({ live: [...document.querySelectorAll('#s1-lead .caution:not(.caution--leaving)')].map((c) => c.querySelector('.caution__title').textContent),
+        leaving: [...document.querySelectorAll('.caution--leaving')].map((c) => ({ hidden: c.getAttribute('aria-hidden'), pos: getComputedStyle(c).position, bg: getComputedStyle(c).backgroundColor, title: c.querySelector('.caution__title').textContent })),
+        bg: [...document.querySelectorAll('#s1-lead .caution')].map((c) => getComputedStyle(c).backgroundColor + ' ' + getComputedStyle(c).borderLeftColor) }));
+      await front(on);
+      const none = await boxes(on);
+      await moveRuler(on, 49);   // one more year, to 27 years, opens a full pension: the heads-up for staying appears
+      await frames(on, 3);
+      const inAnim = await animating(on, '#s1-lead .caution'), shown = await boxes(on);
+      await motionSettled(on);
+      const rested = await boxes(on);
+      await moveRuler(on, 55);
+      await frames(on, 3);
+      const outAnim = await animating(on, '.caution--leaving'), going = await boxes(on);
+      await motionSettled(on);
+      const gone = await boxes(on);
+      check('heads-up: when a change to the ruler makes the heads-up appear it fades in and settles, once, moving and fading only, in the same colors from first frame to last',
+        none.live.length === 0 && shown.live.length === 1 && /^Heads-Up If You Stay/.test(shown.live[0]) && onlyMoves(inAnim) && inAnim.length === 1 && same(shown.bg, rested.bg), JSON.stringify({ inAnim, shown, rested }));
+      check('heads-up: when a change makes it go away, the box fades out where it stood from a copy that is hidden from screen readers and takes no room, and then it is gone',
+        going.live.length === 0 && going.leaving.length === 1 && going.leaving[0].hidden === 'true' && going.leaving[0].pos === 'absolute' && onlyMoves(outAnim) && outAnim[0].props === 'opacity' && gone.leaving.length === 0 && gone.live.length === 0, JSON.stringify({ outAnim, going, gone }));
+      // Opening a step is not a change to the numbers: a heads-up already there does not play.
+      await moveRuler(on, 49); await motionSettled(on);
+      await goStep(on, 2); await frames(on, 3);
+      const onStep = await animating(on, '.caution');
+      check('heads-up: opening a step does not play it, and with motion off it simply appears and goes', onStep.length === 0 && await (async () => { await front(off); await moveRuler(off, 49); await frames(off, 3); const a = await animating(off, '.caution'), b = await boxes(off); await moveRuler(off, 55); await frames(off, 3); const c = await boxes(off); return a.length === 0 && b.live.length === 1 && c.live.length === 0 && c.leaving.length === 0; })(), JSON.stringify(onStep));
+      check('heads-up: no page errors', on.errors.length + off.errors.length === 0, on.errors.concat(off.errors).join('\n'));
+      await on.close(); await off.close();
+    } catch (err) { check('heads-up: ran to the end', false, err.stack || err); }
+  }
+
   // ---- 18. Parity across teachers ----
   if (want(18)) {
     try {
@@ -313,6 +345,23 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
         const span = await on.evaluate(() => [Number(document.getElementById('ruler-age').min), Number(document.getElementById('ruler-age').max)]);
         await during('while the amounts roll and a flag pops after the ruler moves', size, on, off, FIRST, (p) => moveRuler(p, 49));
         await during('while the amounts roll again from a second move made mid-count', size, on, off, FIRST, async (p) => { await moveRuler(p, span[1]); await sleep(90); await moveRuler(p, 52); });
+        // A count is drawn in the finished amount's box. Coming down from a longer number ($1,607 to $789) it must still fit, or it would run over the words after it.
+        {
+          await moveRuler(on, 49); await settle(on); await motionSettled(on);
+          const fit = await on.evaluate(() => new Promise((done) => {
+            const r = document.getElementById('ruler-age'), out = { frames: 0, counts: 0, over: [], from: document.getElementById('strip-left').textContent };
+            r.value = '55'; r.dispatchEvent(new Event('input', { bubbles: true }));
+            const tick = () => {
+              for (const box of document.querySelectorAll('.rollbox')) { const c = box.querySelector('.roll > span').getBoundingClientRect(), f = box.querySelector('.rollbox__final').getBoundingClientRect(); out.counts++;
+                if (c.width > f.width + 0.6) out.over.push(box.querySelector('.roll').textContent + ' over ' + box.querySelector('.rollbox__final').textContent); }
+              if (++out.frames < 30) requestAnimationFrame(tick); else done({ ...out, to: document.getElementById('strip-left').textContent });
+            };
+            requestAnimationFrame(tick);
+          }));
+          check(`no layout shift, ${size}: a count never has more digits than the amount it is counting to, so it stays inside that amount's box (Left To Plan For going from ${fit.from} to ${fit.to})`,
+            fit.counts > 20 && fit.over.length === 0 && /^\$\d,\d{3} at \d+$/.test(fit.from) && /^\$\d{3} at \d+$/.test(fit.to), JSON.stringify({ counts: fit.counts, over: fit.over.slice(0, 6) }));
+          await moveRuler(off, 49); await settle(off); await moveRuler(off, 55); await settle(off); await motionSettled(on);
+        }
         await during('while the chart\'s bars fill and How This Pension Is Figured is penciled in', size, on, off, FIRST.concat(STEP1), (p) => p.evaluate(() => document.getElementById('s1-formula').scrollIntoView({ block: 'center' })), 1300);
         for (const p of [on, off]) { await goStep(p, 2); await p.evaluate(() => { document.getElementById('even-all').open = true; }); await settle(p); }
         await motionSettled(on);

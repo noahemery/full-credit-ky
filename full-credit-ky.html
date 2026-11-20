@@ -855,6 +855,11 @@ html[data-motion="off"] .btn:hover, html[data-motion="off"] .btn:active { transf
 /* Bars that fill grow from their own foot (the chart) or their own left edge (income bars and the credits bar). */
 .chart__plot .col { transform-box: fill-box; transform-origin: center bottom; }
 .cov__bar .part, .meter .f-ss { transform-box: fill-box; transform-origin: left center; }
+/* A heads-up that is going away fades out from a copy laid where it stood. The copy is placed against the page's
+   main block and takes no room. A heads-up never changes color and never pulses. */
+main { position: relative; }
+.caution--leaving { position: absolute; z-index: 1; margin: 0; pointer-events: none; }
+@media print { .caution--leaving { display: none; } }
 /* Service credit tally: pencil marks under the years of service in How This Pension Is Figured, one for each year,
    in fives. The mark for a year at which the multiplier steps up is drawn heavier. Each mark grows from where a
    pencil would start it: the top of a stroke, the left end of the stroke that crosses a group. */
@@ -4880,6 +4885,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     rollMemo[key] = text;
     var changed = before !== undefined && before !== text, to = moneyIn(text), words = !strict || live || !changed || shapeOf(before) === shapeOf(text);
     if (!from && changed) from = moneyIn(before);
+    /* The count is drawn in the finished amount's box. A count with more digits than that amount would be wider than
+       the box and run over the words after it, so a count coming down from a longer number starts at the largest
+       number that fits ($999 on the way to $789). */
+    if (from && from.length === to.length) from = from.map(function (v, i) { return Math.min(v, Math.pow(10, String(to[i]).length) - 1); });
     var can = from && to.length > 0 && from.length === to.length && words && to.some(function (v, i) { return v !== from[i]; });
     if (!motionOn || printing || !can || !tn || !node.animate || !node.getClientRects().length) return changed ? 'changed' : 'same';
     var end = /^(right|end)$/.test(window.getComputedStyle(node).textAlign), counts = [], kids = [], last = 0, i = 0, m;
@@ -5027,6 +5036,35 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       if (i) play(row, [{ opacity: 1, transform: 'scaleX(0)' }, { opacity: 1, transform: 'scaleX(1)', offset: 0.6 }, { opacity: 0, transform: 'scaleX(1)' }], MS.slow, { delay: i * gap, pseudoElement: '::before' });
     });
   }
+  /* ---- Calm heads-up ----
+     When a change to the numbers makes a heads-up box appear, it fades in and settles a few pixels into place. When a
+     change makes one go away, the box that was there fades out where it stood, laid over the page without taking
+     room. Nothing else is done to a heads-up: no pulse and no change of color. Opening a step does not count, only
+     a change to the numbers. */
+  var cautionWas = null;
+  function cautionsAfterRender() {
+    var main = $('main'), base = main.getBoundingClientRect(), now = {};
+    Array.prototype.forEach.call(main.querySelectorAll('.caution:not(.caution--leaving)'), function (c) {
+      var host = c.closest('[id]'), title = c.querySelector('.caution__title'), key = (host ? host.id : '') + '|' + (title ? title.textContent : ''), r = c.getBoundingClientRect();
+      now[key] = { node: c, shown: r.width > 0, left: r.left - base.left, top: r.top - base.top, width: r.width };
+    });
+    if (cautionWas && motionOn && !printing) {
+      Object.keys(now).forEach(function (key) {
+        if (!cautionWas[key] && now[key].shown) play(now[key].node, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'translateY(0)' }], MS.slow);
+      });
+      Object.keys(cautionWas).forEach(function (key) {
+        var was = cautionWas[key], ghost = was.node;
+        if (now[key] || !was.shown || ghost.isConnected) return;   // the old box left the page with its wrapper when the page was drawn again
+        ghost.className += ' caution--leaving';
+        ghost.setAttribute('aria-hidden', 'true');
+        ghost.style.left = round1(was.left) + 'px'; ghost.style.top = round1(was.top) + 'px'; ghost.style.width = round1(was.width) + 'px';
+        main.appendChild(ghost);
+        var gone = function () { if (ghost.parentNode) ghost.parentNode.removeChild(ghost); };
+        if (!play(ghost, [{ opacity: 1 }, { opacity: 0 }], MS.mid, { fill: 'forwards' }, gone)) gone();
+      });
+    }
+    cautionWas = now;
+  }
   /* ---- Service credit tally ----
      The first time the tally is in view its marks are drawn one after another. After that, when the ruler adds
      years, only the new marks are drawn. Fewer years simply shows fewer marks. */
@@ -5073,6 +5111,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
   /* Called after every drawing of the page. */
   function motionAfterRender() {
     rollList(ROLL_FIRST);
+    cautionsAfterRender();
     tallyAfterRender();
     watchViews();
     var age = D && D.ready ? D.s.retireAge : null;
@@ -5086,6 +5125,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     rollMemo = {};
     evenSayWas = null;
     rulerWas = null;
+    cautionWas = null;
     tallyWas = null;
     years.stop = null;   // Play The Years starts over for the new plan
   }
