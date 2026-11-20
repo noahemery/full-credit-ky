@@ -104,6 +104,11 @@
 //      touch screen or with motion off.
 //      Show Your Work: the first time How This Pension Is Figured comes into view its rows appear one after another,
 //      ending on the pension, in about 1.2 seconds. Every row is in the page from the start.
+//      Play The Years: the block sits between the two boxes and See Every Number, with a track for each path from the
+//      stop age to 85. Each band is named in words and starts at the age calc.js starts that check. The marker rests
+//      at 85 with each path's total from calc.js. The button runs it from the stop age to 85 in about six seconds,
+//      once, then reads Replay. Arrow keys and dragging move it, and take over from a run. With motion off the
+//      button puts the marker at 85. It is hidden with the comparison and fits 320 and 390 wide.
 
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -3717,6 +3722,137 @@ try {
       check('show your work: no page errors', fresh.errors.length === 0, fresh.errors.join('\n'));
       await fresh.close();
       await quiet.evaluate(() => window.scrollTo(0, 0));
+    }
+    // Play The Years, on the example with the comparison at the age it opens on.
+    {
+      // Two pages opened for this, so the stop age and the Social Security age are the ones the page starts on.
+      const yp = await openMotion(browser), yq = await openPage(browser);
+      const EX = (await snapshot(yq)).data, w = workOut(EX);
+      const paths = (stop, claim) => ({ stay: TG.evalPlan(stayIn({ ...w.s, retireAge: stop, nextPayA: 0, claimAge: claim }), 'A'), leave: TG.evalPlan({ ...w.s, workUntilB: stop, claimAge: claim }, 'B') });
+      // The stretches of ages at which a part of the income is at least half a dollar, in the words a band's title uses.
+      const runsOf = (e, key, stop) => { const out = []; let open = null; for (let a = stop; a <= 85; a++) { if (e.at(a)[key] >= 0.5) { if (open) open[1] = a; else out.push(open = [a, a]); } else open = null; } return out.map((r) => (r[1] >= 85 ? `from ${r[0]}` : `from ${r[0]} to ${r[1]}`)); };
+      const NAMES = { pension: 'Pension', ss: 'Social Security', savings: 'Savings', gap: 'Left To Plan For' };
+      const wantBands = (e, stop) => Object.keys(NAMES).flatMap((k) => runsOf(e, k, stop).map((r) => `${NAMES[k]} ${r}`));
+      const read = (p) => p.evaluate(() => {
+        const q = (s) => document.querySelector(s), years = q('#years'), marks = [...document.querySelectorAll('.years__mark')], input = q('#years-age');
+        const track = (id) => { const svg = q(`#years-svg-${id} svg`); return { names: [...svg.querySelectorAll('text.yname')].map((t) => t.textContent), bands: [...svg.querySelectorAll('rect title')].map((t) => t.textContent),
+          classes: [...new Set([...svg.querySelectorAll('rect[class^="f-"]')].map((r) => r.getAttribute('class')))], label: svg.getAttribute('aria-label'), ticks: svg.querySelectorAll('line.ytick').length,
+          starts: [...svg.querySelectorAll('rect[class^="f-"]')].map((r) => Math.round(r.getBoundingClientRect().left)), nameAt: [...svg.querySelectorAll('text.yname')].map((t) => Math.round(t.getBoundingClientRect().left)) }; };
+        const mid = (el) => { const r = el.getBoundingClientRect(); return Math.round((r.left + r.width / 2) * 10) / 10; };
+        const tickAt = (age) => { const lines = [...q('#years-svg-stay svg').querySelectorAll('line.ytick')]; return mid(lines[age - Number(input.min)]); };
+        return { shown: years.getClientRects().length > 0, inCard: !!years.closest('#s2-even'), after: years.previousElementSibling.className, before: years.nextElementSibling.id,
+          title: q('#years-title').textContent, titleTag: q('#years-title').tagName, button: q('#years-play').textContent, heads: [...document.querySelectorAll('.ytrack__name')].map((n) => n.textContent),
+          min: input.min, max: input.max, value: input.value, valuetext: input.getAttribute('aria-valuetext'), labelled: input.getAttribute('aria-labelledby'), tab: q('#years-tab').textContent,
+          sums: [q('#years-sum-stay').textContent, q('#years-sum-leave').textContent], said: [q('#years-say-stay').textContent, q('#years-say-leave').textContent],
+          marks: marks.map(mid), markAge: tickAt(Number(q('#years-tab').textContent)), stay: track('stay'), leave: track('leave'),
+          running: document.getAnimations().filter((a) => a.effect.target.classList && a.effect.target.classList.contains('years__mark')).map((a) => [a.effect.getTiming().duration, a.effect.getTiming().easing, a.effect.getComputedTiming().iterations].join(' ')),
+          table85: [...document.querySelectorAll('#even-grid .even__row')].filter((r) => r.querySelector('.even__label') && r.querySelector('.even__label').textContent.startsWith('Each month at 85')).flatMap((r) => [...r.querySelectorAll('.even__amt b')].map((b) => b.textContent)),
+          sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+      });
+      for (const p of [yp, yq]) { await p.click('.stepbtn[data-step="2"]'); await settle(p); }
+      await motionSettled(yp);
+      await front(yp);
+      const stop = Number(await fieldText(yp, 'f-stopAt')), e = paths(stop, 67), still = await read(yp);
+      check('play the years: the block is in the comparison card between the two boxes and See Every Number, headed "Play The Years", with a track each for Stay Teaching and Leave Teaching',
+        still.shown && still.inCard && still.after === 'even__gives' && still.before === 'even-all' && still.title === 'Play The Years' && still.titleTag === 'H4' && same(still.heads, ['Stay Teaching', 'Leave Teaching']) && still.button === 'Play The Years',
+        JSON.stringify({ ...still, stay: 0, leave: 0 }));
+      check(`play the years: each track runs from the stop age in the box, ${stop}, to 85, with a tick for every age`,
+        still.min === String(stop) && still.max === '85' && still.stay.ticks === 85 - stop + 1 && still.leave.ticks === 85 - stop + 1 && still.stay.label.startsWith(`Stay Teaching, ages ${stop} to 85: `), JSON.stringify([still.min, still.max, still.stay.ticks, still.stay.label]));
+      check('play the years: every band is named in words above it, and starts at the age calc.js starts that check, on both tracks',
+        same(still.stay.bands, wantBands(e.stay, stop)) && same(still.leave.bands, wantBands(e.leave, stop)) && still.stay.names.length === still.stay.classes.length && still.leave.names.length === still.leave.classes.length
+        && still.leave.names.includes('Social Security') && still.leave.classes.includes('f-left') && still.stay.names.every((n) => Object.values(NAMES).includes(n)),
+        `${still.stay.bands.join('; ')}\nwant ${wantBands(e.stay, stop).join('; ')}\n${still.leave.bands.join('; ')}\nwant ${wantBands(e.leave, stop).join('; ')}`);
+      check(`play the years: the marker rests at 85 and each track gives that path's total there from calc.js, ${usd(e.stay.at(85).total)} and ${usd(e.leave.at(85).total)}, the same as the table's row at 85`,
+        still.value === '85' && still.tab === '85' && same(still.sums, [usd(e.stay.at(85).total), usd(e.leave.at(85).total)]) && same(still.said, still.sums) && same(still.table85, still.sums)
+        && still.valuetext === `Age 85. Stay Teaching ${still.sums[0]} a month. Leave Teaching ${still.sums[1]} a month.` && still.labelled === 'years-title' && still.marks.every((m) => Math.abs(m - still.markAge) <= 0.6),
+        JSON.stringify({ sums: still.sums, said: still.said, table: still.table85, valuetext: still.valuetext, marks: still.marks, at: still.markAge }));
+      // Press the button and read the run every 400ms.
+      await yp.click('#years-play');
+      const run = [];
+      const t0 = Date.now();
+      for (let i = 0; i < 20; i++) { run.push({ t: Date.now() - t0, ...(await yp.evaluate(() => ({ tab: Number(document.getElementById('years-tab').textContent), sums: [document.getElementById('years-sum-stay').textContent, document.getElementById('years-sum-leave').textContent],
+        said: document.getElementById('years-say-stay').textContent, value: document.getElementById('years-age').value, button: document.getElementById('years-play').textContent,
+        running: document.getAnimations().filter((a) => a.effect.target.classList && a.effect.target.classList.contains('years__mark')).map((a) => [a.effect.getTiming().duration, a.effect.getTiming().easing, a.effect.getComputedTiming().iterations].join(' ')) }))) }); if (!run[run.length - 1].running.length && i > 2) break; await new Promise((r) => setTimeout(r, 400)); }
+      const going = run.filter((f) => f.running.length), took = run.find((f) => !f.running.length && f.t > 1000);
+      check('play the years: the button moves the marker from the stop age to 85 once, in about six seconds, both halves together, and the totals follow calc.js at every age it passes',
+        going.length >= 10 && going.every((f) => same(f.running, ['6000 linear 1', '6000 linear 1'])) && going[0].tab <= stop + 3 && going.every((f, i) => i === 0 || f.tab >= going[i - 1].tab)
+        && going.every((f) => same(f.sums, [usd(e.stay.at(f.tab).total), usd(e.leave.at(f.tab).total)])) && !!took && took.t >= 5500 && took.t <= 7500,
+        JSON.stringify(run.map((f) => [f.t, f.tab, f.sums.join(' '), f.running.length])));
+      check('play the years: while it runs, what a screen reader is given stays at the figures for 85. When it ends the marker is at 85, nothing is running and the button reads "Replay"',
+        going.every((f) => f.said === still.sums[0] && f.value === '85' && f.button === 'Play The Years') && !!took && took.tab === 85 && took.button === 'Replay' && same(took.sums, still.sums), JSON.stringify(took));
+      // A hand on the marker takes over from a run. Arrow keys move it a year at a time.
+      await yp.click('#years-play');
+      await new Promise((r) => setTimeout(r, 1500));
+      await yp.evaluate(() => document.getElementById('years-age').focus());
+      const midRun = await read(yp);
+      await yp.press('ArrowRight');
+      const afterKey = await read(yp);
+      await yp.press('ArrowLeft'); await yp.press('ArrowLeft');
+      const afterLeft = await read(yp);
+      const ring = await yp.evaluate(() => { const i = document.getElementById('years-age'); return { focus: document.activeElement === i, visible: i.matches(':focus-visible'), shadow: getComputedStyle(document.querySelector('.years__mark')).boxShadow }; });
+      check('play the years: an arrow key during a run stops it at the age showing and moves one year from there, and the keys keep moving it with the totals following',
+        midRun.running.length === 2 && afterKey.running.length === 0 && Number(afterKey.tab) >= Number(midRun.tab) + 1 && Number(afterKey.tab) <= Number(midRun.tab) + 3 && afterKey.value === afterKey.tab
+        && Number(afterLeft.tab) === Number(afterKey.tab) - 2 && same(afterLeft.sums, [usd(e.stay.at(Number(afterLeft.tab)).total), usd(e.leave.at(Number(afterLeft.tab)).total)]) && same(afterLeft.said, afterLeft.sums)
+        && afterLeft.marks.every((m) => Math.abs(m - afterLeft.markAge) <= 0.6) && afterLeft.button === 'Replay',
+        JSON.stringify([midRun.tab, afterKey.tab, afterLeft.tab, afterLeft.sums, afterLeft.marks, afterLeft.markAge]));
+      check('play the years: the marker shows keyboard focus with the same white gap and blue ring as the first ruler', ring.focus && ring.visible && /rgb\(47, 109, 181\)/.test(ring.shadow) && /rgb\(255, 255, 255\)/.test(ring.shadow), JSON.stringify(ring));
+      // Dragging: a real press on the track at 70, then a move to 60 with the button held.
+      const spot = (age) => yp.evaluate((age) => { const svg = document.querySelector('#years-svg-stay svg'), lines = [...svg.querySelectorAll('line.ytick')], r = lines[age - Number(document.getElementById('years-age').min)].getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 30 }; }, age);
+      await yp.evaluate(() => document.getElementById('years').scrollIntoView({ block: 'center' }));
+      const at70 = await spot(70), at60 = await spot(60);
+      const mouse = (type, at, buttons) => yp._send('Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button: type === 'mouseMoved' && !buttons ? 'none' : 'left', buttons, clickCount: type === 'mouseMoved' ? 0 : 1 });
+      await mouse('mouseMoved', at70, 0); await mouse('mousePressed', at70, 1);
+      const pressed = await read(yp);
+      await mouse('mouseMoved', at60, 1);
+      const dragged = await read(yp);
+      await mouse('mouseReleased', at60, 0);
+      check('play the years: pressing on a track puts the marker on that age, and dragging carries it along, with each total from calc.js',
+        pressed.tab === '70' && dragged.tab === '60' && same(dragged.sums, [usd(e.stay.at(60).total), usd(e.leave.at(60).total)]) && dragged.marks.every((m) => Math.abs(m - dragged.markAge) <= 0.6), JSON.stringify([pressed.tab, dragged.tab, dragged.sums]));
+      // A new stop age starts the block over. The Social Security picker redraws the bands and keeps the marker.
+      await yp.click('#stop-up');
+      await motionSettled(yp);
+      const moved = await read(yp), e2 = paths(stop + 1, 67);
+      await yp.evaluate(() => { const i = document.getElementById('years-age'); i.value = '66'; i.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('#claim-seg input[value="62"]').click(); });
+      await motionSettled(yp);
+      const picked = await read(yp), e3 = paths(stop + 1, 62);
+      check('play the years: a new stop age starts it over from that age with the marker at 85 and the button reading "Play The Years" again',
+        moved.min === String(stop + 1) && moved.tab === '85' && moved.button === 'Play The Years' && same(moved.sums, [usd(e2.stay.at(85).total), usd(e2.leave.at(85).total)]) && same(moved.leave.bands, wantBands(e2.leave, stop + 1)), JSON.stringify([moved.min, moved.tab, moved.button, moved.sums]));
+      check('play the years: the Social Security picker moves the Social Security band to the age picked and the totals with it, and the marker stays on its age',
+        picked.tab === '66' && same(picked.leave.bands, wantBands(e3.leave, stop + 1)) && picked.leave.bands.includes('Social Security from 62') && same(picked.sums, [usd(e3.stay.at(66).total), usd(e3.leave.at(66).total)]), JSON.stringify([picked.tab, picked.leave.bands, picked.sums]));
+      // Motion off: still, the marker at 85, and it can be moved. The button goes straight to the end.
+      await front(yq);
+      const off = await read(yq);
+      await yq.evaluate(() => { const i = document.getElementById('years-age'); i.value = '64'; i.dispatchEvent(new Event('input', { bubbles: true })); });
+      const offMoved = await read(yq);
+      await yq.click('#years-play');
+      const offPlayed = await read(yq);
+      check('play the years: with motion off the block is still, the marker at 85. It can be moved, and the button puts it straight back at 85 and reads "Replay", with nothing running',
+        off.tab === '85' && same(off.sums, still.sums) && same(off.stay.bands, still.stay.bands) && offMoved.tab === '64' && same(offMoved.sums, [usd(e.stay.at(64).total), usd(e.leave.at(64).total)])
+        && offPlayed.tab === '85' && offPlayed.button === 'Replay' && off.running.length + offMoved.running.length + offPlayed.running.length === 0, JSON.stringify([off.tab, offMoved.tab, offMoved.sums, offPlayed.tab, offPlayed.button]));
+      // Hidden with the comparison, and inside the yp at phone widths with motion on.
+      await yq.click('#btn-new');
+      await settle(yq);
+      const blank = await yq.evaluate(() => ({ card: document.getElementById('s2-even').hidden, years: document.getElementById('years').getClientRects().length }));
+      check('play the years: when the comparison is hidden, on a blank plan, the block is hidden with it', blank.card === true && blank.years === 0, JSON.stringify(blank));
+      await yq.evaluate(() => document.querySelector('[data-show-example]').click());
+      await settle(yq);
+      for (const width of [320, 390]) {
+        const phone = await browser.newPage({ width, height: 664, mobile: true });
+        await phone.goto(MOTION_URL + '#step-2');
+        await phone.waitFor(() => !!window.fullCreditKY);
+        await front(phone);
+        const seen = await read(phone);
+        await phone.click('#years-play');
+        await new Promise((r) => setTimeout(r, 700));
+        const mid = await phone.evaluate(() => ({ sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth, marks: [...document.querySelectorAll('.years__mark')].map((m) => { const r = m.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; }),
+          wide: document.documentElement.clientWidth, names: [...document.querySelectorAll('#years text.yname')].every((t) => { const r = t.getBoundingClientRect(), s = t.ownerSVGElement.getBoundingClientRect(); return r.left >= s.left - 0.5 && r.right <= s.right + 0.5; }) }));
+        check(`play the years: at ${width} wide it fits with no sideways scroll, at rest and while it runs, and every band name stays on its track`,
+          seen.shown && seen.sideways <= 0 && mid.sideways <= 0 && mid.names && mid.marks.every((m) => m[0] >= 0 && m[1] <= mid.wide) && seen.leave.names.length >= 3, JSON.stringify({ sideways: [seen.sideways, mid.sideways], mid }));
+        await phone.close();
+      }
+      check('play the years: no page errors', yp.errors.length + yq.errors.length === 0, yp.errors.concat(yq.errors).join('\n'));
+      await yp.close(); await yq.close();
+      await front(page);
     }
     // Hover and press. The pointer is moved with real mouse events, then the element's own transform is read.
     // A headless browser has no pointing device at all, so these run in two browsers of their own: one told it has a

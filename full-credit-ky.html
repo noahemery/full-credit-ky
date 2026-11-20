@@ -613,6 +613,43 @@ p, li, dd { text-wrap: pretty; }
 .even__give li { padding-block: 8px; border-top: 1px solid var(--line); font-size: 15.5px; line-height: 1.4; font-variant-numeric: tabular-nums; }
 .even__give li:first-child { border-top: 0; }
 .even__none { margin-top: 14px; font-size: 15px; line-height: 1.4; color: var(--muted); }
+/* Play The Years: two tracks in the style of the first screen's ruler, one for each path, from the stop age to 85.
+   Under each ruler strip, a band for each check starts at the age that check starts, with its name written above
+   it. A marker stands across both tracks at one age, and each track's heading gives that path's total at that age.
+   The marker is moved with transform only. The slider that moves it lies unseen over the whole plot. */
+.years { --thumb: 30px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+@media (pointer: coarse) { .years { --thumb: 44px; } }
+.years__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.years__head h4 { font: 700 17px/1.3 var(--display); font-variant-numeric: lining-nums; }
+.years__plot { position: relative; margin-top: 10px; padding-bottom: 30px; }
+.ytrack + .ytrack { margin-top: 14px; }
+.ytrack__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 14px; line-height: 1.4; }
+.ytrack__name { font-weight: 600; }
+.ytrack__sum { min-width: 12ch; color: var(--muted); text-align: right; white-space: nowrap; font-variant-numeric: lining-nums tabular-nums; }
+.ytrack__sum b { font: 700 17px/1.2 var(--display); font-variant-numeric: lining-nums tabular-nums; color: var(--ink); }
+.ytrack__plot { position: relative; margin-top: 8px; }
+.ytrack__plot svg { width: 100%; height: auto; overflow: visible; }
+.years__range { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; margin: 0; background: transparent; -webkit-appearance: none; appearance: none; cursor: ew-resize; touch-action: pan-y; }
+.years__range::-webkit-slider-runnable-track { height: 100%; background: transparent; }
+.years__range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: var(--thumb); height: 100%; border: 0; background: transparent; }
+.years__range::-moz-range-track { height: 100%; background: transparent; }
+.years__range::-moz-range-thumb { width: var(--thumb); height: 100%; border: 0; border-radius: 0; background: transparent; }
+.years__range:focus-visible { outline: none; }
+.years__mark {
+  position: absolute; z-index: 1; top: -5px; bottom: -5px; left: 0; width: var(--thumb); border: 2px solid var(--ink); border-radius: 6px; pointer-events: none;
+  background: linear-gradient(90deg, transparent calc(50% - 1px), var(--ink) calc(50% - 1px), var(--ink) calc(50% + 1px), transparent calc(50% + 1px)), rgba(255, 255, 255, .26);
+  box-shadow: 0 2px 5px rgba(20, 23, 26, .3);
+}
+.years__range:focus-visible ~ .ytrack .years__mark { box-shadow: 0 0 0 2px #fff, 0 0 0 5px var(--focus); }
+.years__tab {
+  position: absolute; top: calc(100% + 2px); left: -2px; display: grid; place-items: center; width: var(--thumb); height: 19px; border-radius: 0 0 6px 6px;
+  background: var(--ink); color: #fff; font: 700 13px/1 var(--font); font-variant-numeric: lining-nums tabular-nums;
+}
+.yruler { fill: url(#grad-ruler); stroke: var(--ruler-edge); stroke-width: 1; }
+.ytick { stroke: var(--ruler-ink); stroke-width: 1; opacity: .8; }
+.ytick--five { stroke-width: 1.5; opacity: 1; }
+.ynum { font: 700 12px/1 var(--font); fill: var(--ruler-ink); font-variant-numeric: lining-nums tabular-nums; }
+.yname { font-size: 12.5px; font-weight: 600; fill: var(--ink); }
 /* See Every Number: the whole table, closed until the reader asks for it. On paper it is open. */
 .evenall { margin-top: 16px; border-top: 1px solid var(--line); }
 .evenall > summary { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; font-size: 16px; font-weight: 600; cursor: pointer; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; list-style: none; border-radius: 4px; }
@@ -825,6 +862,11 @@ html[data-motion="off"] .btn:hover, html[data-motion="off"] .btn:active { transf
     forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight;
   }
   .tip { border: 1px solid CanvasText; }
+  /* Play The Years: the ruler strips keep their yellow, as the first ruler does. The band names, the marker and its tab follow the system. */
+  .yname { fill: CanvasText; }
+  .years__mark { forced-color-adjust: none; border-color: CanvasText; background: linear-gradient(90deg, transparent calc(50% - 1px), CanvasText calc(50% - 1px), CanvasText calc(50% + 1px), transparent calc(50% + 1px)); box-shadow: none; }
+  .years__range:focus-visible ~ .ytrack .years__mark { box-shadow: 0 0 0 2px Canvas, 0 0 0 5px Highlight; }
+  .years__tab { background: CanvasText; color: Canvas; }
   /* Chart words and lines are drawn in ink, which this mode does not change inside a drawing. On a black page they
      would vanish, so they take the system's text color, and the white halos take the page color. */
   .t-axis, .t-label, .t-note, .f-ink { fill: CanvasText; }
@@ -908,6 +950,10 @@ html[data-motion="off"] .btn:hover, html[data-motion="off"] .btn:active { transf
   .tview > *:not(summary) { display: block; overflow: visible; }
   /* See Every Number prints open. The page opens it before printing. This rule does the same where the browser lets a
      style sheet show a closed box's contents, so the table is on paper either way. */
+  /* Play The Years prints still: the marker at 85, where the page puts it before printing, and no slider. */
+  .years { break-inside: avoid; }
+  .years__range { display: none; }
+  .years__mark { left: auto; right: 0; transform: none !important; box-shadow: none; }
   .evenall { border-top: 0; }
   .evenall > summary { display: none; }
   .evenall::details-content { content-visibility: visible; display: block; }
@@ -949,6 +995,7 @@ html[data-motion="off"] .btn:hover, html[data-motion="off"] .btn:active { transf
     <pattern id="pat-savings" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(135)">
       <rect width="5" height="5" fill="#f3e2b3"/><line x1="0" y1="0" x2="0" y2="5" stroke="#6e4e00" stroke-width="2.2"/>
     </pattern>
+    <linearGradient id="grad-ruler" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7d368"/><stop offset=".55" stop-color="#f2c649"/><stop offset="1" stop-color="#e8b838"/></linearGradient>
     <symbol id="i-caution" viewBox="0 0 20 20"><path d="M10 2.6 18.4 17.2H1.6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M10 8v4.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="10" cy="14.7" r="1.1" fill="currentColor"/></symbol>
     <symbol id="i-done" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#14171a"/><path d="M7.5 12.3l3 3 6-6.3" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-ahead" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#fff" stroke="#14171a" stroke-width="2"/></symbol>
@@ -1251,6 +1298,25 @@ html[data-motion="off"] .btn:hover, html[data-motion="off"] .btn:active { transf
                 <div id="give-leave"></div>
               </section>
             </div>
+            <!-- Play The Years: the same two paths as the boxes above, laid along the years from the stop age to 85.
+                 Each band starts at the age its check starts. The marker shows each path's monthly total at one age. -->
+            <section class="years" id="years" aria-labelledby="years-title">
+              <div class="years__head">
+                <h4 id="years-title">Play The Years</h4>
+                <button type="button" class="btn btn--secondary no-print" id="years-play">Play The Years</button>
+              </div>
+              <div class="years__plot" id="years-plot">
+                <input type="range" class="years__range" id="years-age" step="1" min="18" max="85" value="85" aria-labelledby="years-title">
+                <div class="ytrack">
+                  <p class="ytrack__head"><span class="ytrack__name">Stay Teaching</span><span class="ytrack__sum"><b id="years-sum-stay" aria-hidden="true"></b><span class="sr" id="years-say-stay"></span> a month</span></p>
+                  <div class="ytrack__plot"><div id="years-svg-stay"></div><div class="years__mark" aria-hidden="true"></div></div>
+                </div>
+                <div class="ytrack">
+                  <p class="ytrack__head"><span class="ytrack__name">Leave Teaching</span><span class="ytrack__sum"><b id="years-sum-leave" aria-hidden="true"></b><span class="sr" id="years-say-leave"></span> a month</span></p>
+                  <div class="ytrack__plot"><div id="years-svg-leave"></div><div class="years__mark" aria-hidden="true"><b class="years__tab" id="years-tab"></b></div></div>
+                </div>
+              </div>
+            </section>
             <!-- The whole table, closed until asked for. It prints open. -->
             <details class="evenall" id="even-all">
               <summary>See Every Number</summary>
@@ -3165,6 +3231,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
   function drawCharts() {
     if (!D || !D.ready) return;
     if (printing || state.step === 1) { drawPensionChart(); drawColaChart(); }
+    if (printing || state.step === 2) drawYears();
     drawCovBars();
   }
   /* Rebuild part of the page without dropping the keyboard focus that was inside it. */
@@ -4093,13 +4160,160 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     var parts = c.parts ? evenParts(c.parts).map(function (p) { return (p[0] === 'ss' ? p[2] : p[2].toLowerCase()) + ' ' + usd(c.parts[p[0]]); }).join(', ') : '';
     return (c.text || c.big) + (parts ? ': ' + parts : '') + (c.since ? '. ' + c.since : '') + (c.note ? (c.since ? ' ' : '. ') + c.note : '');
   }
+  /* ---------- Play The Years ----------
+     The two paths of the comparison, laid along the years from the stop age in the box to 85. It reads the same
+     two results the table reads (r.stay and r.leave: the stop age in the box, the Social Security age picked, and
+     Stay with its account left in TRS), and every amount it shows is one of their at(age) figures. A band is drawn
+     over the ages where a source pays, so it starts where that check starts. The hatched band covers the ages
+     where something is left against that path's target.
+     The marker starts and rests at 85. Play The Years moves it from the stop age to 85 in about six seconds.
+     With motion off the button puts it straight at 85. Either way it can be dragged or moved with the arrow keys. */
+  var YEARS_LANES = [['pension', 'f-pension', 'Pension'], ['ss', 'f-ss', 'Social Security'], ['savings', 'f-savings', 'Savings'], ['gap', 'f-left', 'Left To Plan For']];
+  var YEARS_MS = 6000;
+  var years = { r: null, stop: null, age: EVEN_END, played: false, fx: null, held: null };
+  function yearsThumb() { return parseFloat(window.getComputedStyle($('years')).getPropertyValue('--thumb')) || 30; }
+  /* Where an age stands across a plot W wide: the same sum the browser uses for a slider's marker, so the two agree. */
+  function yearsX(age, W, T) { return T / 2 + (age - years.r.age) / (EVEN_END - years.r.age) * (W - T); }
+  /* The stretches of ages, [from, to], at which one part of a path's income is at least half a dollar a month. */
+  function yearsRuns(e, key) {
+    var runs = [], open = null;
+    for (var a = years.r.age; a <= EVEN_END; a++) {
+      if (e.at(a)[key] >= 0.5) { if (open) open[1] = a; else runs.push(open = [a, a]); } else open = null;
+    }
+    return runs;
+  }
+  function drawYears() {
+    var r = years.r;
+    if (!r || $('s2-even').hidden) return;
+    var T = yearsThumb(), STRIP = 24, LANE = 30, BAND = 11;
+    [['stay', r.stay, 'Stay Teaching'], ['leave', r.leave, 'Leave Teaching']].forEach(function (t) {
+      var host = $('years-svg-' + t[0]), W = widthOf(host), e = t[1];
+      if (W < 120) return;
+      var X = function (age) { return round1(yearsX(age, W, T)); };
+      var lanes = YEARS_LANES.map(function (l) { return { key: l[0], cls: l[1], name: l[2], runs: yearsRuns(e, l[0]) }; }).filter(function (l) { return l.runs.length; });
+      var H = STRIP + lanes.length * LANE + 4, said = [];
+      var svg = sv('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img' });
+      svg.appendChild(sv('rect', { class: 'yruler', x: 0.5, y: 0.5, width: W - 1, height: STRIP - 1, rx: 3 }));
+      for (var a = r.age; a <= EVEN_END; a++) {
+        var five = a % 5 === 0;
+        svg.appendChild(sv('line', { class: 'ytick' + (five ? ' ytick--five' : ''), x1: X(a), x2: X(a), y1: 1, y2: five ? 10 : 6 }));
+        if (five) svg.appendChild(sv('text', { class: 'ynum', x: X(a), y: STRIP - 4, 'text-anchor': 'middle', text: String(a) }));
+      }
+      lanes.forEach(function (lane, i) {
+        var top = STRIP + i * LANE + 4, first = lane.runs[0][0];
+        /* The name stands above the start of its band. Near the right end it is set flush with the place the marker rests. */
+        var nameW = lane.name.length * 6.9, nx = X(first), end = nx + nameW > W - T;
+        svg.appendChild(sv('text', { class: 'yname', x: end ? W - T - 2 : nx, y: top + 11, 'text-anchor': end ? 'end' : 'start', text: lane.name }));
+        lane.runs.forEach(function (run) {
+          /* A check that is still paying at 85 runs to the edge. One that ends sooner stops where the next age starts. */
+          var x1 = X(run[0]), x2 = run[1] >= EVEN_END ? W : X(run[1] + 1), band = lane.key === 'gap'
+            ? sv('rect', { class: lane.cls, x: x1 + 0.5, y: top + 15.5, width: Math.max(2, x2 - x1 - 1), height: BAND - 1 })
+            : sv('rect', { class: lane.cls, x: x1, y: top + 15, width: Math.max(2, x2 - x1), height: BAND });
+          band.appendChild(sv('title', { text: lane.name + (run[1] >= EVEN_END ? ' from ' + run[0] : ' from ' + run[0] + ' to ' + run[1]) }));
+          svg.appendChild(band);
+        });
+        said.push(lane.name + ' ' + lane.runs.map(function (run) { return run[1] >= EVEN_END ? 'from ' + run[0] : 'from ' + run[0] + ' to ' + run[1]; }).join(' and '));
+      });
+      svg.setAttribute('aria-label', t[2] + ', ages ' + r.age + ' to ' + EVEN_END + ': ' + (said.length ? said.join(', ') : 'no income') + '.');
+      fill(host, svg);
+    });
+    yearsPlace();
+  }
+  /* Put the two halves of the marker on the age now showing. */
+  function yearsPlace() {
+    var plot = $('years-svg-stay'), W = Math.floor(plot.clientWidth || 0);
+    if (!years.r || W < 120) return;
+    var x = round1(yearsX(years.age, W, yearsThumb()) - yearsThumb() / 2);
+    Array.prototype.forEach.call(document.querySelectorAll('.years__mark'), function (m) { m.style.transform = 'translateX(' + x + 'px)'; });
+  }
+  /* The age on the marker's tab and each path's total at that age. settled is false only while Play The Years is
+     running: then what a screen reader is given stays as it was, and it gets the age the marker ends on. */
+  function yearsShow(age, settled) {
+    var r = years.r, input = $('years-age'), a = usd(r.stay.at(age).total), b = usd(r.leave.at(age).total);
+    years.age = age;
+    $('years-tab').textContent = String(age);
+    $('years-sum-stay').textContent = a;
+    $('years-sum-leave').textContent = b;
+    if (settled === false) return;
+    $('years-say-stay').textContent = a;
+    $('years-say-leave').textContent = b;
+    if (Number(input.value) !== age) input.value = String(age);
+    input.setAttribute('aria-valuetext', 'Age ' + age + '. Stay Teaching ' + a + ' a month. Leave Teaching ' + b + ' a month.');
+    yearsPlace();
+  }
+  /* Stop a run of Play The Years where it stands. done is true when it reached 85 or was ended early by Pause Motion. */
+  function yearsStop(done) {
+    var fx = years.fx;
+    if (!fx) return;
+    years.fx = null;
+    dropEffect(fx);
+    window.cancelAnimationFrame(fx.frame);
+    fx.anims.forEach(function (a) { try { a.cancel(); } catch (e) { /* already over */ } });
+    if (done) years.played = true;
+    yearsShow(done ? EVEN_END : years.age);
+    $('years-play').textContent = years.played ? 'Replay' : 'Play The Years';
+  }
+  function yearsPlay() {
+    var r = years.r, marks = document.querySelectorAll('.years__mark'), W = Math.floor($('years-svg-stay').clientWidth || 0);
+    if (!r) return;
+    yearsStop(false);
+    if (!motionOn || !marks[0].animate || W < 120) {   // no motion: straight to where it would end
+      years.played = true;
+      yearsShow(EVEN_END);
+      $('years-play').textContent = 'Replay';
+      return;
+    }
+    var T = yearsThumb(), x0 = round1(yearsX(r.age, W, T) - T / 2), x1 = round1(yearsX(EVEN_END, W, T) - T / 2), span = EVEN_END - r.age;
+    /* Underneath, the marker is already at 85 and a screen reader has the figures for 85. The run plays over that. */
+    yearsShow(EVEN_END);
+    var fx = { anims: [], frame: 0, finish: function () { yearsStop(true); } };
+    Array.prototype.forEach.call(marks, function (m) {
+      fx.anims.push(m.animate([{ transform: 'translateX(' + x0 + 'px)' }, { transform: 'translateX(' + x1 + 'px)' }], { duration: YEARS_MS, easing: 'linear' }));
+    });
+    var step = function () {
+      if (years.fx !== fx) return;
+      var t = fx.anims[0].effect ? fx.anims[0].effect.getComputedTiming().progress : null;
+      if (t === null || t === undefined) { yearsStop(true); return; }
+      var age = Math.min(EVEN_END, r.age + Math.floor(t * span + 1e-6));
+      if (age !== years.age) yearsShow(age, false);
+      fx.frame = window.requestAnimationFrame(step);
+    };
+    years.fx = fx;
+    effects.push(fx);
+    yearsShow(r.age, false);
+    fx.frame = window.requestAnimationFrame(step);
+  }
+  /* Called each time the comparison is drawn. A new stop age starts the block over, with the marker at 85. */
+  function renderYears(r) {
+    if (!r) { yearsStop(false); years.r = null; years.stop = null; return; }
+    var fresh = years.stop !== r.age, input = $('years-age');
+    if (fresh) yearsStop(false);
+    years.r = r;
+    if (fresh) { years.stop = r.age; years.age = EVEN_END; years.played = false; $('years-play').textContent = 'Play The Years'; }
+    input.min = String(r.age);
+    input.max = String(EVEN_END);
+    drawYears();
+    yearsShow(years.age, years.fx ? false : undefined);
+  }
+  function wireYears() {
+    var input = $('years-age');
+    $('years-play').addEventListener('click', yearsPlay);
+    /* A hand on the marker ends a run where it stands, so the keys and the pointer start from the age then showing. */
+    var take = function () { if (years.fx) yearsStop(false); };
+    input.addEventListener('pointerdown', take);
+    input.addEventListener('keydown', take);
+    input.addEventListener('input', function () { take(); if (years.r && input.value !== '') yearsShow(clamp(Math.round(Number(input.value)), years.r.age, EVEN_END)); });
+    /* Paper shows the marker at 85. What the reader had picked comes back afterwards. */
+    window.addEventListener('beforeprint', function () { if (years.r) { yearsStop(true); years.held = years.age; yearsShow(EVEN_END); } });
+    window.addEventListener('afterprint', function () { if (years.r && years.held !== null) { yearsShow(clamp(years.held, years.r.age, EVEN_END)); } years.held = null; });
+  }
   /* spoken is true when the reader has just moved the box: a screen reader then hears the two amounts. */
   function renderEven(spoken) {
     var need = evenNeeds(), line = $('s2-even-need');
     show($('s2-even'), !need);
     show(line, !!need);
     if (line.textContent !== need) line.textContent = need;
-    if (need) { evenShown = null; motionAfterEven(); return; }
+    if (need) { evenShown = null; renderYears(null); motionAfterEven(); return; }
     var list = evenList(), study = evenStudy(list, D.s.retireAge), min = study.min, max = study.max;
     /* A typed age is kept while it is in range. One equal to the page's own starting age goes back to following it. */
     if (claimAt !== null && claimAt === D.s.claimAge) claimAt = null;
@@ -4169,6 +4383,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     if (spoken) {
       $('even-live').textContent = 'Social Security starts at ' + claim + '. ' + $('even-say').textContent;
     }
+    renderYears(r);
     motionAfterEven();
   }
   /* The Stop Working At box, its one-year buttons, the link back and the Social Security picker. None of them goes
@@ -4768,6 +4983,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     rollMemo = {};
     evenSayWas = null;
     rulerWas = null;
+    years.stop = null;   // Play The Years starts over for the new plan
   }
   function wireMotion() {
     readTokens();
@@ -4822,6 +5038,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     wireDialogs();
     wireSteps();
     wireEven();
+    wireYears();
     wireMotion();
     watchNumbers();
     document.addEventListener('click', function (e) {
