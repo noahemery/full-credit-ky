@@ -2098,6 +2098,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     return null;
   }
 
+  /* The TRS account choice (leave it, roll it over, take it as cash) belongs to Leave Teaching. Stay Teaching is always
+     worked out with the account left in TRS, so a pick made for leaving never changes what staying shows. */
+  function planInput(s, which) { return which === 'A' && s.acctChoice !== 'leave' ? withData(s, { acctChoice: 'leave' }) : s; }
+
   function derive() {
     var d = state.data, s = engineState(d);
     var out = { d: d, s: s, ready: false, missing: missingFields(d) };
@@ -2115,7 +2119,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     s.retireAge = clamp(out.retireAuto ? (out.fullAge || 65) : d.retireAge, b.age0, MAX_AGE);
     out.table = TG.pensionTable(s, s.retireAge);
     out.pA = TG.pensionAt(s, s.retireAge);
-    out.A = TG.evalPlan(s, 'A');
+    out.A = TG.evalPlan(planInput(s, 'A'), 'A');
     out.hasB = d.leaveIn !== null;
     if (out.hasB) s.leaveIn = clamp(s.leaveIn, 0, MAX_AGE - b.age0);
     out.B = out.hasB ? TG.evalPlan(s, 'B') : null;
@@ -3822,7 +3826,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
      table sets the two monthly amounts side by side at: the later of the two ages at which each path's last check
      has started. Comparing each path at its own age would set, say, 60 beside 67. */
   function evenAt(age, claim) {
-    var stay = TG.evalPlan(withData(D.s, { retireAge: age, nextPayA: 0, claimAge: claim }), 'A'), leave = TG.evalPlan(withData(D.s, { workUntilB: age, claimAge: claim }), 'B');
+    var stay = TG.evalPlan(planInput(withData(D.s, { retireAge: age, nextPayA: 0, claimAge: claim }), 'A'), 'A'), leave = TG.evalPlan(withData(D.s, { workUntilB: age, claimAge: claim }), 'B');
     var a = evenRound(evenTotal(stay, age)), b = evenRound(evenTotal(leave, age));
     return { age: age, stay: stay, leave: leave, at: Math.max(stay.allAge, leave.allAge), totals: [a, b], diff: a - b, side: evenSide(a, b) };
   }
@@ -4219,7 +4223,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
   function teachLonger() {
     var s = D.s, which = D.which, e = D.sel, start = e.sepAge, best = null;
     for (var a = start + 1; a <= TEACH_CAP; a++) {
-      var e2 = which === 'A' ? TG.evalPlan(withData(s, { retireAge: a }), 'A') : TG.evalPlan(withData(s, { leaveIn: a - D.age0 }), 'B');
+      var e2 = which === 'A' ? TG.evalPlan(planInput(withData(s, { retireAge: a }), 'A'), 'A') : TG.evalPlan(withData(s, { leaveIn: a - D.age0 }), 'B');
       var g = maxGap(e2);
       if (best === null || g < best.gap - 0.005) best = { age: a, gap: g, e: e2 };
       if (g < 0.5) return { found: true, age: a, e: e2 };
@@ -4232,7 +4236,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     var from = Math.max(e.sepAge, e.hasNext ? e.stopAge : e.sepAge) + 1, best = null;
     for (var u = from; u <= TEACH_CAP; u++) {
       var ch = {}; ch[payKey] = pay; ch[untilKey] = u;
-      var e2 = TG.evalPlan(withData(s, ch), which), g = maxGap(e2);
+      var e2 = TG.evalPlan(planInput(withData(s, ch), which), which), g = maxGap(e2);
       if (best === null || g < best.gap - 0.005) best = { until: u, gap: g, e: e2 };
       if (g < 0.5) return { found: true, until: u, e: e2 };
     }
@@ -4249,7 +4253,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       save.push(el('p', { class: 'way__big', text: 'Nothing more needed' }));
       save.push(P(null, 'This plan covers the income target at every age the page checks.'));
     } else {
-      var rows = TG.closeGap(s, which, w.age), mid = null;
+      var rows = TG.closeGap(planInput(s, which), which, w.age), mid = null;
       rows.forEach(function (r) { if (r.chosen) mid = r; });
       /* The most a teacher can put in a 403(b) and a 457(b) together in a year, at their age now. */
       var L = RULES.limits, catchUp = (D.age0 >= 60 && D.age0 <= 63) ? L.catch6063 : (D.age0 >= 50 ? L.catch50 : 0);
