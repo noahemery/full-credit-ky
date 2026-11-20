@@ -764,6 +764,26 @@ html[data-motion="off"] .btn:hover, html[data-motion="off"] .btn:active { transf
 .rollbox__final { opacity: 0; }
 .roll { display: inline-flex; width: 0; white-space: nowrap; font-variant-numeric: lining-nums tabular-nums; pointer-events: none; }
 .roll--end { justify-content: flex-end; }
+/* Hover and press, for a mouse or trackpad only: a small lift under the pointer and a short press-down, on what can
+   be pressed. That is the top-line buttons, the step tabs, the example's two buttons, the ages in a table, the
+   account choices and the ruler's marker. (Wide buttons already did this.) The heads-up boxes never move, and
+   neither does Take It As Cash, which cannot be undone. */
+@media (hover: hover) and (pointer: fine) {
+  html[data-motion="on"] .barbtn, html[data-motion="on"] .stepbtn, html[data-motion="on"] .example button, html[data-motion="on"] .table .agebtn {
+    transition: background-color var(--m-fast) var(--m-ease), border-color var(--m-fast) var(--m-ease), transform var(--m-fast) var(--m-ease);
+  }
+  html[data-motion="on"] .barbtn:hover, html[data-motion="on"] .stepbtn:hover, html[data-motion="on"] .example button:hover, html[data-motion="on"] .table .agebtn:hover { transform: translateY(-1px); }
+  html[data-motion="on"] .barbtn:active, html[data-motion="on"] .stepbtn:active, html[data-motion="on"] .example button:active, html[data-motion="on"] .table .agebtn:active { transform: translateY(1px) scale(.985); }
+  html[data-motion="on"] .choice:not(:has(input[value="cash"])):not(:has(input:disabled)) { transition: transform var(--m-fast) var(--m-ease); }
+  html[data-motion="on"] .choice:not(:has(input[value="cash"])):not(:has(input:disabled)):hover { transform: translateY(-2px); }
+  html[data-motion="on"] .choice:not(:has(input[value="cash"])):not(:has(input:disabled)):active { transform: translateY(0) scale(.995); }
+  html[data-motion="on"] .ruler input::-webkit-slider-thumb { transition: transform var(--m-fast) var(--m-ease); }
+  html[data-motion="on"] .ruler input:hover::-webkit-slider-thumb { transform: translateY(-1px); }
+  html[data-motion="on"] .ruler input:active::-webkit-slider-thumb { transform: translateY(1px); }
+  html[data-motion="on"] .ruler input::-moz-range-thumb { transition: transform var(--m-fast) var(--m-ease); }
+  html[data-motion="on"] .ruler input:hover::-moz-range-thumb { transform: translateY(-1px); }
+  html[data-motion="on"] .ruler input:active::-moz-range-thumb { transform: translateY(1px); }
+}
 /* Bars that fill grow from their own foot (the chart) or their own left edge (income bars and the credits bar). */
 .chart__plot .col { transform-box: fill-box; transform-origin: center bottom; }
 .cov__bar .part, .meter .f-ss { transform-box: fill-box; transform-origin: left center; }

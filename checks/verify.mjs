@@ -99,6 +99,9 @@
 //      that was not crossed does not move, and nothing is left running.
 //      The bars: the first time a step's bars come into view they grow from zero, once. In an income bar the hatched
 //      Left To Plan For part starts last. They end at the size they have with motion off.
+//      Hover and press: with a mouse, a step tab, a top-line button and an account choice lift under the pointer and
+//      press down, and so does the ruler's marker. The heads-up boxes and Take It As Cash do not. Nothing lifts on a
+//      touch screen or with motion off.
 
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -3674,6 +3677,55 @@ try {
       await fresh.close();
       await quiet.click('.stepbtn[data-step="1"]'); await quiet.evaluate(() => window.scrollTo(0, 0)); await settle(quiet);
       await motionSettled(page);
+    }
+    // Hover and press. The pointer is moved with real mouse events, then the element's own transform is read.
+    // A headless browser has no pointing device at all, so these run in two browsers of their own: one told it has a
+    // mouse, as a laptop does, and one told it has a touch screen, as a phone does.
+    {
+      const withMouse = await launch({ extraArgs: ['--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4'] });
+      const withTouch = await launch({ extraArgs: ['--blink-settings=primaryHoverType=1,availableHoverTypes=1,primaryPointerType=2,availablePointerTypes=2'] });
+      try {
+      const page = await openMotion(withMouse), quiet = await withMouse.newPage({ width: 1280, height: 800 });
+      await quiet.goto(PAGE_URL);
+      await quiet.waitFor(() => !!window.fullCreditKY);
+      const mouse = (p, type, at, down) => p._send('Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button: down ? 'left' : 'none', buttons: type === 'mousePressed' ? 1 : 0, clickCount: down ? 1 : 0 });
+      const shift = (p, sel) => p.evaluate((sel) => { const t = getComputedStyle(document.querySelector(sel)).transform; return t === 'none' ? 0 : new DOMMatrix(t).f; }, sel);
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      // Returns how far the element sits from its place: under the pointer, pressed, and after the pointer has left.
+      const feel = async (p, sel) => {
+        const at = await p._locate(sel, 'hover');
+        await mouse(p, 'mouseMoved', at); await wait(260);
+        const hover = await shift(p, sel);
+        await mouse(p, 'mousePressed', at, true); await wait(260);
+        const press = await shift(p, sel);
+        await mouse(p, 'mouseMoved', { x: 2, y: 2 }); await mouse(p, 'mouseReleased', { x: 2, y: 2 }, true); await wait(260);
+        return [hover, press, await shift(p, sel)];
+      };
+      const loadCash = (p) => p.evaluate(() => { document.querySelector('.stepbtn[data-step="2"]').click(); document.querySelector('input[name="acctChoice"][value="cash"]').click(); });
+      await front(page);
+      const tab = await feel(page, '.stepbtn[data-step="3"]'), barBtn = await feel(page, '#btn-open'), mineBtn = await feel(page, '#btn-mine');
+      await loadCash(page); await settle(page); await motionSettled(page);
+      const roll = await feel(page, '.choice:has(input[value="rollover"])'), cash = await feel(page, '.choice:has(input[value="cash"])');
+      const caution = await page.evaluate(() => document.querySelectorAll('#step-2 .caution').length), cautionFeel = await feel(page, '#step-2 .caution');
+      check('hover: with a mouse, a step tab, a top-line button and an example button lift 1px under the pointer, press down 1px, and go back when the pointer leaves',
+        [tab, barBtn, mineBtn].every((f) => f[0] === -1 && f[1] === 1 && f[2] === 0), JSON.stringify([tab, barBtn, mineBtn]));
+      check('hover: an account choice lifts 2px, but Take It As Cash and the heads-up boxes never move', roll[0] === -2 && roll[2] === 0 && same(cash, [0, 0, 0]) && caution > 0 && same(cautionFeel, [0, 0, 0]),
+        JSON.stringify({ roll, cash, caution, cautionFeel }));
+      const sheet = fs.readFileSync(PAGE_FILE, 'utf8');
+      const thumb = /html\[data-motion="on"\] \.ruler input:hover::-webkit-slider-thumb \{ transform: translateY\(-1px\); \}/.test(sheet) && /html\[data-motion="on"\] \.ruler input:active::-webkit-slider-thumb \{ transform: translateY\(1px\); \}/.test(sheet);
+      const block = sheet.slice(sheet.indexOf('/* Hover and press, for a mouse or trackpad only'), sheet.indexOf('/* Bars that fill grow'));
+      check('hover: the ruler\'s marker has the same lift and press, and every hover rule sits inside the mouse-only media query and needs motion on',
+        thumb && /@media \(hover: hover\) and \(pointer: fine\) \{/.test(block) && block.split('\n').filter((l) => /transform: translate/.test(l)).every((l) => l.startsWith('  html[data-motion="on"]')), block.slice(0, 200));
+      await front(quiet);
+      await loadCash(quiet); await settle(quiet);
+      const offTab = await feel(quiet, '.stepbtn[data-step="3"]'), offRoll = await feel(quiet, '.choice:has(input[value="rollover"])');
+      check('hover: with motion off nothing lifts or presses', same(offTab, [0, 0, 0]) && same(offRoll, [0, 0, 0]), JSON.stringify([offTab, offRoll]));
+      const touch = await openMotion(withTouch, { width: 390, height: 664, mobile: true });
+      const media = await touch.evaluate(() => ['(hover: none)', '(pointer: coarse)'].every((q) => matchMedia(q).matches)), touchTab = await feel(touch, '.stepbtn[data-step="3"]');
+      check('hover: on a touch screen nothing lifts or presses', media && same(touchTab, [0, 0, 0]), JSON.stringify({ media, touchTab }));
+      check('hover: no page errors', page.errors.length + quiet.errors.length + touch.errors.length === 0, page.errors.concat(quiet.errors, touch.errors).join('\n'));
+      } finally { await withMouse.close(); await withTouch.close(); }
+      await front(page);
     }
     check('motion effects: no page errors', page.errors.length === 0 && quiet.errors.length === 0, page.errors.concat(quiet.errors).join('\n'));
     await page.close(); await quiet.close();
