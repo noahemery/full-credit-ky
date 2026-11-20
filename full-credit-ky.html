@@ -4598,14 +4598,20 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     yearsShow(EVEN_END);
     var fx = { anims: [], frame: 0, finish: function () { yearsStop(true); } };
     Array.prototype.forEach.call(marks, function (m) {
-      fx.anims.push(m.animate([{ transform: 'translateX(' + x0 + 'px)' }, { transform: 'translateX(' + x1 + 'px)' }], { duration: YEARS_MS, easing: 'linear' }));
+      /* It fills backwards, so until the browser starts its clock the marker stands at the stop age, not where it will end. */
+      fx.anims.push(m.animate([{ transform: 'translateX(' + x0 + 'px)' }, { transform: 'translateX(' + x1 + 'px)' }], { duration: YEARS_MS, easing: 'linear', fill: 'backwards' }));
     });
+    /* The run is over when its animation has finished or been stopped, not when it has no progress to give: until the
+       browser starts its clock (a frame or two after the press, and a moment ahead of the frame's own time) there is
+       none, and the marker waits at the stop age. */
     var step = function () {
       if (years.fx !== fx) return;
-      var t = fx.anims[0].effect ? fx.anims[0].effect.getComputedTiming().progress : null;
-      if (t === null || t === undefined) { yearsStop(true); return; }
-      var age = Math.min(EVEN_END, r.age + Math.floor(t * span + 1e-6));
-      if (age !== years.age) yearsShow(age, false);
+      var a = fx.anims[0], t = a.effect ? a.effect.getComputedTiming().progress : null;
+      if (!a.effect || a.playState === 'finished' || a.playState === 'idle') { yearsStop(true); return; }
+      if (t !== null && t !== undefined) {
+        var age = Math.min(EVEN_END, r.age + Math.floor(t * span + 1e-6));
+        if (age !== years.age) yearsShow(age, false);
+      }
       fx.frame = window.requestAnimationFrame(step);
     };
     years.fx = fx;
@@ -5126,8 +5132,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
   function rollTick() {
     rollFrame = 0;
     Object.keys(rolls).forEach(function (key) {
-      var fx = rolls[key], t = fx.anim.effect ? fx.anim.effect.getComputedTiming().progress : null;
-      if (t === null || t === undefined || !fx.wrap.isConnected) { fx.finish(); return; }
+      /* A count is over when its clock has finished or been stopped, or its place has gone from the page. A clock that
+         has not started yet gives no progress, and the count waits at its first number. */
+      var fx = rolls[key], a = fx.anim, t = a.effect ? a.effect.getComputedTiming().progress : null;
+      if (!a.effect || a.playState === 'finished' || a.playState === 'idle' || !fx.wrap.isConnected) { fx.finish(); return; }
+      if (t === null || t === undefined) t = 0;
       fx.to.forEach(function (to, i) {
         var v = Math.round(fx.from[i] + (to - fx.from[i]) * t);
         if (v !== fx.values[i]) { fx.values[i] = v; fx.counts[i].textContent = '$' + commas(v); }
@@ -5174,9 +5183,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     /* Everything above only reads the page. The change itself waits until every amount in the batch has been read. */
     starts.push(function () {
       if (tn) node.replaceChild(wrap, tn); else { pieces.forEach(function (c) { node.removeChild(c); }); node.appendChild(wrap); }
-      /* The animation is the clock, eased by the page's one curve. It changes nothing by itself: the count is the effect. */
+      /* The animation is the clock, eased by the page's one curve. It changes nothing by itself: the count is the effect.
+         It fills backwards, so until the browser starts its clock (which can be a frame or two after this, and a moment
+         ahead of the frame's own time) it reads as the start of the count, not as no count at all. */
       var fx = { wrap: wrap, counts: counts, from: from, to: to, values: from.slice(),
-        anim: wrap.animate([{ opacity: 1 }, { opacity: 1 }], { duration: MS.slow, easing: EASE }) };
+        anim: wrap.animate([{ opacity: 1 }, { opacity: 1 }], { duration: MS.slow, easing: EASE, fill: 'backwards' }) };
       fx.finish = function () {
         if (rolls[key] === fx) delete rolls[key];
         dropEffect(fx);
