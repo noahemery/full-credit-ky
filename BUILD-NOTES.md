@@ -1,10 +1,58 @@
 # Full Credit KY: Build Notes
 
-Written November 12, 2026. The build was stopped early at the team's request, so this file records an unfinished job. Read "Where I Stopped" first. Updated later the same day, after the team's fix to the final average salary went into the page, and again after the save and open checks were written and run. Updated November 13 after the New and Open checks and the other-teacher loads, and again that day after the nine fixes from that report. Updated once more on November 13 from the git log, after Step 3 was cut short by a usage limit. Updated that evening after Step 4, the notebook top, which is on the branch `notebook-top`. Updated again after Step 5, the team's decisions and the rest of the visual check, on the same branch. Updated November 18 after the high pass on a reviewer's notes, on the branch `feedback/high-pass`, and again that day after three follow-ups on the same branch. Updated November 19 after the break-even comparison, pass 2 of 3, on the branch `feedback/break-even`, and again that day after the same-age comparison, pass 2b, on the branch `feedback/same-age`. Updated that evening after the rework of the comparison on the same branch. Updated November 19 after the copy pass, pass 3 of 3, on the branch `claude/zealous-rubin-2ces4v`. Updated November 20 after the Stay and Leave names, on the branch `claude/keen-ptolemy-es3cm8`. Updated again November 20 after the message when scripts are off, on the branch `claude/sleepy-mayer-954h61`.
+Written November 12, 2026. The build was stopped early at the team's request, so this file records an unfinished job. Read "Where I Stopped" first. Updated later the same day, after the team's fix to the final average salary went into the page, and again after the save and open checks were written and run. Updated November 13 after the New and Open checks and the other-teacher loads, and again that day after the nine fixes from that report. Updated once more on November 13 from the git log, after Step 3 was cut short by a usage limit. Updated that evening after Step 4, the notebook top, which is on the branch `notebook-top`. Updated again after Step 5, the team's decisions and the rest of the visual check, on the same branch. Updated November 18 after the high pass on a reviewer's notes, on the branch `feedback/high-pass`, and again that day after three follow-ups on the same branch. Updated November 19 after the break-even comparison, pass 2 of 3, on the branch `feedback/break-even`, and again that day after the same-age comparison, pass 2b, on the branch `feedback/same-age`. Updated that evening after the rework of the comparison on the same branch. Updated November 19 after the copy pass, pass 3 of 3, on the branch `claude/zealous-rubin-2ces4v`. Updated November 20 after the Stay and Leave names, on the branch `claude/keen-ptolemy-es3cm8`. Updated again November 20 after the message when scripts are off, on the branch `claude/sleepy-mayer-954h61`, and once more that day after the final review and its eight fixes on the same branch.
 
 ## Where I Stopped
 
-Updated November 20, 2026, after the message when scripts are off. The work is on the branch `claude/sleepy-mayer-954h61` (the cloud session's required branch name), cut from `main` at `ae2bf7d`, the merge of pull request #4. It is pushed and not merged, with a pull request into `main` titled "Message when scripts are off". No tag was made.
+Updated November 20, 2026, after the final review and its fixes. The work is on the branch `claude/sleepy-mayer-954h61` (the cloud session's required branch name), cut from `main` at `ae2bf7d`, the merge of pull request #4. It is pushed and not merged, in pull request #5 into `main`, titled "Message when scripts are off". That pull request now holds the scripts-off message and the review fixes below. No tag was made.
+
+**Final Review And Its Fixes, November 20**
+
+What was asked, first: a read-only final review. Run the two reviewer agents (a judge and a Kentucky teacher) on the page as it stood at `740d223`, and report the pass/fail gate rule by rule, the judge's scores beside the first review's 24 of 30, ranked findings, anything that looks factually wrong, and what could not be checked. Nothing was edited in that step.
+
+What the review found:
+
+- The gate: all 12 rules passed (one file, no network requests with traffic observed, save and reopen, the unsaved warning, invalid files rejected, copyright on line 1, MIT text in About, no third-party code, the for-education line top and bottom with scripts on and off, no logins, nothing sent, no fund or security named).
+- Scores: 23 of 30 (clarity 8, value 7, differentiation 8), against 24 (8, 8, 8) the first time. Value lost a point to H1 below.
+- H1: picking Take It As Cash or Roll It Over also cashed out or rolled over the Stay path wherever its pension waits. H2: on a phone the summary showed Target and Left To Plan For with no line to say the amount is at one age. H3: the Leave card read further from its target only because the target is higher with a better-paid new job. Medium: the first-screen "by then" figure with no reason, the comparison opening on an age nobody chose, two lines that read as a verdict on leaving, "narrows it" when nothing changed, and defaults called "your" on the account cards.
+- Rules to settle with a source (both reviewers worked from memory, the rule sites were blocked): TRS 1 service before July 1, 1983 earns 2.0%, not 2.5% (KRS 161.620); whether the 10-year multiplier step needs a full eleventh year or only part of one; Kentucky Deferred Comp is open only where the district takes part; a cash refund also owes Kentucky income tax. The first two are engine rules and were not touched.
+
+What was asked, second: fix eight things on this branch, one commit each, with both test commands after each and no engine edit.
+
+What I produced, in eight commits and this file:
+
+1. `8460df9`, H1. The TRS account choice applies to Leave only. A small helper in the page, `planInput`, hands the engine the Stay path with `acctChoice: 'leave'` everywhere Stay is worked out: the plans in `derive()` (so the first-screen number and Stay card, the summary with Stay selected, the Stay plan card and Step 3), the Step 2 comparison, and Step 3's teach-longer, work-longer and save-more. The engine is not edited. Section 23 of `checks/verify.mjs` picks each of the three choices on the page, at the ruler's 55 and at 49, and checks that every Stay figure is the same, that the Leave figures do change, that the headline is the one calc.js gives with Stay's account left in TRS, and that picking cash never tips the headline toward leaving. Those checks fail on the page as it was. The check file's own calc.js reference for Stay uses the same input.
+2. `df43190`, H2. On a phone the line under Left To Plan For shows ("$0 at 55" for the example). The other tiles keep their lines off, and Target and Left To Plan For sit level under their labels. The strip is below the cards on a phone's first screen, so the first-screen fit did not move.
+3. `99cf3cd`, H3. Under the Leave card's Target: "The target is higher here because the new job pays more: $4,133, not $3,467." It shows only when the new job's pay is what sets the Leave target and that target is higher than Stay's.
+4. `d25cf11`, M3. An empty box in the comparison now reads "After work stops, no monthly amount is higher on this path." In Step 3 with Leave picked, Teach Longer starts "If you stayed until 55 instead" and ends "That is a different plan. The other two ways keep your leaving date."
+5. `472a2f2`, M4. In Step 3's Work After Teaching, when no later age lowers the amount by a whole dollar, the card says "Working longer at the same pay does not change it." in place of "Working until 68 narrows it".
+6. `7708abd`, M5. The account cards say "At a 6% yearly return, a starting guess from Your Numbers," and "income tax at a 12% bracket, a starting guess from Your Numbers". The rollover income line ends "Not guaranteed." The cash card adds "State income tax may also apply." Both heads-ups read "A refund owes income tax, plus a 10% federal penalty unless you leave in or after the year you turn 55."
+7. `42dd8df`, M1. The first-screen cards read "Pension $2,971 a month by then, in today's dollars."
+8. `1bb4f89`. Kentucky Deferred Comp is "open to public school employees where the district takes part. Ask your district.", in Rules And Sources and in Step 3's Room To Save card.
+
+Choices I made inside those, for the team to check:
+
+- Item 4: the words went on the case the review quoted, where a later leaving date covers the target. Where no later date covers it, Teach Longer for Leave still reads "Leaving at {age} narrows it".
+- Item 5: the new sentence is a plain line, not the card's big line, and the "To $1,723 a month" under it is gone, since the line above the cards already gives that amount.
+- Item 6: a bracket or return the teacher has changed is still called "your 22% bracket" or "your 5% yearly return", since it is no longer a guess. One the teacher leaves at the starting value reads as a starting guess even if it is right for them. Rules And Sources got the same reordering, and keeps "before age 59 and a half".
+- Item 7: both first-screen fit checks pass, but the laptop one is now close. At 1366 by 650 the longer Leave line takes one more row, and the link under the cards ends 2px above the bottom edge. It was 21px.
+- Item 8: the to-do line "Kentucky Deferred Comp is the state program." does not say who it is open to, so it did not change.
+
+The comparison headline for the example, with each account choice picked (as the box opens, then at stop age 49):
+
+| Picked | As it opens | At stop age 49 |
+|---|---|---|
+| Leave It In TRS | Box on 47: "After work stops at 47, the two paths bring in about the same through age 85. Until then, leaving pays about $140,000 more in paychecks." | "staying brings in about $58,800 more" |
+| Roll It Over | Box on 48: "After work stops at 48, the two paths bring in about the same through age 85. Until then, leaving pays about $150,000 more in paychecks." | "staying brings in about $37,600 more" |
+| Take It As Cash | Box on 55: "After work stops at 55, staying brings in about $660,800 more through age 85. Until then, leaving pays about $220,000 more in paychecks." | "staying brings in about $156,100 more" |
+
+The Stay total at each stop age is the same in all three. The headline moves only with what leaving brings in. Before the fix, cash at 49 read "leaving brings in about $351,700 more".
+
+Results after the last commit: `node test.js` 123 passed; `node checks/verify.mjs` 582 passed, 0 failed, run with the project fonts (`bash checks/fonts.sh`, then `FONTCONFIG_FILE=$PWD/checks/fonts.conf`). Both ran after each of the eight commits. The engine in the page is still `calc.js` byte for byte, and the page still makes no network requests.
+
+Not done from the review, by the team's choice of the eight: the comparison still opens on the age before the lead switches, not the ruler's age; the paycheck line is gross pay and does not say so; See Every Number can show the same savings as $115 and $116 in one row; the cover's "The example teacher has finished 7 school years." stays after opening your own file; the ruler flag reads "10 years" where Step 1 says "Past 10 years"; some phone tap targets are under 30px tall; the scripts-off notice does not say how to open the file in a browser on a phone; and there is no place for a new employer's match.
+
+What a human changed: nothing on this branch. The team chose which findings to fix and wrote the words for items 3 to 8.
 
 **Message When Scripts Are Off, November 20**
 
@@ -55,7 +103,7 @@ Updated November 19, 2026, at the end of the copy pass, pass 3 of 3. The work is
 | Same-age comparison, pass 2b, and the rework of the comparison, November 19 | `feedback/same-age` | #2, "Same-age comparison, pass 2b" | yes, `81bb2ac` |
 | Medium and low copy, pass 3 of 3, November 19 | `claude/zealous-rubin-2ces4v` | #3, "Medium and low copy, pass 3 of 3" | yes, `c3572bf` |
 | Stay and Leave names, November 20 | `claude/keen-ptolemy-es3cm8` | #4, "Stay and Leave names" | yes, `ae2bf7d` |
-| Message when scripts are off, November 20 | `claude/sleepy-mayer-954h61` | "Message when scripts are off" | no, open |
+| Message when scripts are off, then the final review and its eight fixes, November 20 | `claude/sleepy-mayer-954h61` | #5, "Message when scripts are off" | no, open |
 
 Earlier sections of this file were written while each pass was open and say "not merged" for it. The table above is the current state.
 
