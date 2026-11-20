@@ -652,6 +652,50 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
       }
     } catch (err) { check('print and scripts off: ran to the end', false, err.stack || err); }
   }
+
+  // ---- 26. Keyboard and contrast ----
+  if (want(26)) {
+    try {
+      // The Tab order of the page as it stood on main before the motion layer (commit 4311aa2), read with the Tab key
+      // from each step's title round to where it began. The page today must give the same order once the three new
+      // controls are taken out: the motion control, the Play The Years button and its slider.
+      const BEFORE = {"step 1 at 1280 wide": ["#f-birthYear", "#f-service", "#f-entryMonth", "#f-entryYear", "#f-salary", "#f-raisePct", "#f-inflPct", "#age-down", "#f-retireAge", "#age-up", "summary:Table View", "#c2-plot", "summary:Table View", "#pager-next", "button:dlg-rules", "button:dlg-about", "a:Skip To Content", "#btn-open", "#btn-save", "#btn-new", "button:dlg-rules", "button:dlg-about", "#btn-clear-example", "#btn-mine", "#ruler-age", "button:Compare in Step 2", "plan-strip=A", "button:1", "button:2", "button:3"], "step 2 at 1280 wide": ["#f-leaveIn", "#f-nextPayB", "#f-workUntilB", "#f-nextPayA", "#f-workUntilA", "#f-pastYears", "#f-pastPay", "#f-sidePay", "#f-claimAge", "#f-spousePIA", "summary:TRS Account Details (Optional)", "#stop-down", "#f-stopAt", "#stop-up", "claim-even=67", "summary:See Every Number", "button:Shown In The Summary", "button:Show In The Summary", "summary:Table View", "acctChoice=leave", "button:See Rules And Sources", "#pager-back", "#pager-next", "button:dlg-rules", "button:dlg-about", "a:Skip To Content", "#btn-open", "#btn-save", "#btn-new", "button:dlg-rules", "button:dlg-about", "#btn-clear-example", "#btn-mine", "#ruler-age", "button:Compare in Step 2", "plan-strip=A", "button:1", "button:2", "button:3"], "step 3 at 1280 wide": ["plan-step3=A", "#f-targetPct", "#f-balance", "#f-monthly", "#f-returnPct", "#f-drawPct", "summary:Table View", "#f-nextPayA-way", "#f-workUntilA-way", "#btn-print-todo", "#btn-print-all", "#pager-back", "button:dlg-rules", "button:dlg-about", "a:Skip To Content", "#btn-open", "#btn-save", "#btn-new", "button:dlg-rules", "button:dlg-about", "#btn-clear-example", "#btn-mine", "#ruler-age", "button:Compare in Step 2", "plan-strip=A", "button:1", "button:2", "button:3"], "step 1 at 390 wide": ["summary:Your Numbers", "#age-down", "#f-retireAge", "#age-up", "summary:Table View", "#c2-plot", "summary:Table View", "#pager-next", "button:dlg-rules", "button:dlg-about", "a:Skip To Content", "#btn-open", "#btn-save", "#btn-new", "#btn-more", "#btn-clear-example", "#btn-mine", "#ruler-age", "button:Compare in Step 2", "plan-strip=A", "button:1", "button:2", "button:3"]};
+      const NAME = `(() => { const el = document.activeElement; if (!el || el === document.body) return 'body';
+        if (el.id) return '#' + el.id; if (el.type === 'radio') return el.name + '=' + el.value;
+        return el.tagName.toLowerCase() + ':' + (el.getAttribute('data-open') || el.getAttribute('data-step') || el.getAttribute('aria-label') || el.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 40); })()`;
+      const NEW = ['button:Play Motion', 'button:Pause Motion', '#years-play', '#years-age'];
+      for (const [key, width, height, mobile, step] of [['step 1 at 1280 wide', 1280, 800, false, 1], ['step 2 at 1280 wide', 1280, 800, false, 2], ['step 3 at 1280 wide', 1280, 800, false, 3], ['step 1 at 390 wide', 390, 664, true, 1]]) {
+        const order = {};
+        for (const [mode, url] of [['off', QUIET_URL], ['on', MOTION_URL]]) {
+          const p = await browser.newPage({ width, height, mobile });
+          await p.goto(url + '#step-' + step);
+          await p.waitFor(() => !!window.fullCreditKY);
+          await p.evaluate(() => { window.scrollTo(0, 0); if (document.activeElement) document.activeElement.blur(); });
+          const seq = [];
+          for (let i = 0; i < 200; i++) { await p.press('Tab'); const n = await p.evaluate(NAME); if (seq.length && n === seq[0]) break; if (n !== 'body') seq.push(n); }
+          order[mode] = seq;
+          await p.close();
+        }
+        const added = order.off.filter((n) => NEW.includes(n)), old = (seq) => seq.filter((n) => !NEW.includes(n));
+        check(`keyboard, ${key}: the Tab key visits the ${BEFORE[key].length} controls that were there before in the same order as on main, with motion off and on. The new ones are ${added.join(', ')}`,
+          same(old(order.off), BEFORE[key]) && same(old(order.on), BEFORE[key]) && added.length >= 1 && added.length === order.off.length - BEFORE[key].length,
+          `main: ${BEFORE[key].join(' > ')}\nnow:  ${order.off.join(' > ')}`);
+      }
+      // High contrast mode: every band on both tracks keeps its name, in the system's text color, and stays drawn.
+      const hc = await openAt(browser, MOTION_URL + '#step-2', { before: (p) => p.emulateMedia({ features: [{ name: 'forced-colors', value: 'active' }] }) });
+      const tracks = await hc.evaluate(() => ({ forced: matchMedia('(forced-colors: active)').matches, page: getComputedStyle(document.body).backgroundColor,
+        tracks: ['stay', 'leave'].map((id) => { const svg = document.querySelector(`#years-svg-${id} svg`);
+          return { lanes: [...new Set([...svg.querySelectorAll('rect[class^="f-"]')].map((r) => r.getAttribute('class')))], bands: [...svg.querySelectorAll('rect[class^="f-"]')].map((r) => { const b = r.getBoundingClientRect(); return [getComputedStyle(r).fill, Math.round(b.width), Math.round(b.height)].join(' '); }),
+            names: [...svg.querySelectorAll('text.yname')].map((t) => { const b = t.getBoundingClientRect(); return { text: t.textContent, fill: getComputedStyle(t).fill, wide: Math.round(b.width), tall: Math.round(b.height) }; }) }; }),
+        mark: getComputedStyle(document.querySelector('.years__mark')).borderTopColor, tab: getComputedStyle(document.getElementById('years-tab')).color }));
+      const WORDS = { 'f-pension': 'Pension', 'f-ss': 'Social Security', 'f-savings': 'Savings', 'f-left': 'Left To Plan For' };
+      check('contrast: in high contrast mode every Play The Years band is still drawn and still has its name above it, in the system\'s text color and not the page\'s',
+        tracks.forced && tracks.tracks.every((t) => t.lanes.length >= 3 && same(t.lanes.map((c) => WORDS[c]), t.names.map((n) => n.text)) && t.names.every((n) => n.wide > 20 && n.tall > 6 && n.fill !== tracks.page && n.fill !== 'none')
+          && t.bands.every((b) => !b.startsWith('none') && Number(b.split(' ').slice(-2)[0]) >= 2)) && tracks.mark !== tracks.page, JSON.stringify(tracks));
+      check('contrast: no page errors', hc.errors.length === 0, hc.errors.join('\n'));
+      await hc.close();
+    } catch (err) { check('keyboard and contrast: ran to the end', false, err.stack || err); }
+  }
 }
 
 // ---- run alone ----
