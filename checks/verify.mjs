@@ -88,6 +88,11 @@
 //      for less motion both start with it off. Nothing is stored. The top line keeps its height at every laptop
 //      width, the control keeps its width under either label, and every first-screen piece sits in the same place
 //      with motion on and off at 1366 by 650, 1280 by 800, 390 by 664 and 320 by 568.
+//  26. The motion effects, one at a time. Each is checked for what it shows while it plays, that nothing changes size,
+//      and that it ends on the page as it stands with motion off.
+//      The number roll: moving the ruler lays a count over the big number, the Stay amount and the summary amounts.
+//      The amount underneath is already the new one, its box keeps its width, a second move starts from the number
+//      then showing, and with motion off no count appears.
 
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -120,6 +125,14 @@ async function openPage(browser) {
   const page = await browser.newPage({ width: 1280, height: 800 });
   await page.goto(PAGE_URL);
   await page.waitFor(() => !!(window.fullCreditKY && document.getElementById('f-salary')));
+  return page;
+}
+// The same page with motion on, as it opens by default, once anything that plays on load has ended.
+async function openMotion(browser, size = { width: 1280, height: 800 }) {
+  const page = await browser.newPage(size);
+  await page.goto(MOTION_URL);
+  await page.waitFor(() => !!(window.fullCreditKY && document.getElementById('f-salary')));
+  await motionSettled(page);
   return page;
 }
 // The page redraws on the next animation frame after a change. Wait for that before reading what it shows.
@@ -3465,6 +3478,57 @@ try {
       await a.close(); await b.close();
     }
   } catch (err) { check('motion: ran to the end', false, err.stack || err); }
+
+  // ---- 26. The motion effects, one at a time ----
+  try {
+    const page = await openMotion(browser);
+    const quiet = await openPage(browser);   // the same page with motion off, to compare the finished state against
+    const NUMS = ['#hero-num', '#path-stay-body .path__big b', '#strip-pension', '#strip-savings', '#strip-left'];
+    // The number roll. Move the ruler, then read every frame: the count on top, the amount underneath, and the box.
+    const rollFrames = (p, moves, frames) => p.evaluate((sels, moves, frames) => new Promise((done) => {
+      const ruler = document.getElementById('ruler-age'), seen = [];
+      const set = (v) => { ruler.value = String(v); ruler.dispatchEvent(new Event('input', { bubbles: true })); };
+      let n = 0;
+      const tick = () => {
+        if (moves[n] !== undefined && moves[n] !== null) set(moves[n]);
+        seen.push(sels.map((sel) => { const el = document.querySelector(sel), over = el.querySelector('.roll'), under = el.querySelector('.rollbox__final'), r = el.getBoundingClientRect();
+          return { over: over ? over.textContent : null, hidden: over ? over.getAttribute('aria-hidden') : null, under: under ? under.textContent : null, text: el.textContent, box: [r.left, r.top, r.width, r.height].map((x) => Math.round(x * 100) / 100).join(' ') }; }));
+        if (++n < frames) requestAnimationFrame(tick); else done(seen);
+      };
+      requestAnimationFrame(tick);
+    }), NUMS, moves, frames);
+    const money = (t) => Number(String(t).replace(/[^0-9]/g, ''));
+    const before = await page.evaluate((sels) => sels.map((sel) => { const el = document.querySelector(sel), r = el.getBoundingClientRect(); return { text: el.textContent, box: [r.left, r.top, r.width, r.height].map((x) => Math.round(x * 100) / 100).join(' ') }; }), NUMS);
+    const moves = []; moves[1] = 60; moves[9] = 50;
+    const frames = await rollFrames(page, moves, 14);
+    await motionSettled(page);
+    const after = await page.evaluate((sels) => sels.map((sel) => document.querySelector(sel).textContent), NUMS);
+    await quiet.evaluate(() => { const r = document.getElementById('ruler-age'); r.value = '50'; r.dispatchEvent(new Event('input', { bubbles: true })); });
+    await settle(quiet);
+    const quietAfter = await quiet.evaluate((sels) => sels.map((sel) => document.querySelector(sel).textContent), NUMS);
+    const hero = frames.map((f) => f[0]), w60 = workOut({ ...before0(), retireAge: 60 }), w50 = workOut({ ...before0(), retireAge: 50 });
+    function before0() { return { birthYear: 1996, entryYear: 2019, entryMonth: 8, service: 7, salary: 52000, raisePct: 2.5, inflPct: 2.5, retireAge: 55, acctBal: 0, suppBal: 0, pastYears: 6, pastPay: 9000, sidePay: 0, spousePIA: 0, claimAge: 67,
+      leaveIn: 3, acctChoice: 'leave', nextPayA: 0, workUntilA: 67, nextPayB: 62000, workUntilB: 67, fedBracket: 12, balance: 4000, monthly: 100, returnPct: 6, targetPct: 80, drawPct: 4, plan: 'A' }; }
+    const to60 = usd(TG.pensionAt(w60.s, 60).monthly), to50 = usd(TG.pensionAt(w50.s, 50).monthly);
+    const mid = hero.slice(3, 9).map((f) => money(f.over));
+    check(`roll: moving the ruler to 60 lays a count over the big number that climbs from ${before[0].text} toward ${to60}, while the amount underneath is already ${to60}`,
+      before[0].text === '$3,342' && hero[3].under === to60 && hero[3].hidden === 'true' && mid.every((v, i) => v > 3342 && v < money(to60) && (i === 0 || v >= mid[i - 1])) && mid[5] > mid[0],
+      JSON.stringify(hero.slice(0, 10).map((f) => [f.over, f.under])));
+    // After the second move the count turns round where it stands: never above where it had climbed to, never at the old target.
+    const turn = hero.slice(11, 14).map((f) => money(f.over)), peak = Math.max(...hero.slice(3, 11).map((f) => money(f.over)));
+    check(`roll: a second move, to 50, starts from the number then showing and heads for ${to50}. It does not finish the first count or wait its turn`,
+      hero[11].under === to50 && peak < money(to60) && turn.every((v) => v <= peak && v > money(to50)) && turn[2] < turn[0], JSON.stringify(hero.slice(8, 14).map((f) => [f.over, f.under])));
+    const sizes = NUMS.map((sel, i) => [sel, before[i].box, [...new Set(frames.map((f) => f[i].box))]]);
+    check('roll: while they count, the big number, the Stay amount and the summary amounts keep the same box, to the hundredth of a pixel',
+      sizes.every(([, was, seen]) => seen.length === 1 && seen[0] === was), sizes.map(([sel, was, seen]) => `${sel}: ${was} -> ${seen.join(' / ')}`).join('\n'));
+    check('roll: the Stay amount and the summary amounts count too', [1, 2, 3, 4].every((i) => frames.some((f) => f[i].over !== null)), JSON.stringify(frames[4].map((f) => f.over)));
+    check('roll: once it ends, each amount is plain text again and reads the same as with motion off', same(after, quietAfter) && after[0] === to50, `${after}\n${quietAfter}`);
+    const offFrames = await rollFrames(quiet, [, 62], 8);
+    check('roll: with motion off no count appears, and the new amount is simply shown', offFrames.every((f) => f.every((x) => x.over === null)) && offFrames[3][0].text === usd(TG.pensionAt(w60.s, 62).monthly),
+      JSON.stringify(offFrames.map((f) => f[0])));
+    check('motion effects: no page errors', page.errors.length === 0 && quiet.errors.length === 0, page.errors.concat(quiet.errors).join('\n'));
+    await page.close(); await quiet.close();
+  } catch (err) { check('motion effects: ran to the end', false, err.stack || err); }
 } finally {
   await browser.close();
   fs.rmSync(tmp, { recursive: true, force: true });

@@ -758,6 +758,13 @@ html[data-motion="off"] .btn:hover, html[data-motion="off"] .btn:active { transf
 .bar__nav > [data-motion-toggle], .foot [data-motion-toggle] { flex-direction: column; justify-content: center; gap: 0; }
 .foot [data-motion-toggle] { display: inline-flex; align-items: flex-start; }
 .bar__nav > [data-motion-toggle]::after, .foot [data-motion-toggle]::after { content: "Pause Motion"; height: 0; overflow: hidden; visibility: hidden; }
+/* A number that rolls. The amount keeps its finished text, unseen, so its box is as wide as it will end up and a
+   screen reader hears only that. The count is laid over it from a box of no width, so nothing beside it moves. */
+.rollbox { white-space: nowrap; }
+.rollbox__final { opacity: 0; }
+.roll { display: inline-flex; width: 0; white-space: nowrap; font-variant-numeric: lining-nums tabular-nums; pointer-events: none; }
+.roll--end { justify-content: flex-end; }
+@media print { .roll { display: none; } .rollbox__final { opacity: 1; } }
 
 /* ===== High contrast mode ===== */
 @media (forced-colors: active) {
@@ -2519,6 +2526,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     state.isExample = r.isExample;
     state.dirty = false;
     stopAt = null; claimAt = null;   // the what-if ages belong to the plan that was on the page, not to the file
+    motionReset();
     setStatus('Opened ' + (name || 'your file') + '.');
     setNumbersOpen(true);
     render();
@@ -2540,6 +2548,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     state.isExample = false;
     state.dirty = false;
     stopAt = null; claimAt = null;
+    motionReset();
     setStatus(message);
     setNumbersOpen(true);
     goStep(1, false);
@@ -4500,6 +4509,72 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     if (!motionOn) finishMotion();
     Array.prototype.forEach.call(document.querySelectorAll('[data-motion-toggle]'), function (b) { b.textContent = motionOn ? 'Pause Motion' : 'Play Motion'; });
   }
+  /* ---- Numbers that roll ----
+     When an amount changes, the page first writes the new amount, as always. Then a copy laid over it counts from
+     the amount that was showing to the new one. Both ends are the page's own figures: nothing is worked out here.
+     A change that arrives while a count is running starts from the number then showing, so counts never queue. */
+  var rollMemo = {};     // key -> the finished text last seen there
+  var rolls = {};        // key -> the count in flight
+  var rollFrame = 0;
+  function rollParse(text) {
+    var m = /^([^\d]*?)(\$?)(\d[\d,]*)([\s\S]*)$/.exec(text || '');
+    return m ? { pre: m[1], dollar: m[2], post: m[4], n: Number(m[3].replace(/,/g, '')) } : null;
+  }
+  function rollTick() {
+    rollFrame = 0;
+    Object.keys(rolls).forEach(function (key) {
+      var fx = rolls[key], t = fx.anim.effect ? fx.anim.effect.getComputedTiming().progress : null;
+      if (t === null || t === undefined || !fx.box.isConnected) { fx.finish(); return; }
+      var v = Math.round(fx.from + (fx.to - fx.from) * t);
+      if (v !== fx.value) { fx.value = v; fx.count.textContent = fx.dollar + commas(v); }
+    });
+    if (Object.keys(rolls).length) rollFrame = window.requestAnimationFrame(rollTick);
+  }
+  /* node holds one amount as plain text, already finished. key names the place, so the amount can be followed
+     from one drawing of the page to the next even when the node itself is made again. */
+  function rollTo(key, node, ms) {
+    var live = rolls[key], from = null;
+    if (live) { from = live.value; live.finish(); }
+    var text = node ? node.textContent : null, before = rollMemo[key];
+    if (text === null) { delete rollMemo[key]; return; }
+    rollMemo[key] = text;
+    if (from === null && before !== undefined && before !== text) { var was = rollParse(before); if (was) from = was.n; }
+    var now = rollParse(text);
+    if (!motionOn || printing || from === null || !now || now.n === from || !node.animate) return;
+    if (node.childNodes.length !== 1 || node.firstChild.nodeType !== 3 || !node.getClientRects().length) return;
+    var end = /^(right|end)$/.test(window.getComputedStyle(node).textAlign);
+    var count = el('span', { text: now.dollar + commas(from) });
+    var over = el('span', { class: 'roll' + (end ? ' roll--end' : ''), 'aria-hidden': 'true' }, count);
+    var final = el('span', { class: 'rollbox__final', text: now.dollar + commas(now.n) });
+    var box = el('span', { class: 'rollbox' }, end ? [final, over] : [over, final]);
+    fill(node, [now.pre, box, now.post]);
+    /* The animation is the clock, eased by the page's one curve. It changes nothing by itself: the count is the effect. */
+    var fx = { key: key, box: box, count: count, dollar: now.dollar, from: from, to: now.n, value: from,
+      anim: over.animate([{ opacity: 1 }, { opacity: 1 }], { duration: ms || MS.slow, easing: EASE }) };
+    fx.finish = function () {
+      if (rolls[key] === fx) delete rolls[key];
+      dropEffect(fx);
+      try { fx.anim.cancel(); } catch (e) { /* already over */ }
+      if (box.parentNode === node) node.textContent = text;
+    };
+    rolls[key] = fx;
+    effects.push(fx);
+    if (!rollFrame) rollFrame = window.requestAnimationFrame(rollTick);
+  }
+  /* The first screen and the summary: the big figure, the Stay and Leave card amounts and the five summary amounts. */
+  var ROLL_FIRST = [['hero', '#hero-num'], ['stay', '#path-stay-body .path__big b'], ['leave', '#path-leave-body .path__big b'], ['strip-pension', '#strip-pension'],
+    ['strip-ss', '#strip-ss'], ['strip-savings', '#strip-savings'], ['strip-want', '#strip-want'], ['strip-left', '#strip-left']];
+  function rollList(list) { list.forEach(function (x) { rollTo(x[0], document.querySelector(x[1])); }); }
+  /* Called after every drawing of the page. */
+  function motionAfterRender() {
+    rollList(ROLL_FIRST);
+  }
+  /* A different plan altogether (a file opened, New, the example brought back): end everything and forget the old
+     amounts, so the new plan is simply shown and nothing counts from one teacher's number to another's. */
+  function motionReset() {
+    finishMotion();
+    rollMemo = {};
+  }
   function wireMotion() {
     readTokens();
     setMotion(motionOn);
@@ -4539,6 +4614,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     renderStep3();
     renderPrintNumbers();
     drawCharts();
+    motionAfterRender();
     announce();
   }
   function init() {
@@ -4560,6 +4636,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       if (t.closest('[data-show-example]')) {
         guard('Showing the example', function () {
           state.data = clone(EXAMPLE); state.isExample = true; state.dirty = false; stopAt = null; claimAt = null;
+          motionReset();
           setStatus('The example is showing again.');
           render(); syncAllInputs();
         });
