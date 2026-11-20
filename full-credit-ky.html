@@ -625,6 +625,8 @@ p, li, dd { text-wrap: pretty; }
 #years-play { flex-direction: column; gap: 0; }
 #years-play::after { content: "Play The Years"; height: 0; overflow: hidden; visibility: hidden; }
 .years__plot { position: relative; margin-top: 10px; padding-bottom: 30px; }
+/* One line under the tracks on what the marker's amounts are, set like the comparison's other small lines. */
+.years__cap { font-size: 14.5px; line-height: 1.45; color: var(--muted); max-width: 46em; }
 .ytrack + .ytrack { margin-top: 14px; }
 .ytrack__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 14px; line-height: 1.4; }
 .ytrack__name { font-weight: 600; }
@@ -1384,6 +1386,7 @@ main { position: relative; }
                   <div class="ytrack__plot"><div id="years-svg-leave"></div><div class="years__mark" aria-hidden="true"><b class="years__tab" id="years-tab"></b></div></div>
                 </div>
               </div>
+              <p class="years__cap" id="years-cap">The marker shows one month at that age. The sentence above adds up every month through 85.</p>
             </section>
             <!-- The whole table, closed until asked for. It prints open. -->
             <details class="evenall" id="even-all">

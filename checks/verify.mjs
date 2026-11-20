@@ -109,6 +109,7 @@
 //      at the stop age with each path's total from calc.js. The button runs it from there to 85 in about six seconds,
 //      once, then reads Replay. Arrow keys and dragging move it, and take over from a run. With motion off the marker
 //      rests at the stop age too and the button puts it at 85. It is hidden with the comparison and fits 320 and 390 wide.
+//      Under the tracks one caption says what the marker's amounts are.
 //      The label gets written: as the page opens the name is shown from left to right and the rule under the text is
 //      drawn, once, in under a second, with the name itself never moving. Afterwards the label is the plain one.
 //      The Saved stamp: after a save the word Saved is pressed on just under the Save button, fixed to the window,
@@ -3768,6 +3769,10 @@ try {
       check('play the years: the block is in the comparison card between the two boxes and See Every Number, headed "Play The Years", with a track each for Stay Teaching and Leave Teaching',
         still.shown && still.inCard && still.after === 'even__gives' && still.before === 'even-all' && still.title === 'Play The Years' && still.titleTag === 'H4' && same(still.heads, ['Stay Teaching', 'Leave Teaching']) && still.button === 'Play The Years',
         JSON.stringify({ ...still, stay: 0, leave: 0 }));
+      const cap = await yp.evaluate(() => { const c = document.getElementById('years-cap'), r = c.getBoundingClientRect(), tab = document.getElementById('years-tab').getBoundingClientRect(), plot = document.getElementById('years-plot').getBoundingClientRect();
+        return { text: c.textContent, tag: c.tagName, last: c === document.getElementById('years').lastElementChild, afterPlot: c.previousElementSibling.id, belowTab: r.top >= tab.bottom - 0.5, belowPlot: r.top >= plot.bottom - 0.5, shown: r.width > 0 && r.height > 0 }; });
+      check('play the years: under the tracks, clear of the marker\'s tab, one caption reads "The marker shows one month at that age. The sentence above adds up every month through 85."',
+        cap.text === 'The marker shows one month at that age. The sentence above adds up every month through 85.' && cap.tag === 'P' && cap.last && cap.afterPlot === 'years-plot' && cap.belowTab && cap.belowPlot && cap.shown, JSON.stringify(cap));
       check(`play the years: each track runs from the stop age in the box, ${stop}, to 85, with a tick for every age`,
         still.min === String(stop) && still.max === '85' && still.stay.ticks === 85 - stop + 1 && still.leave.ticks === 85 - stop + 1 && still.stay.label.startsWith(`Stay Teaching, ages ${stop} to 85: `), JSON.stringify([still.min, still.max, still.stay.ticks, still.stay.label]));
       check('play the years: every band is named in words above it, and starts at the age calc.js starts that check, on both tracks',
