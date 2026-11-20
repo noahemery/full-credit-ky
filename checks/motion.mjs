@@ -362,6 +362,39 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
     } catch (err) { check('step 3 rolls: ran to the end', false, err.stack || err); }
   }
 
+  if (want(16)) {
+    try {
+      const on = await openAt(browser, MOTION_URL), off = await openAt(browser, QUIET_URL);
+      await front(on);
+      // Nothing is hidden to wait its turn: every card is fully shown as the page opens, in view or not.
+      const atOpen = await on.evaluate(() => { const cards = [...document.querySelectorAll('#step-1 .card, #step-1 .chart')].filter((c) => c.getClientRects().length); return { cards: cards.length, below: cards.filter((c) => c.getBoundingClientRect().top > innerHeight).length,
+        faint: cards.filter((c) => getComputedStyle(c).opacity !== '1' || getComputedStyle(c).transform !== 'none').length }; });
+      // Scroll down a screen at a time and note each card that fades up.
+      const seen = await on.evaluate(() => new Promise((done) => {
+        const played = new Set(), bad = [];
+        let y = 0, n = 0;
+        const tick = () => {
+          for (const a of document.getAnimations()) { const t = a.effect.target; if (t.matches && t.matches('.card, .chart') && !a.effect.pseudoElement) { played.add(t.id || t.getAttribute('aria-labelledby') || t.className);
+            const props = [...new Set(a.effect.getKeyframes().flatMap((k) => Object.keys(k)))].filter((k) => !['offset', 'computedOffset', 'easing', 'composite'].includes(k)).sort().join('+');
+            if (props !== 'opacity+transform' || a.effect.getComputedTiming().iterations !== 1) bad.push(props); } }
+          if (++n % 12 === 0) { y += Math.round(innerHeight * 0.6); window.scrollTo(0, y); }
+          if (y < document.documentElement.scrollHeight && n < 600) requestAnimationFrame(tick); else done({ played: [...played], bad, frames: n });
+        };
+        requestAnimationFrame(tick);
+      }));
+      await motionSettled(on);
+      const again = await on.evaluate(() => new Promise((done) => { window.scrollTo(0, 0); let n = 0, any = 0; const tick = () => { any += document.getAnimations().filter((a) => a.effect.target.matches && a.effect.target.matches('.card, .chart') && !a.effect.pseudoElement).length;
+        if (++n % 10 === 0) window.scrollBy(0, innerHeight); if (n < 80) requestAnimationFrame(tick); else done(any); }; requestAnimationFrame(tick); }));
+      await front(off);
+      const offSeen = await off.evaluate(() => new Promise((done) => { let n = 0, any = 0; const tick = () => { any += document.getAnimations().length; if (++n % 10 === 0) window.scrollBy(0, innerHeight); if (n < 80) requestAnimationFrame(tick); else done(any); }; requestAnimationFrame(tick); }));
+      check(`first reveal: as the page opens all ${atOpen.cards} cards of Step 1 are fully shown, the ${atOpen.below} below the first screen too: none is hidden to wait its turn`, atOpen.cards >= 5 && atOpen.below >= 3 && atOpen.faint === 0, JSON.stringify(atOpen));
+      check(`first reveal: scrolling down, ${seen.played.length} cards below the first screen fade up a few pixels as they arrive, each once, by opacity and transform only. Scrolling back over them plays nothing, and with motion off nothing plays`,
+        seen.played.length >= 3 && seen.bad.length === 0 && again === 0 && offSeen === 0, JSON.stringify({ seen, again, offSeen }));
+      check('first reveal: no page errors', on.errors.length + off.errors.length === 0, on.errors.concat(off.errors).join('\n'));
+      await on.close(); await off.close();
+    } catch (err) { check('first reveal: ran to the end', false, err.stack || err); }
+  }
+
   // ---- 18. Parity across teachers ----
   if (want(18)) {
     try {

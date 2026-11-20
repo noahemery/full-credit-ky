@@ -5044,7 +5044,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
      pension chart's bars from their foot, an income bar from the left one source after another with the hatched
      Left To Plan For part last, and the credits bar from the left. Each bar does this once. A bar is never
      hidden to wait for this: it is drawn whole, and the effect starts as its box reaches the window's edge. */
-  var seenOnce = {}, viewWatch = null, viewJobs = null;
+  var seenOnce = {}, viewWatch = null, viewJobs = null, cardWatch = null, cardJobs = null;
   function fillBars(host) {
     Array.prototype.forEach.call(host.querySelectorAll('path.col'), function (bar, i) {
       play(bar, [{ transform: 'scaleY(0)' }, { transform: 'scaleY(1)' }], MS.slow, { delay: i * 8 });
@@ -5177,6 +5177,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     if (host && seenOnce['s1-tally'] && tallyWas !== null && n > tallyWas && host.getClientRects().length) drawTally(host, tallyWas);
     tallyWas = n;
   }
+  /* ---- First reveal ----
+     A card below the first screen fades up a few pixels the first time it is scrolled to. It is never hidden to
+     wait for that: every card is drawn whole from the start, so there is nothing to show "anyway" if the browser's
+     observer were slow or missing. The effect starts when the card's top is within 48px of the window's lower edge,
+     so the card comes into view already part way through it. A card that is in view when its step opens does not play. */
+  function revealCard(card) { play(card, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'translateY(0)' }], MS.slow); }
   /* Things that play once, the first time they are in view while their step is open. Nothing is hidden to wait for
      its turn: each is drawn whole, and its effect starts as its box reaches the window's edge. Seeing one with
      motion off counts as seeing it, so it does not play later. */
@@ -5190,9 +5196,27 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     }
     Array.prototype.forEach.call(sec.querySelectorAll('.cov__bar'), function (n, i) { jobs.push(['s' + state.step + '-cov-' + i, n, fillBars]); });
     Array.prototype.forEach.call(sec.querySelectorAll('.meter svg'), function (n, i) { jobs.push(['s' + state.step + '-meter-' + i, n, fillBars]); });
+    Array.prototype.forEach.call(sec.querySelectorAll('.card, .chart'), function (n, i) { jobs.push(['s' + state.step + '-card-' + i, n, revealCard, true]); });
     jobs = jobs.filter(function (j) { return !seenOnce[j[0]]; });
+    if (cardWatch) cardWatch.disconnect();
     if (!jobs.length) return;
     viewJobs = new Map();
+    /* The cards have a watcher and a list of their own: a card can also be something else that plays once, as How
+       This Pension Is Figured is. A card already in view the first time it is looked at is counted as seen and left alone. */
+    cardJobs = new Map();
+    cardWatch = cardWatch || new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        var job = cardJobs.get(en.target);
+        if (!job) return;
+        var first = !job.looked;
+        job.looked = true;
+        if (!en.isIntersecting) return;
+        cardWatch.unobserve(en.target);
+        if (seenOnce[job[0]]) return;
+        seenOnce[job[0]] = true;
+        if (!first) job[2](en.target);
+      });
+    }, { rootMargin: '0px 0px 48px 0px' });
     viewWatch = viewWatch || new IntersectionObserver(function (entries) {
       entries.forEach(function (en) {
         var job = viewJobs.get(en.target);
@@ -5203,7 +5227,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
         job[2](en.target);
       });
     });
-    jobs.forEach(function (j) { viewJobs.set(j[1], j); viewWatch.observe(j[1]); });
+    jobs.forEach(function (j) { if (j[3]) { cardJobs.set(j[1], j); cardWatch.observe(j[1]); } else { viewJobs.set(j[1], j); viewWatch.observe(j[1]); } });
   }
   /* Called after every drawing of the page. */
   function motionAfterRender() {
