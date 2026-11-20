@@ -321,6 +321,59 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
       await on.close(); await off.close();
     } catch (err) { check('stress: ran to the end', false, err.stack || err); }
   }
+
+  // ---- 21. Play The Years numbers ----
+  // For each teacher, at the first, the opening and the last stop age and at each Social Security age in the picker,
+  // the marker is put on every age from the stop age to 85. Each track's total must be calc.js's at(age) for that
+  // path, worked out here in Node. The totals at the same-age row's age and at 85 must be the table's figures.
+  if (want(21)) {
+    try {
+      const page = await openAt(browser, MOTION_URL);
+      for (const plan of PLANS) {
+        await loadPlan(page, tmp, plan);
+        await goStep(page, 2);
+        const shown = await page.evaluate(() => !document.getElementById('s2-even').hidden);
+        if (plan.key === 'blank') {
+          const blank = await page.evaluate(() => ({ years: document.getElementById('years').getClientRects().length, sums: document.getElementById('years-sum-stay').textContent + document.getElementById('years-sum-leave').textContent }));
+          check(`play the years numbers, ${plan.name}: there is no comparison, so the block is hidden`, !shown && blank.years === 0, JSON.stringify(blank));
+          continue;
+        }
+        const w = workOut(plan.data), wrong = [];
+        let cases = 0, totals = 0;
+        const box = await page.evaluate(() => ({ min: Number(document.getElementById('f-stopAt').min), max: Number(document.getElementById('f-stopAt').max), open: Number(document.getElementById('f-stopAt').value), claims: [...document.querySelectorAll('#claim-seg input')].map((r) => Number(r.value)) }));
+        for (const stop of [...new Set([box.min, box.open, box.max])]) {
+          for (const claim of box.claims) {
+            const seen = await page.evaluate((stop, claim) => {
+              const f = document.getElementById('f-stopAt'), fire = (el, type) => el.dispatchEvent(new Event(type, { bubbles: true }));
+              f.value = String(stop); fire(f, 'input'); fire(f, 'change');
+              document.querySelector(`#claim-seg input[value="${claim}"]`).click();
+              const slider = document.getElementById('years-age'), rows = {}, out = { stop: Number(slider.min), ages: [], table: {} };
+              for (let age = Number(slider.min); age <= 85; age++) { slider.value = String(age); fire(slider, 'input');
+                out.ages.push([age, document.getElementById('years-tab').textContent, document.getElementById('years-sum-stay').textContent, document.getElementById('years-sum-leave').textContent, document.getElementById('years-say-stay').textContent, document.getElementById('years-say-leave').textContent]); }
+              for (const row of document.querySelectorAll('#even-grid .even__row')) { const label = row.querySelector('.even__label'), m = label && /^Each month at (\d+)/.exec(label.textContent); if (m) out.table[m[1]] = [...row.querySelectorAll('.even__amt b')].map((b) => (b.querySelector('.rollbox__final') || b).textContent); }   // the amount itself, not a count passing over it
+              return out;
+            }, stop, claim);
+            const e = pathsAt(w.s, stop, claim), at = Math.max(e.stay.allAge, e.leave.allAge);
+            cases++;
+            if (seen.stop !== stop || seen.ages.length !== 85 - stop + 1) wrong.push(`stop ${stop}, Social Security at ${claim}: the track runs from ${seen.stop} with ${seen.ages.length} ages`);
+            for (const [age, tab, stay, leave, sayStay, sayLeave] of seen.ages) {
+              totals += 2;
+              const want = [usd(e.stay.at(age).total), usd(e.leave.at(age).total)];
+              if (tab !== String(age) || stay !== want[0] || leave !== want[1] || sayStay !== want[0] || sayLeave !== want[1]) wrong.push(`stop ${stop}, Social Security at ${claim}, age ${age}: the tracks say ${stay} and ${leave}, calc.js says ${want.join(' and ')}`);
+            }
+            for (const age of [at, 85]) {
+              const row = seen.table[String(age)], track = seen.ages.find((x) => x[0] === age);
+              if (!row || !track || row[0] !== track[2] || row[1] !== track[3]) wrong.push(`stop ${stop}, Social Security at ${claim}: the table's row at ${age} says ${row}, the tracks say ${track && track.slice(2, 4)}`);
+            }
+          }
+        }
+        check(`play the years numbers, ${plan.name}: at ${cases} pairs of stop age and Social Security age, all ${totals} track totals are calc.js's at(age), and the totals at the same-age row's age and at 85 are the figures in See Every Number`,
+          shown && wrong.length === 0 && cases >= 3 && totals > 100, wrong.slice(0, 6).join('\n'));
+      }
+      check('play the years numbers: no page errors', page.errors.length === 0, page.errors.join('\n'));
+      await page.close();
+    } catch (err) { check('play the years numbers: ran to the end', false, err.stack || err); }
+  }
 }
 
 // ---- run alone ----

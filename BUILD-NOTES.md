@@ -46,6 +46,8 @@ Phase C was done before Phase B, because the brief ranks it higher and its check
 
 - **Item 20, stress.** 200 changes, three to a frame, drawn from a fixed seed so a failure can be repeated: about 80 to 90 ruler moves, 40 to 50 stop ages, 40 Social Security picks and 25 to 35 Stay or Leave switches. It is run once with Step 1 showing and once with Step 2 showing, with up to about 240 effects in flight at once. The same list is done to a motion-off page. Once the motion page settles, all three steps read the same on both, the saved numbers, the ruler, the stop age, the picker and the Play The Years marker agree, and no count or copy is left on the page. Nothing needed fixing.
 
+- **Item 21, Play The Years numbers.** For each teacher, at the first, the opening and the last stop age the box allows and at each Social Security age in the picker (nine pairs a teacher), the marker is put on every age from the stop age to 85. Both track totals, and the copies a screen reader is given, must be `evalPlan(...).at(age).total` for that path, worked out in Node from `calc.js` with Stay's account left in TRS. That is 2,502 totals over four teachers, and all agree. The totals at the same-age row's age and at 85 are the figures in See Every Number. The blank plan has no comparison, so the block is hidden. Nothing needed fixing.
+
 **Final Review And Its Fixes, November 20**
 
 What was asked, first: a read-only final review. Run the two reviewer agents (a judge and a Kentucky teacher) on the page as it stood at `740d223`, and report the pass/fail gate rule by rule, the judge's scores beside the first review's 24 of 30, ranked findings, anything that looks factually wrong, and what could not be checked. Nothing was edited in that step.
