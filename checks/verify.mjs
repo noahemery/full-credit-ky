@@ -71,6 +71,7 @@
 //      never tips it toward leaving.
 //  24. Fixes from the final review. On a phone the summary shows the line under Left To Plan For (the amount at the
 //      other ages checked), with the two amounts in that row level.
+//      The Leave plan card says why its target is higher when the new job pays more than teaching, and only then.
 
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -3211,6 +3212,39 @@ try {
         b.note.shown && b.note.text === others(w.B) && /^\$[\d,]+ at \d+$/.test(b.note.text) && Math.abs(b.want.top - b.left.top) <= 1 && b.sideways <= 0, JSON.stringify(b));
       await page.close();
     }
+    // The rest of the fixes, on a laptop page, each from a plan opened as a file.
+    const page = await openPage(browser);
+    const EXAMPLE = (await snapshot(page)).data;
+    const loadPlan = async (name, data) => {
+      const file = path.join(tmp, name + '.json');
+      fs.writeFileSync(file, JSON.stringify({ app: 'full-credit-ky', version: 1, savedAt: '2026-11-01T12:00:00.000Z', isExample: false, data }, null, 2));
+      await openFile(page, file);
+      await page.waitFor((want) => JSON.stringify(window.fullCreditKY.snapshot().data) === want, { timeout: 4000 }, JSON.stringify(data)).catch(() => {});
+      await settle(page);
+      return workOut(data);
+    };
+    const planCards = async () => {
+      await page.click('.stepbtn[data-step="2"]');
+      await settle(page);
+      return page.evaluate(() => [1, 2].map((i) => { const n = document.querySelector(`#s2-plans > section:nth-child(${i})`); return n ? n.textContent.replace(/\s+/g, ' ').trim() : ''; }));
+    };
+
+    // The Leave card's target is higher when the new job pays more than teaching. The card says so, with both targets.
+    {
+      const HIGHER = /The target is higher here because the new job pays more: (\$[\d,]+), not (\$[\d,]+)\./;
+      const w = await loadPlan('target-example', EXAMPLE), [stay, leave] = await planCards(), said = leave.match(HIGHER) || [];
+      check('final review, the Leave plan card: with a new job at $62,000 beside $52,000 of teaching pay it says "The target is higher here because the new job pays more: $4,133, not $3,467.", right after what the target is 80% of',
+        said[1] === usd(w.B.target) && said[2] === usd(w.A.target) && w.B.target > w.A.target
+        && leave.includes('80% of $62,000 a year. The target is higher here because the new job pays more: $4,133, not $3,467.') && !HIGHER.test(stay), leave.slice(-700));
+      const quiet = [];
+      for (const [name, change] of [['a new job that pays less', { nextPayB: 40000 }], ['a new job at the same pay', { nextPayB: 52000 }], ['no new job', { nextPayB: 0 }]]) {
+        const w2 = await loadPlan('target-quiet', { ...EXAMPLE, ...change }), [, card] = await planCards();
+        if (HIGHER.test(card) || w2.B.target > w2.A.target + 0.5) quiet.push(`${name}: ${card.match(HIGHER) ? card.match(HIGHER)[0] : 'targets ' + usd(w2.B.target) + ' and ' + usd(w2.A.target)}`);
+      }
+      check('final review, the Leave plan card: with a new job that pays less, the same, or no new job, the targets are not higher and the card does not say so', quiet.length === 0, quiet.join('\n'));
+    }
+    check('final review: no page errors', page.errors.length === 0, page.errors.join('\n'));
+    await page.close();
   } catch (err) { check('final review: ran to the end', false, err.stack || err); }
 } finally {
   await browser.close();

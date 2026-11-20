@@ -3692,7 +3692,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     ];
     if (e.hasNext) rows.push(fact(which === 'A' ? 'Work after teaching' : 'New work', usdRound(e.nextPay) + ' a year', 'Until age ' + e.stopAge + '.'));
     else if (which === 'B') rows.push(fact('New work', 'None', 'This plan treats leaving at ' + e.sepAge + ' as the end of paid work.'));
-    rows.push(fact('Target', usd(e.target) + ' a month', pctText(D.s.targetPct, 2) + '% of ' + usdRound(e.basePay) + ' a year.'));
+    /* The target follows pay, so a new job that pays more than teaching raises it. Say so on the Leave card, or the
+       higher target reads as leaving falling further from it. Only when the new job's pay is what sets the target. */
+    var stayTarget = D.A.target, newJobSets = which === 'B' && e.hasNext && e.nextPay >= e.basePay - 0.005 && usd(e.target) !== usd(stayTarget) && e.target > stayTarget;
+    rows.push(fact('Target', usd(e.target) + ' a month', pctText(D.s.targetPct, 2) + '% of ' + usdRound(e.basePay) + ' a year.' +
+      (newJobSets ? ' The target is higher here because the new job pays more: ' + usd(e.target) + ', not ' + usd(stayTarget) + '.' : '')));
     return el('section', { class: 'card plan' + (on ? ' is-on' : ''), 'aria-labelledby': 'plan-' + which + '-title' }, [
       head,
       el('dl', { class: 'facts' }, rows),
