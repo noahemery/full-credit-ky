@@ -2770,6 +2770,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     if (body) body.scrollTop = 0;
     var h = dlg.querySelector('h2');
     if (h) h.focus();
+    fadeDialog(dlg);
   }
   function closeDialog(id) {
     var dlg = $(id);
@@ -5044,6 +5045,25 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       if (i) play(row, [{ opacity: 1, transform: 'scaleX(0)' }, { opacity: 1, transform: 'scaleX(1)', offset: 0.6 }, { opacity: 0, transform: 'scaleX(1)' }], MS.slow, { delay: i * gap, pseudoElement: '::before' });
     });
   }
+  /* ---- Dialogs and disclosures ----
+     About and Rules And Sources fade in with the dimmed page behind them. See Every Number, Table View and Your
+     Numbers fade their contents in when the reader opens them. Opening one from the script (for printing, or to
+     follow the width of the window) does not. */
+  function fadeDialog(dlg) {
+    if (!dlg || (dlg.id !== 'dlg-about' && dlg.id !== 'dlg-rules')) return;
+    play(dlg, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'translateY(0)' }], MS.mid);
+    try { play(dlg, [{ opacity: 0 }, { opacity: 1 }], MS.mid, { pseudoElement: '::backdrop' }); } catch (e) { /* no backdrop to fade in this browser */ }
+  }
+  function wireDisclosures() {
+    document.addEventListener('click', function (e) {
+      var sm = e.target && e.target.closest ? e.target.closest('summary') : null, box = sm ? sm.parentNode : null;
+      if (!box || !box.matches || !box.matches('details.evenall, details.tview, details.numbers')) return;
+      /* The browser opens the box after this click. Look on the next frame, before it is drawn open. */
+      window.requestAnimationFrame(function () {
+        if (box.open) Array.prototype.forEach.call(box.children, function (c) { if (c !== sm) fadeIn(c); });
+      });
+    });
+  }
   /* ---- Step indicator ----
      The ink fill of the active step tab slides from the tab that was active to the one just picked. */
   function slideStepMark(from, to) {
@@ -5160,6 +5180,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     var onLess = function () { if (less.matches) setMotion(false); };
     if (less && less.addEventListener) less.addEventListener('change', onLess);
     else if (less && less.addListener) less.addListener(onLess);
+    wireDisclosures();
     /* Paper shows every effect finished. */
     window.addEventListener('beforeprint', finishMotion);
     /* The label is written by the style sheet as the page opens. Mark it written when the rule has been drawn, or

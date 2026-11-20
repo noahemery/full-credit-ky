@@ -248,6 +248,53 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
     } catch (err) { check('step tabs: ran to the end', false, err.stack || err); }
   }
 
+  if (want(13)) {
+    try {
+      const on = await openAt(browser, MOTION_URL), off = await openAt(browser, QUIET_URL);
+      await front(on);
+      const seenDialogs = {};
+      for (const id of ['dlg-about', 'dlg-rules']) {
+        await on.evaluate((id) => document.querySelector(`.foot [data-open="${id}"]`).click(), id);
+        await frames(on, 2);
+        seenDialogs[id] = await animating(on, '#' + id);
+        await motionSettled(on);
+        seenDialogs[id + ' open'] = await on.evaluate((id) => document.getElementById(id).open && getComputedStyle(document.getElementById(id)).opacity === '1', id);
+        await on.evaluate((id) => document.querySelector(`#${id} [data-close]`).click(), id);
+      }
+      check('dialogs: About and Rules And Sources fade in with the dimmed page behind them, each once, moving and fading only, and end fully shown',
+        ['dlg-about', 'dlg-rules'].every((id) => onlyMoves(seenDialogs[id]) && seenDialogs[id].some((a) => a.pseudo === '::backdrop') && seenDialogs[id].some((a) => a.pseudo === '') && seenDialogs[id + ' open']), JSON.stringify(seenDialogs));
+      // The three kinds of box that open: a real click on the summary, then a look at what is fading.
+      await on.setViewport({ width: 900, height: 800 });   // under 1080 wide Your Numbers can be folded
+      await settle(on);
+      const opens = {};
+      for (const [name, sel, prep] of [['Table View', '#c1 details.tview', null], ['Your Numbers', '#s1-numbers', null], ['See Every Number', '#even-all', 2]]) {
+        if (prep) await goStep(on, prep);
+        await motionSettled(on);
+        await on.evaluate((sel) => { const d = document.querySelector(sel); if (d.open) d.open = false; d.scrollIntoView({ block: 'center' }); }, sel);
+        await frames(on, 2);
+        await on.click(sel + ' > summary');
+        await frames(on, 2);
+        opens[name] = { open: await on.evaluate((sel) => document.querySelector(sel).open, sel), fading: await animating(on, sel + ' > *:not(summary)') };
+        await motionSettled(on);
+      }
+      await on.evaluate(() => { const d = document.querySelector('#even-all'); d.open = false; d.open = true; });
+      await frames(on, 2);
+      const byScript = await animating(on, '#even-all > *');
+      check('disclosures: opening Table View, Your Numbers or See Every Number by its heading fades its contents in, once, by opacity only. Opening one from the script does not',
+        Object.values(opens).every((o) => o.open && onlyMoves(o.fading) && o.fading.every((a) => a.props === 'opacity')) && byScript.length === 0, JSON.stringify({ opens, byScript }));
+      await front(off);
+      await off.evaluate(() => document.querySelector('.foot [data-open="dlg-about"]').click());
+      await frames(off, 2);
+      const offDialog = await off.evaluate(() => document.getAnimations().length);
+      await off.evaluate(() => { document.querySelector('#dlg-about [data-close]').click(); });
+      await off.click('#c1 details.tview > summary');
+      await frames(off, 2);
+      check('dialogs and disclosures: with motion off they open at once', offDialog === 0 && (await off.evaluate(() => document.getAnimations().length)) === 0, String(offDialog));
+      check('dialogs and disclosures: no page errors', on.errors.length + off.errors.length === 0, on.errors.concat(off.errors).join('\n'));
+      await on.close(); await off.close();
+    } catch (err) { check('dialogs and disclosures: ran to the end', false, err.stack || err); }
+  }
+
   // ---- 18. Parity across teachers ----
   if (want(18)) {
     try {
