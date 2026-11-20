@@ -77,6 +77,9 @@
 //      is a different plan; with Stay picked it still reads "Teach until {age}".
 //      Work After Teaching says "Working longer at the same pay does not change it." when no later age lowers the
 //      amount, and keeps "Working until {age} narrows it" when one does.
+//      The account cards call the 12% bracket and the 6% return starting guesses from Your Numbers until the teacher
+//      changes them, the rollover income line ends "Not guaranteed.", the cash card says state income tax may also
+//      apply, and the heads-up says a refund owes income tax, plus the penalty unless you leave at 55 or later.
 
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -3289,6 +3292,35 @@ try {
       const wEx = await loadPlan('work-narrows', { ...EXAMPLE, plan: 'B' }), saidEx = await workWay();
       check('final review, Work After Teaching: when a later age does lower the amount it still says "Working until 75 narrows it", with the lower amount from calc.js',
         Math.round(lowest(wEx)) < Math.round(worst(wEx.B)) && saidEx.includes(`Working until 75 narrows itTo ${usd(lowest(wEx))} a month. It does not cover all of it.`) && !/does not change it/.test(saidEx), saidEx);
+    }
+    // The account cards: the page's own starting guesses are called that, and the tax sentence puts income tax first.
+    {
+      const account = async () => {
+        await page.click('.stepbtn[data-step="2"]');
+        await settle(page);
+        return page.evaluate(() => { const t = (id) => document.getElementById(id).textContent.replace(/\s+/g, ' ').trim();
+          return { rollover: t('acct-rollover-text'), cash: t('acct-cash-text'), notes: t('s2-account-notes'), rules: document.getElementById('dlg-rules').textContent.replace(/\s+/g, ' ') }; });
+      };
+      const PENALTY = 'A refund owes income tax, plus a 10% federal penalty unless you leave in or after the year you turn 55. A direct rollover avoids both for now.';
+      const w = await loadPlan('acct-words', { ...EXAMPLE, acctChoice: 'cash', plan: 'B' }), eRoll = TG.evalPlan({ ...w.s, acctChoice: 'rollover' }, 'B'), seen = await account();
+      check('final review, the account cards: the rollover line reads "At a 6% yearly return, a starting guess from Your Numbers, it could pay about $488 a month from age 67. Not guaranteed."',
+        seen.rollover === `Into your own retirement account, with no tax now. At a 6% yearly return, a starting guess from Your Numbers, it could pay about ${usd(eRoll.potParts.rollover * 0.04 / 12)} a month from age 67. Not guaranteed.`
+        && seen.rollover.includes('about $488 a month'), seen.rollover);
+      check('final review, the account cards: the cash card calls the 12% bracket a starting guess from Your Numbers and says "State income tax may also apply."',
+        seen.cash === `After about ${usdRound(w.B.cashLost)} goes to the 10% federal penalty and income tax at a 12% bracket, a starting guess from Your Numbers. State income tax may also apply. The page counts it as spent, so it is not in your retirement income.`, seen.cash);
+      check('final review, the account cards: the heads-up says "A refund owes income tax, plus a 10% federal penalty unless you leave in or after the year you turn 55.", and nothing on the page puts the penalty before the tax',
+        seen.notes.includes(PENALTY) && !/penalty plus income tax/.test(seen.notes + seen.rules)
+        && seen.rules.includes('A cash refund owes income tax, plus a 10% federal penalty before age 59 and a half unless you leave in or after the year you turn 55. State income tax may also apply.'), seen.notes);
+      // Under 5 years the other heads-up carries the same sentence.
+      await loadPlan('acct-words-early', { ...EXAMPLE, birthYear: 1999, entryYear: 2022, entryMonth: 1, service: 2, salary: 47000, retireAge: null, leaveIn: 2, acctChoice: 'cash', plan: 'B' });
+      const early = await account();
+      check('final review, the account cards: leaving under 5 years with cash, the heads-up carries the same tax sentence', early.notes.includes(PENALTY), early.notes);
+      // A bracket and a return the teacher typed are theirs, not guesses.
+      await loadPlan('acct-words-own', { ...EXAMPLE, acctChoice: 'cash', plan: 'B', fedBracket: 22, returnPct: 5 });
+      const own = await account();
+      check('final review, the account cards: a bracket and a return the teacher changed are called theirs, not guesses, and the rollover line still ends "Not guaranteed."',
+        own.cash.includes('income tax at your 22% bracket. State income tax may also apply.') && /At your 5% yearly return it could pay about \$[\d,]+ a month from age 67\. Not guaranteed\.$/.test(own.rollover)
+        && !/starting guess/.test(own.cash + own.rollover), `${own.cash}\n${own.rollover}`);
     }
     check('final review: no page errors', page.errors.length === 0, page.errors.join('\n'));
     await page.close();

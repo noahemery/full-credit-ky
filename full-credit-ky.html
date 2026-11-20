@@ -1444,7 +1444,7 @@ dialog[open] { display: flex; flex-direction: column; }
 
     <h3>Taxes</h3>
     <ul>
-      <li>A cash refund before age 59 and a half owes a 10% federal penalty plus income tax, unless you leave in or after the year you turn 55. A direct rollover avoids both for now.</li>
+      <li>A cash refund owes income tax, plus a 10% federal penalty before age 59 and a half unless you leave in or after the year you turn 55. State income tax may also apply. A direct rollover avoids these for now.</li>
       <li>Kentucky taxes TRS pension earned after January 1, 1998 beyond a $31,110 exclusion. Kentucky does not tax Social Security.</li>
     </ul>
 
@@ -3770,21 +3770,25 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     $('acct-rollover-big').textContent = usdRound(eRoll.refundToday) + ' moves with you';
     $('acct-rollover-when').textContent = D.bOpen ? 'Income starts when work stops' : 'Income starts at ' + eRoll.stopAge;
     /* What a rollover could pay depends on when work stops, so it waits until Leave Teaching has its pay. */
+    /* The yearly return and the tax bracket start as the page's own guesses. Until the teacher changes one, the cards
+       say so, and where to change it. What a rollover pays depends on the return, so that line says it is not guaranteed. */
+    var guess = ', a starting guess from Your Numbers';
     $('acct-rollover-text').textContent = 'Into your own retirement account, with no tax now.' + (D.bOpen ? '' : ' ' +
-      (D.d.returnPct !== null ? 'At your ' + pctText(s.returnPct, 2) + '% yearly return' : 'With no yearly return entered') +
-      ' it could pay about ' + usd(rollM) + ' a month from age ' + eRoll.stopAge + '.');
+      (D.d.returnPct === null ? 'With no yearly return entered' : D.d.returnPct === BLANK.returnPct ? 'At a ' + pctText(s.returnPct, 2) + '% yearly return' + guess + ',' : 'At your ' + pctText(s.returnPct, 2) + '% yearly return') +
+      ' it could pay about ' + usd(rollM) + ' a month from age ' + eRoll.stopAge + '. Not guaranteed.');
     $('acct-cash-big').textContent = usdRound(net) + ' to spend';
     $('acct-cash-text').textContent = 'After about ' + usdRound(eCash.cashLost) + ' goes to ' + (eCash.penaltyRate > 0 ? 'the 10% federal penalty and ' : '') +
-      'income tax at your ' + pctText(s.fedBracket, 0) + '% bracket. The page counts it as spent, so it is not in your retirement income.';
+      (D.d.fedBracket === BLANK.fedBracket ? 'income tax at a ' + pctText(s.fedBracket, 0) + '% bracket' + guess : 'income tax at your ' + pctText(s.fedBracket, 0) + '% bracket') +
+      '. State income tax may also apply. The page counts it as spent, so it is not in your retirement income.';
     var notes = [];
     if (vested && effective !== 'leave') {
       var paras = [P(null, 'A refund ends your TRS membership. The pension that would wait for you, about {*amt} a month for life from age {draw}, ends with it.', { amt: usd(p.monthly), draw: p.drawAge })];
-      if (effective === 'cash') paras.push(P(null, 'Taken as cash before age 59 and a half, a refund owes a 10% federal penalty plus income tax, unless you leave in or after the year you turn 55. A direct rollover avoids both for now.'));
+      if (effective === 'cash') paras.push(P(null, 'A refund owes income tax, plus a 10% federal penalty unless you leave in or after the year you turn 55. A direct rollover avoids both for now.'));
       notes.push(cautionBox('Heads-Up: A Refund Cannot Be Undone', paras));
     } else if (!vested) {
       var np = [P(null, 'A refund ends your TRS membership. If you may return to a Kentucky public school within 3 years, you can leave the money in TRS and keep your service credit. Under 5 years, membership ends after more than 3 straight years away. If you come back without having taken a refund, those years are restored.')];
       if (B.forfeitToday >= 0.5) np.push(P(null, 'Under 5 years you give up the 2% your employer added to your supplemental account, about {*amt}. At 5 years it is yours to keep.', { amt: usdRound(B.forfeitToday) }));
-      if (effective === 'cash') np.push(P(null, 'Taken as cash before age 59 and a half, a refund owes a 10% federal penalty plus income tax, unless you leave in or after the year you turn 55. A direct rollover avoids both for now.'));
+      if (effective === 'cash') np.push(P(null, 'A refund owes income tax, plus a 10% federal penalty unless you leave in or after the year you turn 55. A direct rollover avoids both for now.'));
       notes.push(cautionBox(effective === 'cash' ? 'Heads-Up: Cash Cannot Be Undone' : 'Heads-Up: Before You Take A Refund', np));
     }
     notes.push(el('p', { class: 'small muted' }, ['TRS pays a refund no sooner than 60 days after your last day. Ask TRS for the exact amount: ', phone(), '.']));
