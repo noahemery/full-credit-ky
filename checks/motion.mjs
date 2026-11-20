@@ -272,6 +272,55 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
       }
     } catch (err) { check('no layout shift: ran to the end', false, err.stack || err); }
   }
+
+  // ---- 20. Stress ----
+  // 200 things done in quick succession, three to a frame, with motion on: ruler moves, stop ages, Social Security
+  // picks and Stay or Leave switches, drawn from a fixed seed so a failure can be repeated. The same list is then
+  // done to a page with motion off. Once the motion page has settled the two must be the same page.
+  if (want(20)) {
+    try {
+      const on = await openAt(browser, MOTION_URL), off = await openAt(browser, QUIET_URL);
+      const range = await on.evaluate(() => ({ min: Number(document.getElementById('ruler-age').min), max: Number(document.getElementById('ruler-age').max), stopMin: Number(document.getElementById('f-stopAt').min), stopMax: Number(document.getElementById('f-stopAt').max) }));
+      let seed = 20261120;
+      const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+      const pick = (a, b) => a + Math.floor(rnd() * (b - a + 1));
+      const makeList = () => Array.from({ length: 200 }, () => { const k = rnd(); return k < 0.4 ? ['ruler', pick(range.min, range.max)] : k < 0.65 ? ['stop', pick(range.stopMin, range.stopMax)] : k < 0.85 ? ['claim', [62, 67, 70][pick(0, 2)]] : ['plan', rnd() < 0.5 ? 'A' : 'B']; });
+      const run = (p, list) => p.evaluate((list) => new Promise((done) => {
+        const fire = (el) => el.dispatchEvent(new Event('input', { bubbles: true }));
+        const doOne = ([what, v]) => {
+          if (what === 'ruler') { const r = document.getElementById('ruler-age'); r.value = String(v); fire(r); }
+          else if (what === 'stop') { const f = document.getElementById('f-stopAt'); f.value = String(v); fire(f); f.dispatchEvent(new Event('change', { bubbles: true })); }
+          else if (what === 'claim') document.querySelector(`#claim-seg input[value="${v}"]`).click();
+          else { const r = document.querySelector(`input[name="plan-strip"][value="${v}"]`); if (!r.disabled) r.click(); }
+        };
+        let i = 0, most = 0;
+        const frame = () => {
+          for (let k = 0; k < 3 && i < list.length; k++) doOne(list[i++]);
+          most = Math.max(most, document.getAnimations().length + window.fullCreditKY.motion().running);
+          if (i < list.length) requestAnimationFrame(frame); else done(most);
+        };
+        frame();
+      }), list);
+      const state = (p) => p.evaluate(() => ({ snap: window.fullCreditKY.snapshot(), ruler: document.getElementById('ruler-age').value, stop: document.getElementById('f-stopAt').value, claim: (document.querySelector('#claim-seg input:checked') || {}).value,
+        years: document.getElementById('years-age').value + ' ' + document.getElementById('years-tab').textContent + ' ' + document.getElementById('years-play').textContent, overlays: document.querySelectorAll('.roll, .rolltext, .ghost').length }));
+      for (const step of [1, 2]) {
+        const list = makeList(), counts = list.reduce((n, [w]) => ({ ...n, [w]: (n[w] || 0) + 1 }), {});
+        for (const p of [on, off]) { await goStep(p, step); if (step === 2) await p.evaluate(() => { document.getElementById('even-all').open = true; }); }
+        await front(off); await run(off, list); await settle(off);
+        await front(on);
+        const most = await run(on, list);
+        await settle(on); await motionSettled(on);
+        const a = await allText(on), sa = await state(on);
+        await front(off);
+        const b = await allText(off), sb = await state(off);
+        const diffs = textDiffs(a, b);
+        check(`stress, with Step ${step} showing: after 200 quick changes (${counts.ruler} ruler moves, ${counts.stop} stop ages, ${counts.claim} Social Security picks, ${counts.plan} Stay or Leave switches, up to ${most} effects at once) the settled page is the same as with motion off`,
+          diffs.length === 0 && same(sa, sb) && sa.overlays === 0 && most > 0, diffs.slice(0, 3).join('\n') || `${JSON.stringify(sa)}\n${JSON.stringify(sb)}`);
+      }
+      check('stress: no page errors', on.errors.length + off.errors.length === 0, on.errors.concat(off.errors).join('\n'));
+      await on.close(); await off.close();
+    } catch (err) { check('stress: ran to the end', false, err.stack || err); }
+  }
 }
 
 // ---- run alone ----
