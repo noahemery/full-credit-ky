@@ -93,6 +93,8 @@
 //      The number roll: moving the ruler lays a count over the big number, the Stay amount and the summary amounts.
 //      The amount underneath is already the new one, its box keeps its width, a second move starts from the number
 //      then showing, and with motion off no count appears.
+//      The comparison glide: a new Stop Working At age or Social Security age makes the amounts in the table count,
+//      a box line with new words fades in, and the old headline fades out over the new one without taking room.
 
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -135,6 +137,9 @@ async function openMotion(browser, size = { width: 1280, height: 800 }) {
   await motionSettled(page);
   return page;
 }
+// A tab that is not in front gets about one animation frame a second, so an effect is over before it can be watched.
+// Bring the page to the front before reading an effect frame by frame.
+const front = (page) => page._send('Page.bringToFront');
 // The page redraws on the next animation frame after a change. Wait for that before reading what it shows.
 const settle = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true)))));
 // Wait until no effect of the motion layer is in flight: no running animation and none of the page's own, for two frames running.
@@ -3498,6 +3503,7 @@ try {
       requestAnimationFrame(tick);
     }), NUMS, moves, frames);
     const money = (t) => Number(String(t).replace(/[^0-9]/g, ''));
+    await front(page);
     const before = await page.evaluate((sels) => sels.map((sel) => { const el = document.querySelector(sel), r = el.getBoundingClientRect(); return { text: el.textContent, box: [r.left, r.top, r.width, r.height].map((x) => Math.round(x * 100) / 100).join(' ') }; }), NUMS);
     const moves = []; moves[1] = 60; moves[9] = 50;
     const frames = await rollFrames(page, moves, 14);
@@ -3526,6 +3532,56 @@ try {
     const offFrames = await rollFrames(quiet, [, 62], 8);
     check('roll: with motion off no count appears, and the new amount is simply shown', offFrames.every((f) => f.every((x) => x.over === null)) && offFrames[3][0].text === usd(TG.pensionAt(w60.s, 62).monthly),
       JSON.stringify(offFrames.map((f) => f[0])));
+    // The comparison glide, in Step 2 with See Every Number open.
+    {
+      for (const p of [page, quiet]) {
+        await p.click('.stepbtn[data-step="2"]');
+        await p.evaluate(() => { document.getElementById('even-all').open = true; });
+        await settle(p);
+      }
+      await motionSettled(page);
+      const evenText = (p) => p.evaluate(() => ['even-say', 'give-stay', 'give-leave', 'even-grid', 'even-live', 'even-where'].map((id) => document.getElementById(id).textContent.replace(/\s+/g, ' ').trim()));
+      const glide = (p, press) => p.evaluate((press) => new Promise((done) => {
+        const seen = [], q = (s) => document.querySelector(s), box = (el) => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map((x) => Math.round(x * 100) / 100).join(' '); };
+        const key = () => [...document.querySelectorAll('#even-grid .is-key .even__amt b')];
+        const boxes0 = key().map(box).join(' | ');
+        press === 'claim' ? q('#claim-seg input[value="62"]').click() : q('#stop-up').click();
+        let n = 0;
+        const tick = () => {
+          const say = q('#even-say'), ghost = say.querySelector('.ghost'), k = key();
+          seen.push({ counts: k.map((b) => (b.querySelector('.roll') ? b.querySelector('.roll').textContent : null)), under: k.map((b) => (b.querySelector('.rollbox__final') || b).textContent), boxes: k.map(box).join(' | '),
+            ghost: ghost ? { text: ghost.textContent, hidden: ghost.getAttribute('aria-hidden'), pos: getComputedStyle(ghost).position, opacity: Number(getComputedStyle(ghost).opacity) } : null,
+            line: say.querySelector('.even__line') ? Number(getComputedStyle(say.querySelector('.even__line')).opacity) : null, live: q('#even-live').textContent,
+            fading: [...document.querySelectorAll('#give-stay li, #give-leave li, .even__none')].filter((li) => Number(getComputedStyle(li).opacity) < 1).length });
+          if (++n < 8) requestAnimationFrame(tick); else done({ boxes0, seen });
+        };
+        requestAnimationFrame(tick);
+      }), press);
+      const was = await evenText(page);
+      await front(page);
+      const g = await glide(page, 'stop'), f = g.seen[2];
+      await motionSettled(page);
+      await quiet.click('#stop-up');
+      await settle(quiet);
+      const now = await evenText(page), want = await evenText(quiet);
+      const wantTotals = await quiet.evaluate(() => [...document.querySelectorAll('#even-grid .is-key .even__amt b')].map((b) => b.textContent));
+      check('glide: one year later in Stop Working At, the two totals in the table count toward their new amounts, which are already underneath, in boxes that do not change',
+        f.counts.every((c) => c !== null) && same(f.under, wantTotals) && wantTotals.length === 2 && g.seen.slice(1).every((x) => x.boxes === g.seen[1].boxes),
+        JSON.stringify(g.seen.map((x) => [x.counts, x.under])));
+      check('glide: the old headline fades out over the new one as it fades in. The copy is hidden from screen readers, takes no room, and is not in what they are told',
+        !!f.ghost && f.ghost.text === was[0] && f.ghost.hidden === 'true' && f.ghost.pos === 'absolute' && f.ghost.opacity < 1 && f.line !== null && f.line < 1 && f.live.endsWith(want[0]) && !f.live.includes(was[0]),
+        JSON.stringify(f));
+      check('glide: once it ends, the headline, both boxes and the table read the same as with motion off, and the copy of the old headline is gone', same(now, want) && now[0] !== was[0], `${now[0]}\n${want[0]}`);
+      await front(page);
+      const g2 = await glide(page, 'claim');
+      await motionSettled(page);
+      await quiet.click('#claim-seg input[value="62"]');
+      await settle(quiet);
+      const now2 = await evenText(page), want2 = await evenText(quiet);
+      check('glide: picking 62 for Social Security does the same, a box line with new words fades in, and it ends the same as with motion off',
+        g2.seen[2].counts.some((c) => c !== null) && !!g2.seen[2].ghost && g2.seen.some((x) => x.fading > 0) && same(now2, want2) && now2[3] !== now[3], JSON.stringify(g2.seen[2]));
+      for (const p of [page, quiet]) { await p.click('.stepbtn[data-step="1"]'); await settle(p); }
+    }
     check('motion effects: no page errors', page.errors.length === 0 && quiet.errors.length === 0, page.errors.concat(quiet.errors).join('\n'));
     await page.close(); await quiet.close();
   } catch (err) { check('motion effects: ran to the end', false, err.stack || err); }

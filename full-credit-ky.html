@@ -764,7 +764,10 @@ html[data-motion="off"] .btn:hover, html[data-motion="off"] .btn:active { transf
 .rollbox__final { opacity: 0; }
 .roll { display: inline-flex; width: 0; white-space: nowrap; font-variant-numeric: lining-nums tabular-nums; pointer-events: none; }
 .roll--end { justify-content: flex-end; }
-@media print { .roll { display: none; } .rollbox__final { opacity: 1; } }
+/* The old headline of the comparison, fading out over the new one. It lies over the headline's own corner and takes no room. */
+.even__say { position: relative; }
+.ghost { position: absolute; left: 0; top: 0; width: 100%; pointer-events: none; }
+@media print { .roll, .ghost { display: none; } .rollbox__final { opacity: 1; } }
 
 /* ===== High contrast mode ===== */
 @media (forced-colors: active) {
@@ -4067,7 +4070,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     show($('s2-even'), !need);
     show(line, !!need);
     if (line.textContent !== need) line.textContent = need;
-    if (need) { evenShown = null; return; }
+    if (need) { evenShown = null; motionAfterEven(); return; }
     var list = evenList(), study = evenStudy(list, D.s.retireAge), min = study.min, max = study.max;
     /* A typed age is kept while it is in range. One equal to the page's own starting age goes back to following it. */
     if (claimAt !== null && claimAt === D.s.claimAge) claimAt = null;
@@ -4137,6 +4140,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     if (spoken) {
       $('even-live').textContent = 'Social Security starts at ' + claim + '. ' + $('even-say').textContent;
     }
+    motionAfterEven();
   }
   /* The Stop Working At box, its one-year buttons, the link back and the Social Security picker. None of them goes
      through setData: both ages are what-ifs, so they do not mark the plan as changed, end the example or reach the
@@ -4509,62 +4513,142 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     if (!motionOn) finishMotion();
     Array.prototype.forEach.call(document.querySelectorAll('[data-motion-toggle]'), function (b) { b.textContent = motionOn ? 'Pause Motion' : 'Play Motion'; });
   }
+  /* One effect that only moves or fades: a Web Animation with no fill, so when it ends the node is back in the
+     state its styles give it, which is the state the page shows with motion off. Returns null when motion is off. */
+  function play(node, frames, ms, more, done) {
+    if (!motionOn || printing || !node || !node.animate) return null;
+    var o = { duration: ms, easing: EASE, fill: 'backwards' };
+    if (more) Object.keys(more).forEach(function (k) { o[k] = more[k]; });
+    var anim = node.animate(frames, o), over = false;
+    var end = function () { if (over) return; over = true; dropEffect(fx); if (done) done(); };
+    var fx = { finish: function () { try { anim.finish(); } catch (e) { /* already over */ } end(); } };
+    anim.onfinish = anim.oncancel = end;
+    effects.push(fx);
+    return anim;
+  }
+  function fadeIn(node, ms, more) { return play(node, [{ opacity: 0 }, { opacity: 1 }], ms || MS.mid, more); }
+
   /* ---- Numbers that roll ----
      When an amount changes, the page first writes the new amount, as always. Then a copy laid over it counts from
      the amount that was showing to the new one. Both ends are the page's own figures: nothing is worked out here.
-     A change that arrives while a count is running starts from the number then showing, so counts never queue. */
+     A change that arrives while a count is running starts from the number then showing, so counts never queue.
+     Only dollar amounts count. Ages and years are simply shown. */
+  var MONEY = /\$\d[\d,]*/g;
   var rollMemo = {};     // key -> the finished text last seen there
   var rolls = {};        // key -> the count in flight
+  var rollFrom = {};     // key -> where a count that was just stopped had reached, for the count that takes over
   var rollFrame = 0;
-  function rollParse(text) {
-    var m = /^([^\d]*?)(\$?)(\d[\d,]*)([\s\S]*)$/.exec(text || '');
-    return m ? { pre: m[1], dollar: m[2], post: m[4], n: Number(m[3].replace(/,/g, '')) } : null;
+  function moneyIn(text) { return (String(text).match(MONEY) || []).map(function (t) { return Number(t.replace(/[$,]/g, '')); }); }
+  /* The words round the amounts, with every number taken out: two lines of the same shape say the same thing with other figures. */
+  function shapeOf(text) { return String(text).replace(MONEY, '$').replace(/\d+/g, '#'); }
+  /* The one piece of text in a node that may also hold a drawing, such as a color swatch. */
+  function onlyText(node) {
+    var found = null, n = 0;
+    Array.prototype.forEach.call(node.childNodes, function (c) { if (c.nodeType === 3 && c.nodeValue.trim()) { found = c; n++; } else if (c.nodeType === 1 && c.textContent.trim()) n++; });
+    return n === 1 ? found : null;
   }
   function rollTick() {
     rollFrame = 0;
     Object.keys(rolls).forEach(function (key) {
       var fx = rolls[key], t = fx.anim.effect ? fx.anim.effect.getComputedTiming().progress : null;
-      if (t === null || t === undefined || !fx.box.isConnected) { fx.finish(); return; }
-      var v = Math.round(fx.from + (fx.to - fx.from) * t);
-      if (v !== fx.value) { fx.value = v; fx.count.textContent = fx.dollar + commas(v); }
+      if (t === null || t === undefined || !fx.wrap.isConnected) { fx.finish(); return; }
+      fx.to.forEach(function (to, i) {
+        var v = Math.round(fx.from[i] + (to - fx.from[i]) * t);
+        if (v !== fx.values[i]) { fx.values[i] = v; fx.counts[i].textContent = '$' + commas(v); }
+      });
     });
     if (Object.keys(rolls).length) rollFrame = window.requestAnimationFrame(rollTick);
   }
-  /* node holds one amount as plain text, already finished. key names the place, so the amount can be followed
-     from one drawing of the page to the next even when the node itself is made again. */
-  function rollTo(key, node, ms) {
-    var live = rolls[key], from = null;
-    if (live) { from = live.value; live.finish(); }
-    var text = node ? node.textContent : null, before = rollMemo[key];
-    if (text === null) { delete rollMemo[key]; return; }
+  /* node holds text with one or more dollar amounts, already finished. key names the place, so the amounts can be
+     followed from one drawing of the page to the next even when the node itself is made again.
+     Returns 'rolled', or 'changed' when the text is new but cannot count (other words, or no amounts), or 'same'. */
+  function rollTo(key, node, strict, starts) {
+    var from = rollFrom[key] || null, live = !!from;
+    delete rollFrom[key];
+    var tn = node ? onlyText(node) : null, text = node ? (tn ? tn.nodeValue : node.textContent) : null, before = rollMemo[key];
+    if (text === null) { delete rollMemo[key]; return 'same'; }
     rollMemo[key] = text;
-    if (from === null && before !== undefined && before !== text) { var was = rollParse(before); if (was) from = was.n; }
-    var now = rollParse(text);
-    if (!motionOn || printing || from === null || !now || now.n === from || !node.animate) return;
-    if (node.childNodes.length !== 1 || node.firstChild.nodeType !== 3 || !node.getClientRects().length) return;
-    var end = /^(right|end)$/.test(window.getComputedStyle(node).textAlign);
-    var count = el('span', { text: now.dollar + commas(from) });
-    var over = el('span', { class: 'roll' + (end ? ' roll--end' : ''), 'aria-hidden': 'true' }, count);
-    var final = el('span', { class: 'rollbox__final', text: now.dollar + commas(now.n) });
-    var box = el('span', { class: 'rollbox' }, end ? [final, over] : [over, final]);
-    fill(node, [now.pre, box, now.post]);
-    /* The animation is the clock, eased by the page's one curve. It changes nothing by itself: the count is the effect. */
-    var fx = { key: key, box: box, count: count, dollar: now.dollar, from: from, to: now.n, value: from,
-      anim: over.animate([{ opacity: 1 }, { opacity: 1 }], { duration: ms || MS.slow, easing: EASE }) };
-    fx.finish = function () {
-      if (rolls[key] === fx) delete rolls[key];
-      dropEffect(fx);
-      try { fx.anim.cancel(); } catch (e) { /* already over */ }
-      if (box.parentNode === node) node.textContent = text;
-    };
-    rolls[key] = fx;
-    effects.push(fx);
-    if (!rollFrame) rollFrame = window.requestAnimationFrame(rollTick);
+    var changed = before !== undefined && before !== text, to = moneyIn(text), words = !strict || live || !changed || shapeOf(before) === shapeOf(text);
+    if (!from && changed) from = moneyIn(before);
+    var can = from && to.length > 0 && from.length === to.length && words && to.some(function (v, i) { return v !== from[i]; });
+    if (!motionOn || printing || !can || !tn || !node.animate || !node.getClientRects().length) return changed ? 'changed' : 'same';
+    var end = /^(right|end)$/.test(window.getComputedStyle(node).textAlign), counts = [], kids = [], last = 0, i = 0, m;
+    MONEY.lastIndex = 0;
+    while ((m = MONEY.exec(text))) {
+      if (m.index > last) kids.push(text.slice(last, m.index));
+      var count = el('span', { text: '$' + commas(from[i]) });
+      var over = el('span', { class: 'roll' + (end ? ' roll--end' : ''), 'aria-hidden': 'true' }, count);
+      var final = el('span', { class: 'rollbox__final', text: m[0] });
+      kids.push(el('span', { class: 'rollbox' }, end ? [final, over] : [over, final]));
+      counts.push(count);
+      last = MONEY.lastIndex; i++;
+    }
+    if (last < text.length) kids.push(text.slice(last));
+    var wrap = el('span', { class: 'rolltext' }, kids);
+    /* Everything above only reads the page. The change itself waits until every amount in the batch has been read. */
+    starts.push(function () {
+      node.replaceChild(wrap, tn);
+      /* The animation is the clock, eased by the page's one curve. It changes nothing by itself: the count is the effect. */
+      var fx = { wrap: wrap, counts: counts, from: from, to: to, values: from.slice(),
+        anim: wrap.animate([{ opacity: 1 }, { opacity: 1 }], { duration: MS.slow, easing: EASE }) };
+      fx.finish = function () {
+        if (rolls[key] === fx) delete rolls[key];
+        dropEffect(fx);
+        try { fx.anim.cancel(); } catch (e) { /* already over */ }
+        if (wrap.parentNode) wrap.parentNode.replaceChild(document.createTextNode(text), wrap);
+      };
+      rolls[key] = fx;
+      effects.push(fx);
+      if (!rollFrame) rollFrame = window.requestAnimationFrame(rollTick);
+    });
+    return 'rolled';
+  }
+  /* A batch of amounts, as [key, node, strict]: stop the counts in flight, read every node, then change the page.
+     Reading and changing in turn would make the browser lay the page out again for each amount. */
+  function rollMany(items) {
+    items.forEach(function (it) { var live = rolls[it[0]]; if (live) { rollFrom[it[0]] = live.values.slice(); live.finish(); } });
+    var starts = [], out = items.map(function (it) { return rollTo(it[0], it[1], it[2], starts); });
+    starts.forEach(function (fn) { fn(); });
+    return out;
   }
   /* The first screen and the summary: the big figure, the Stay and Leave card amounts and the five summary amounts. */
   var ROLL_FIRST = [['hero', '#hero-num'], ['stay', '#path-stay-body .path__big b'], ['leave', '#path-leave-body .path__big b'], ['strip-pension', '#strip-pension'],
     ['strip-ss', '#strip-ss'], ['strip-savings', '#strip-savings'], ['strip-want', '#strip-want'], ['strip-left', '#strip-left']];
-  function rollList(list) { list.forEach(function (x) { rollTo(x[0], document.querySelector(x[1])); }); }
+  function rollList(list) { rollMany(list.map(function (x) { return [x[0], document.querySelector(x[1]), false]; })); }
+  /* Step 2's comparison, after it is drawn again for a new stop age or Social Security age. The figures in the two
+     boxes and in the table count to their new values. A line whose words changed, not only its figures, fades in.
+     The headline cross-fades: a copy of the old one fades out over the new one as it fades in. The copy is laid over
+     the headline's own corner and takes no room. */
+  var evenSayWas = null;
+  function motionAfterEven() {
+    var say = $('even-say'), shown = !$('s2-even').hidden && say.getClientRects().length > 0, items = [], lines = [];
+    ['give-stay', 'give-leave'].forEach(function (g) {
+      var list = document.querySelectorAll('#' + g + ' li, #' + g + ' .even__none'), was = rollMemo[g + '-n'];
+      Array.prototype.forEach.call(list, function (li, i) { items.push([g + '-' + i, li, true]); lines.push({ li: li, added: was !== undefined && i >= was }); });
+      for (var k = list.length; k < (was || 0); k++) delete rollMemo[g + '-' + k];
+      rollMemo[g + '-n'] = list.length;
+    });
+    var seen = {};
+    Array.prototype.forEach.call(document.querySelectorAll('#even-grid .even__row:not(.even__row--head)'), function (row) {
+      var name = 'even-' + shapeOf(row.querySelector('.even__label').firstChild.nodeValue || '');
+      seen[name] = (seen[name] || 0) + 1;
+      Array.prototype.forEach.call(row.querySelectorAll('.even__cell'), function (cell, c) {
+        Array.prototype.forEach.call(cell.querySelectorAll('.even__amt b, .even__parts li'), function (n, j) { items.push([name + '-' + seen[name] + '-' + c + '-' + j, n, true]); });
+      });
+    });
+    var how = rollMany(items);
+    if (shown) lines.forEach(function (x, i) { if (how[i] === 'changed' || x.added) fadeIn(x.li); });
+    var was = evenSayWas;
+    evenSayWas = $('s2-even').hidden ? null : say.cloneNode(true);
+    if (motionOn && shown && was && was.textContent !== say.textContent) {
+      var ghost = el('span', { class: 'ghost', 'aria-hidden': 'true' });
+      Array.prototype.forEach.call(was.childNodes, function (c) { ghost.appendChild(c.cloneNode(true)); });
+      Array.prototype.forEach.call(say.children, function (line) { fadeIn(line); });
+      say.appendChild(ghost);
+      var gone = function () { if (ghost.parentNode) ghost.parentNode.removeChild(ghost); };
+      if (!play(ghost, [{ opacity: 1 }, { opacity: 0 }], MS.mid, { fill: 'forwards' }, gone)) gone();
+    }
+  }
   /* Called after every drawing of the page. */
   function motionAfterRender() {
     rollList(ROLL_FIRST);
@@ -4574,6 +4658,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
   function motionReset() {
     finishMotion();
     rollMemo = {};
+    evenSayWas = null;
   }
   function wireMotion() {
     readTokens();
