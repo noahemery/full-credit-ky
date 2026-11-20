@@ -807,25 +807,6 @@ html[data-motion="off"] .btn:hover, html[data-motion="off"] .btn:active { transf
 .rollbox__final { opacity: 0; }
 .roll { display: inline-flex; width: 0; white-space: nowrap; pointer-events: none; }   /* the count takes the amount's own figures, so its last frame is the amount */
 .roll--end { justify-content: flex-end; }
-/* The label gets written, once, as the page opens: the name is shown from left to right as if inked, then the rule
-   under the text is drawn across. Under one second, and nothing is laid over the label to do it. The name sits in a
-   window that slides in from the left while the name slides the other way inside it, so the letters stay where
-   they are and only the part inside the window shows. The rule is drawn by a line with the border's own width,
-   lying exactly on the border, which is clear while it draws. When it ends the script marks the label as written
-   (data-inked) and these rules no longer apply, so the label is the plain one the page has with motion off. */
-.ink, .ink__in { display: block; }
-@media screen {
-  html[data-motion="on"] .plate:not([data-inked]) .ink { overflow-x: clip; animation: ink-window 640ms var(--m-ease) both; }
-  html[data-motion="on"] .plate:not([data-inked]) .ink__in { animation: ink-name 640ms var(--m-ease) both; }
-  html[data-motion="on"] .plate:not([data-inked]) .plate__for { position: relative; border-top-color: transparent; }
-  html[data-motion="on"] .plate:not([data-inked]) .plate__for::before {
-    content: ""; position: absolute; left: 0; right: 0; bottom: 100%; border-top: 1.5px solid var(--ink); transform-origin: left center;
-    animation: rule-draw 400ms var(--m-ease) 520ms both;
-  }
-}
-@keyframes ink-window { from { transform: translateX(-100%); } to { transform: translateX(0); } }
-@keyframes ink-name { from { transform: translateX(100%); } to { transform: translateX(0); } }
-@keyframes rule-draw { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 /* The Saved stamp: pressed onto the page just under the Save button after a save, held about a second, then gone.
    It is fixed to the window, so it takes no room and nothing moves for it. With motion off it is never shown: the
    line under the example banner already says the plan was saved, and that line is what a screen reader hears. */
@@ -1355,7 +1336,7 @@ main { position: relative; }
           <rect width="100%" height="100%" filter="url(#marble)"/>
         </svg>
         <div class="plate">
-          <h1 id="book-name"><span class="ink"><span class="ink__in">Full Credit</span></span></h1>
+          <h1 id="book-name">Full Credit</h1>
           <p class="plate__lede">Kentucky teachers earn a pension instead of Social Security. See what yours is worth, what changes if you leave, and how to cover the rest.</p>
           <p class="plate__for" id="built-for"></p>
         </div>
@@ -5087,10 +5068,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
   function finishMotion() {
     effects.slice().forEach(function (fx) { try { fx.finish(); } catch (e) { /* already over */ } });
     effects = [];
-    labelWritten();
     if (document.getAnimations) document.getAnimations().forEach(function (a) { try { a.finish(); } catch (e) { try { a.cancel(); } catch (e2) { /* gone */ } } });
   }
-  function labelWritten() { document.querySelector('.plate').setAttribute('data-inked', ''); }
   /* The opening is built by its own script just after the top line, so that it covers the window before the rest of
      the page is first drawn. Here it is one more effect: Pause Motion, printing, New, Open and the example end it. */
   function introNode() { var o = $('intro'); return o && typeof o.finish === 'function' ? o : null; }
@@ -5342,8 +5321,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     });
   }
   /* ---- Pencil underline ----
-     As the page opens, a pencil line is drawn under the bold amount in the first screen's sentence, held a moment and
-     faded. Once. The sentence is written again on every change, so a change made while it plays simply ends it. */
+     Once the opening has ended, a pencil line is drawn under the bold amount in the first screen's sentence, held a
+     moment and faded. Once. The sentence is written again on every change, so a change made while it plays simply ends it. */
   function pencilLine() {
     if (!motionOn) return;
     var amount = null;
@@ -5351,7 +5330,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     if (!amount || !amount.getClientRects().length) return;
     amount.classList.add('penciled');
     play(amount, [{ opacity: 1, transform: 'scaleX(0)', easing: EASE }, { opacity: 1, transform: 'scaleX(1)', offset: 0.25 }, { opacity: 1, transform: 'scaleX(1)', offset: 0.8 }, { opacity: 0, transform: 'scaleX(1)' }],
-      1700, { delay: 700, easing: 'linear', pseudoElement: '::after' });
+      1700, { delay: 0, easing: 'linear', pseudoElement: '::after' });
   }
   /* ---- Marker glide ----
      A click on the ruler away from the marker puts the marker on that age at once, as the browser does. To the eye
@@ -5580,14 +5559,6 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       effects.push(introFx);
       intro.addEventListener('introend', function () { dropEffect(introFx); });
     }
-    /* The label is written by the style sheet as the page opens. Mark it written when the rule has been drawn, or
-       after a second and a half if no end is reported, so it is written once and never again. */
-    var plate = document.querySelector('.plate');
-    if (!motionOn) labelWritten();
-    else {
-      plate.addEventListener('animationend', function (e) { if (e.animationName === 'rule-draw') labelWritten(); });
-      window.setTimeout(labelWritten, 1500);
-    }
   }
 
   /* =====================================================================
@@ -5666,7 +5637,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     var m = /^#step-([123])$/.exec(window.location.hash || '');
     goStep(m ? Number(m[1]) : 1, false);
     started = true;
-    pencilLine();
+    /* The pencil line waits for the opening to end, however it ends: a moment later, so the page has come through.
+       Ended by Pause Motion or for paper, it finds motion off or the page printing, and draws nothing. */
+    var intro = introNode();
+    if (intro) intro.addEventListener('introend', function () { window.setTimeout(pencilLine, 200); });
+    else window.setTimeout(pencilLine, 300);
   }
   /* A small read-only handle so the page can be checked by a script. It cannot change anything. */
   window.fullCreditKY = {

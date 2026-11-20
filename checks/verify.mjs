@@ -111,8 +111,7 @@
 //      once, then reads Replay. Arrow keys and dragging move it, and take over from a run. With motion off the marker
 //      rests at the stop age too and the button puts it at 85. It is hidden with the comparison and fits 320 and 390 wide.
 //      Under the tracks one caption says what the marker's amounts are.
-//      The label gets written: as the page opens the name is shown from left to right and the rule under the text is
-//      drawn, once, in under a second, with the name itself never moving. Afterwards the label is the plain one.
+//      The label is static: nothing plays on the small cover label as the page opens, and it sits where it does with motion off.
 //      The Saved stamp: after a save the word Saved is pressed on just under the Save button, fixed to the window,
 //      hidden from screen readers, for about a second and a half. Nothing moves for it, and it is never shown with
 //      motion off.
@@ -3933,23 +3932,19 @@ try {
       await yp.close(); await yq.close();
       await front(page);
     }
-    // The label gets written as the page opens. Read it frame by frame from the moment the page has loaded.
+    // The label on the cover is static: nothing plays on it as the page opens. Read it frame by frame from the load.
     {
-      const writing = async (url, size) => {
+      const label = async (url, size) => {
         const p = await browser.newPage(size);
         await front(p);
         await p.goto(url);
         const out = await p.evaluate(() => new Promise((done) => {
-          const seen = [], t0 = performance.now(), q = (s) => document.querySelector(s);
+          const seen = [], t0 = performance.now(), plate = document.querySelector('.plate'), name = document.getElementById('book-name');
           const tick = () => {
-            const name = q('.ink__in').getBoundingClientRect(), win = q('.ink').getBoundingClientRect(), rule = q('.plate__for');
-            const anims = document.getAnimations().filter((a) => a.animationName);
-            seen.push({ t: Math.round(performance.now()), names: anims.map((a) => a.animationName).sort().join(' '), once: anims.every((a) => a.effect.getComputedTiming().iterations === 1),
-              ends: Math.max(0, ...anims.map((a) => a.effect.getComputedTiming().endTime)), shown: Math.round(Math.min(name.right, win.right) - Math.max(name.left, win.left)), nameLeft: Math.round(name.left * 10) / 10, nameWide: Math.round(name.width),
-              rule: getComputedStyle(rule, '::before').transform, border: getComputedStyle(rule).borderTopColor, written: q('.plate').hasAttribute('data-inked') });
-            if (performance.now() - t0 < 1300) requestAnimationFrame(tick);
-            else done({ seen, text: q('#book-name').textContent, covers: [...q('.plate').querySelectorAll('*')].filter((n) => !['H1', 'P', 'SPAN'].includes(n.tagName)).length,
-              h1: (() => { const r = q('#book-name').getBoundingClientRect(); return [r.left, r.top, r.width, r.height].join(' '); })(), left: document.getAnimations().filter((a) => a.animationName).length });   // the label's own, which are the style sheet's
+            const r = name.getBoundingClientRect();
+            seen.push({ anims: document.getAnimations().filter((a) => a.effect && a.effect.target && plate.contains(a.effect.target)).length, box: [r.left, r.top, r.width, r.height].join(' '),
+              moved: [plate, ...plate.querySelectorAll('*')].filter((n) => getComputedStyle(n).animationName !== 'none' || getComputedStyle(n).transform !== 'none').length, rule: getComputedStyle(document.getElementById('built-for')).borderTopColor });
+            if (performance.now() - t0 < 1300) requestAnimationFrame(tick); else done({ seen, text: name.textContent, inside: name.children.length });
           };
           tick();
         }));
@@ -3957,21 +3952,15 @@ try {
         return out;
       };
       for (const [width, height, mobile] of [[1366, 650, false], [390, 664, true]]) {
-        const on = await writing(MOTION_URL, { width, height, mobile }), off = await writing(PAGE_URL, { width, height, mobile });
-        const live = on.seen.filter((f) => f.names), last = on.seen[on.seen.length - 1], grow = live.map((f) => f.shown), done = on.seen.find((f) => f.written);
-        check(`label, ${width} wide: as the page opens the name "Full Credit" is shown from left to right, then the rule under the text is drawn across, each once`,
-          live.length > 10 && live.every((f) => f.once) && live[0].names === 'ink-name ink-window rule-draw' && grow[0] < live[0].nameWide * 0.6 && grow.every((g, i) => i === 0 || g >= grow[i - 1] - 1) && Math.max(...grow) >= live[0].nameWide - 1
-          && live.some((f) => f.rule !== 'none' && new DOMMatrixLite(f.rule) < 0.1) && live.every((f) => f.border === 'rgba(0, 0, 0, 0)'), JSON.stringify(live.filter((f, i) => i % 8 === 0).map((f) => [f.t, f.shown, f.rule])));
-        check(`label, ${width} wide: the letters themselves never move, nothing is laid over the label, and it is over in under a second (${done ? done.t : '?'}ms after the page opened)`,
-          new Set(on.seen.map((f) => f.nameLeft)).size === 1 && on.covers === 0 && live[0].ends <= 1000 && !!done && done.t <= 1600, JSON.stringify({ lefts: [...new Set(on.seen.map((f) => f.nameLeft))], covers: on.covers, ends: live[0].ends, done: done && done.t }));
-        check(`label, ${width} wide: afterwards the label is marked written, nothing is running, the rule is the plain ink border, and the name sits where it does with motion off`,
-          last.written && last.names === '' && on.left === 0 && last.border === 'rgb(20, 23, 26)' && last.rule === 'none' && on.text === 'Full Credit' && on.h1 === off.h1, JSON.stringify([last, on.h1, off.h1]));
-        check(`label, ${width} wide: with motion off nothing plays and the label is plain from the start`, off.seen.every((f) => !f.names && f.border === 'rgb(20, 23, 26)' && f.shown === off.seen[0].nameWide) && off.text === 'Full Credit', JSON.stringify(off.seen[0]));
+        const on = await label(MOTION_URL, { width, height, mobile }), off = await label(PAGE_URL, { width, height, mobile });
+        check(`label, ${width} wide: it is static. As the page opens nothing plays on it, frame after frame it reads "Full Credit" over its ink rule, and it sits where it does with motion off`,
+          on.seen.length > 10 && on.seen.every((f) => f.anims === 0 && f.moved === 0 && f.rule === 'rgb(20, 23, 26)' && f.box === off.seen[0].box) && on.text === 'Full Credit' && on.inside === 0 && off.seen.every((f) => f.anims === 0 && f.moved === 0),
+          JSON.stringify({ on: on.seen.find((f) => f.anims || f.moved || f.box !== off.seen[0].box) || on.seen[0], off: off.seen[0], inside: on.inside }));
       }
-      // Pausing and playing again must not write the label a second time.
+      // Pausing and playing again plays nothing on it.
       await page.click('.bar__nav > [data-motion-toggle]'); await page.click('.bar__nav > [data-motion-toggle]');
-      const replay = await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done(document.getAnimations().filter((a) => a.animationName).length))));
-      check('label: Pause Motion and then Play Motion does not write it again', replay === 0 && (await page.evaluate(() => document.documentElement.getAttribute('data-motion'))) === 'on', String(replay));
+      const replay = await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done(document.getAnimations().filter((a) => a.animationName || (a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('.plate'))).length))));
+      check('label: Pause Motion and then Play Motion plays nothing on it', replay === 0 && (await page.evaluate(() => document.documentElement.getAttribute('data-motion'))) === 'on', String(replay));
       await front(page);
     }
     // The Saved stamp.

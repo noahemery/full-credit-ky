@@ -409,25 +409,46 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
 
   if (want(17)) {
     try {
+      // The line follows the opening. Read the page from the load until 2.6 seconds after the opening has gone.
+      const pencil = (p) => p.evaluate(() => new Promise((done) => {
+        const say = document.getElementById('hero-say'), box = () => say.offsetWidth + ' ' + say.offsetHeight + ' ' + say.offsetTop, out = { widths: [], boxes: new Set([box()]), early: 0 };
+        let gone = null;
+        const tick = () => {
+          const now = performance.now(), intro = !!document.getElementById('intro');
+          if (!intro && gone === null) gone = now;
+          const b = say.querySelector('strong.penciled');
+          if (b) {
+            const cs = getComputedStyle(b, '::after'), m = cs.transform === 'none' ? 1 : new DOMMatrix(cs.transform).a, mine = document.getAnimations().filter((a) => a.effect.target === b);
+            if (intro && mine.length) out.early++;
+            out.amount = b.textContent; out.pos = cs.position;
+            if (gone !== null) out.widths.push([Math.round(now - gone), Math.round(m * 100) / 100, Number(cs.opacity)]);
+          }
+          out.boxes.add(box());
+          if (gone === null || now - gone < 2600) requestAnimationFrame(tick); else done({ ...out, boxes: [...out.boxes], left: document.getAnimations().length, gone: Math.round(gone) });
+        };
+        tick();
+      }));
       const p = await browser.newPage({ width: 1366, height: 650 });
       await front(p);
       await p.goto(MOTION_URL);
       await p.waitFor(() => !!window.fullCreditKY);
-      const seen = await p.evaluate(() => new Promise((done) => {
-        const t0 = performance.now(), say = document.getElementById('hero-say'), box = () => say.offsetWidth + ' ' + say.offsetHeight + ' ' + say.offsetTop, first = box(), out = { widths: [], boxes: new Set([first]) };
-        const tick = () => {
-          const b = say.querySelector('strong.penciled');
-          if (b) { const cs = getComputedStyle(b, '::after'), m = cs.transform === 'none' ? 1 : new DOMMatrix(cs.transform).a; out.amount = b.textContent; out.widths.push([Math.round(performance.now() - t0), Math.round(m * 100) / 100, Number(cs.opacity)]); out.pos = cs.position;
-            out.anims = document.getAnimations().filter((a) => a.effect.target === b).map((a) => a.effect.pseudoElement + ' ' + a.effect.getComputedTiming().iterations + ' ' + [...new Set(a.effect.getKeyframes().flatMap((k) => Object.keys(k)))].filter((k) => !['offset', 'computedOffset', 'easing', 'composite'].includes(k)).sort().join('+')); }
-          out.boxes.add(box());
-          if (performance.now() - t0 < 3000) requestAnimationFrame(tick); else done({ ...out, boxes: [...out.boxes], left: document.getAnimations().filter((a) => !(a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('#intro'))).length });
-        };
-        tick();
-      }));
+      const seen = await pencil(p);
       const drawn = seen.widths.filter((w) => w[2] === 1 && w[1] > 0.02), full = seen.widths.filter((w) => w[2] === 1 && w[1] === 1), last = seen.widths[seen.widths.length - 1];
-      check('pencil underline: as the page opens a line is drawn from left to right under the bold $3,342 in the first sentence, held, and faded, once. It hangs under the amount and takes no room: the sentence never changes size',
-        seen.amount === '$3,342' && drawn.length > 10 && full.length > 5 && drawn[0][1] < 1 && last[2] === 0 && seen.pos === 'absolute' && seen.boxes.length === 1 && seen.left === 0, JSON.stringify({ amount: seen.amount, first: seen.widths.slice(0, 3), last, boxes: seen.boxes, anims: seen.anims }));
+      check(`pencil underline: once the opening has ended (${seen.gone}ms after the load) a line is drawn from left to right under the bold $3,342 in the first sentence, held, and faded, once. Nothing of it plays while the opening shows, and it takes no room: the sentence never changes size`,
+        seen.amount === '$3,342' && seen.early === 0 && drawn.length > 10 && drawn[0][0] >= 0 && full.length > 5 && drawn[0][1] < 1 && last[2] === 0 && seen.pos === 'absolute' && seen.boxes.length === 1 && seen.left === 0,
+        JSON.stringify({ amount: seen.amount, early: seen.early, first: seen.widths.slice(0, 3), last, boxes: seen.boxes }));
       await p.close();
+      // Ended early with Escape, the line follows soon after.
+      const q = await browser.newPage({ width: 1366, height: 650 });
+      await front(q);
+      await q.goto(MOTION_URL);
+      await q.waitFor(() => !!window.fullCreditKY);
+      await sleep(400);
+      await q.press('Escape');
+      const soon = await pencil(q);
+      const soonDrawn = soon.widths.filter((w) => w[2] === 1 && w[1] > 0.02);
+      check(`pencil underline: when the opening is ended early with Escape, the line is drawn ${soonDrawn.length ? soonDrawn[0][0] : '?'}ms later`, soon.early === 0 && soonDrawn.length > 10 && soonDrawn[0][0] < 700, JSON.stringify({ first: soon.widths.slice(0, 3), early: soon.early }));
+      await q.close();
       const off = await openAt(browser, QUIET_URL, { width: 1366, height: 650 });
       const quiet = await off.evaluate(() => ({ cls: document.querySelectorAll('#hero-say strong.penciled').length, anims: document.getAnimations().length }));
       check('pencil underline: with motion off there is no line', quiet.cls === 0 && quiet.anims === 0, JSON.stringify(quiet));
@@ -602,7 +623,7 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
       };
       for (const [width, height, mobile] of [[1366, 650, false], [390, 664, true]]) {
         const size = `${width} by ${height}`;
-        // The opening plays and the label is written as the page opens, so the watch starts straight after the load and lasts the whole opening.
+        // The opening plays as the page opens, so the watch starts straight after the load and lasts the whole of it.
         const on = await browser.newPage({ width, height, mobile }), off = await openAt(browser, QUIET_URL, { width, height, mobile });
         await install(off);
         await front(on);
@@ -610,7 +631,7 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
         await install(on);
         const opening = await on.evaluate((sels) => window.__watch.run(sels, 3600), FIRST), plain = await off.evaluate((sels) => window.__watch.boxes(sels), FIRST);
         const openDiff = FIRST.filter((sel) => opening.last[sel] !== plain[sel]);
-        check(`no layout shift, ${size}: while the opening plays and the label is written as the page opens (${opening.busy} frames with an effect playing)`, opening.moved.length === 0 && opening.shifts.length === 0 && openDiff.length === 0 && opening.busy > 0,
+        check(`no layout shift, ${size}: while the opening plays as the page opens (${opening.busy} frames with an effect playing)`, opening.moved.length === 0 && opening.shifts.length === 0 && openDiff.length === 0 && opening.busy > 0,
           JSON.stringify({ moved: opening.moved.slice(0, 4), shifts: opening.shifts.slice(0, 3), openDiff }));
         const span = await on.evaluate(() => [Number(document.getElementById('ruler-age').min), Number(document.getElementById('ruler-age').max)]);
         await during('while the amounts roll after the ruler moves down', size, on, off, FIRST, (p) => moveRuler(p, 49));
@@ -830,7 +851,7 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
       });
       const facts = (p) => p.evaluate(() => ({ strip: document.getElementById('strip').textContent.replace(/\s+/g, ' ').trim(), say: document.getElementById('even-say').textContent, gives: document.getElementById('give-stay').textContent + ' | ' + document.getElementById('give-leave').textContent,
         grid: document.getElementById('even-grid').textContent, years: [document.getElementById('years-age').value, document.getElementById('years-tab').textContent, document.getElementById('years-play').textContent, document.getElementById('years-sum-stay').textContent, document.getElementById('years-sum-leave').textContent].join(' '),
-        marks: [...document.querySelectorAll('.years__mark')].map((m) => m.style.transform).join(' '), label: document.querySelector('.plate').hasAttribute('data-inked') }));
+        marks: [...document.querySelectorAll('.years__mark')].map((m) => m.style.transform).join(' ') }));
       await front(off); await stir(off); await settle(off);
       await front(on); await stir(on);
       await on.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 120)))));
@@ -985,7 +1006,7 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
           // Everything drawn on paper whose own opacity is below 1. The three account choices are left out: each is a
           // card drawn over the browser's own radio button, which the page has always kept unseen under it.
           const faded = [...document.body.querySelectorAll('*')].filter((el) => el.getClientRects().length && Number(getComputedStyle(el).opacity) < 1 && !el.matches('.choice input')).map((el) => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (typeof el.className === 'string' && el.className ? '.' + el.className.split(' ').join('.') : ''));
-          const turned = [...document.body.querySelectorAll('.col, .part, .meter rect, #years rect, .years__mark, .flag b, .ink, .ink__in, .rollbox, #s1-formula .facts > div')].filter((el) => el.getClientRects().length && getComputedStyle(el).transform !== 'none').length;
+          const turned = [...document.body.querySelectorAll('.col, .part, .meter rect, #years rect, .years__mark, .flag b, #book-name, .rollbox, #s1-formula .facts > div')].filter((el) => el.getClientRects().length && getComputedStyle(el).transform !== 'none').length;
           return { bars: all('#c1-plot path.col').map(size), parts: all('.cov__bar .part').map(size), credits: all('.meter rect').map(size), bands: all('#years rect[class^="f-"]').map(size), faded, turned,
             extras: all('.roll, .ghost, .stamp, .years__range, #years-play').length, years: document.getElementById('years-tab').textContent + ' ' + document.getElementById('years-sum-stay').textContent + ' ' + document.getElementById('years-sum-leave').textContent,
             // How far each half of the marker stands from the tick of the age on its tab.
@@ -1032,7 +1053,7 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
           const name = (el) => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (typeof el.className === 'string' && el.className ? '.' + el.className.split(' ').join('.') : '');
           const seeThrough = (el) => { for (let n = el; n && n.nodeType === 1; n = n.parentNode) { const cs = getComputedStyle(n); if (Number(cs.opacity) < 1 || cs.visibility === 'hidden') return true; } return false; };
           return { attr: document.documentElement.getAttribute('data-motion'), hidden: drawn.filter((el) => own(el) && seeThrough(el)).map(name), moved: drawn.filter((el) => getComputedStyle(el).transform !== 'none' && !el.matches('.skip, .tip, .chev, .ruler__tab, .ruler__ticks span, .flag b, .stamp, .years__mark')).map(name),
-            animating: drawn.filter((el) => getComputedStyle(el).animationName !== 'none').map(name), anims: document.getAnimations().length, name: document.getElementById('book-name').innerText, nameWide: Math.round(document.querySelector('.ink__in').getBoundingClientRect().width),
+            animating: drawn.filter((el) => getComputedStyle(el).animationName !== 'none').map(name), anims: document.getAnimations().length, name: document.getElementById('book-name').innerText, nameWide: Math.round(document.getElementById('book-name').getBoundingClientRect().width),
             rule: getComputedStyle(document.getElementById('built-for')).borderTopColor, stamp: document.getElementById('saved-stamp').getClientRects().length, notice: !!document.getElementById('noscript-notice'), intro: document.querySelectorAll('#intro, .intro').length };
         });
         check(`scripts off at ${width} wide: there is no motion switch, so nothing is hidden, see-through, moved or waiting on an effect: the label and its rule are plain, no stamp shows and there is no opening`,
@@ -1121,7 +1142,7 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
       };
       for (let i = 0; i < 50; i++) { if (await run(`!!document.getElementById('hero-num') && document.getElementById('hero-num').textContent.length > 0`).catch(() => false)) break; await sleep(100); }
       const opened = await run(`({ origin: (() => { try { return String(window.origin); } catch (e) { return 'unknown'; } })(), motion: document.documentElement.getAttribute('data-motion'), hero: document.getElementById('hero-num').textContent, toggle: document.querySelector('.bar__nav > [data-motion-toggle]').textContent,
-        years: document.getElementById('years-tab').textContent, stop: document.getElementById('years-age').min, strip: document.getElementById('strip-pension').textContent, label: document.querySelector('.plate').hasAttribute('data-inked') || document.getAnimations().length > 0,
+        years: document.getElementById('years-tab').textContent, stop: document.getElementById('years-age').min, strip: document.getElementById('strip-pension').textContent,
         intro: !!document.getElementById('intro') && document.getElementById('intro').getBoundingClientRect().top === document.getElementById('notice-top').getBoundingClientRect().bottom })`);
       const moving = await run(`new Promise((done) => { const r = document.getElementById('ruler-age'); r.value = '49'; r.dispatchEvent(new Event('input', { bubbles: true }));
         requestAnimationFrame(() => requestAnimationFrame(() => done({ counts: document.querySelectorAll('.roll').length, anims: document.getAnimations().length, under: document.querySelector('#hero-num .rollbox__final') ? document.querySelector('#hero-num .rollbox__final').textContent : null }))); })`);
@@ -1132,7 +1153,7 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
           requestAnimationFrame(() => requestAnimationFrame(() => done({ motion: document.documentElement.getAttribute('data-motion'), counts, playing: document.getAnimations().filter((a) => a.effect.target.classList && a.effect.target.classList.contains('years__mark')).length }))); })); })`);
       const want49 = usd(TG.pensionAt(workOut(EXAMPLE).s, 49).monthly);
       check('sealed frame: inside a sandboxed frame that allows scripts only, the page opens with motion on and its numbers worked out, and the opening plays under the top line',
-        opened.origin === 'null' && opened.motion === 'on' && opened.hero === '$3,342' && opened.toggle === 'Pause Motion' && opened.years === opened.stop && Number(opened.stop) < 85 && opened.label && opened.intro, JSON.stringify(opened));
+        opened.origin === 'null' && opened.motion === 'on' && opened.hero === '$3,342' && opened.toggle === 'Pause Motion' && opened.years === opened.stop && Number(opened.stop) < 85 && opened.intro, JSON.stringify(opened));
       check('sealed frame: motion plays there (amounts count after a ruler move, Play The Years runs) and Pause Motion stops it at once, the opening with it, then Play Motion brings it back',
         moving.counts > 0 && moving.anims > 0 && moving.under === want49 && same(paused, { motion: 'off', counts: 0, anims: 0, toggle: 'Play Motion', hero: want49, intro: 0 }) && again.motion === 'on' && again.counts > 0 && again.playing === 2, JSON.stringify({ moving, paused, again }));
       await sleep(300);
