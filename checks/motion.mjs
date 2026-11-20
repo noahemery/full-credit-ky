@@ -510,6 +510,80 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
       await page.close();
     } catch (err) { check('nothing left running: ran to the end', false, err.stack || err); }
   }
+
+  // ---- 24. Save and open ----
+  if (want(24)) {
+    try {
+      // Every way a page can keep something on the device is counted, from before the page's own scripts run.
+      const spy = (p) => p._send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { const calls = []; window.__stored = calls; const note = (what) => { calls.push(what); };
+        for (const m of ['getItem', 'setItem', 'removeItem', 'clear', 'key']) { const real = Storage.prototype[m]; Storage.prototype[m] = function (...a) { note('Storage.' + m); return real.apply(this, a); }; }
+        for (const name of ['localStorage', 'sessionStorage', 'indexedDB', 'caches', 'cookieStore']) { const d = Object.getOwnPropertyDescriptor(window, name) || Object.getOwnPropertyDescriptor(Window.prototype, name);
+          if (d && d.get) Object.defineProperty(window, name, { configurable: true, get() { note(name); return d.get.call(window); } }); }
+        const c = Object.getOwnPropertyDescriptor(Document.prototype, 'cookie');
+        Object.defineProperty(document, 'cookie', { configurable: true, get() { note('cookie read'); return c.get.call(document); }, set(v) { note('cookie write'); c.set.call(document, v); } });
+        // One clock for both pages, so two saves can be compared byte for byte.
+        const Real = Date; window.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.UTC(2026, 10, 20, 15, 0, 0)); } static now() { return Real.UTC(2026, 10, 20, 15, 0, 0); } };
+      })();` });
+      const on = await openAt(browser, MOTION_URL, { before: spy }), off = await openAt(browser, QUIET_URL, { before: spy });
+      const save = async (p) => { await p.click('#btn-save'); const got = await p.waitForDownload({ timeout: 10000 }); return { name: got.suggestedFilename, bytes: fs.readFileSync(got.path) }; };
+      // Save while amounts are still counting.
+      for (const p of [off, on]) { await front(p); await moveRuler(p, 58); await p.evaluate(() => document.querySelector('input[name="acctChoice"][value="rollover"]').click()); }
+      const mid = await on.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(document.querySelectorAll('.roll').length)))));
+      const a = await save(on);
+      await front(off);
+      const b = await save(off);
+      let parsed = null;
+      try { parsed = JSON.parse(a.bytes.toString('utf8')); } catch { /* reported below */ }
+      check(`save and open: a plan saved with motion on, while ${mid} amounts were still counting, is byte for byte the file saved with motion off (${a.bytes.length} bytes), and the file says nothing about motion`,
+        mid > 0 && a.bytes.equals(b.bytes) && a.name === b.name && !!parsed && same(Object.keys(parsed), ['app', 'version', 'savedAt', 'isExample', 'data']) && parsed.data.retireAge === 58 && !/motion/i.test(a.bytes.toString('utf8')),
+        `${a.name} ${a.bytes.length} bytes, ${b.name} ${b.bytes.length} bytes\n${a.bytes.toString('utf8').slice(0, 300)}`);
+      // Open another teacher's file while everything is moving.
+      const other = PLANS[1], file = path.join(tmp, 'motion-open-mid.json');
+      fs.writeFileSync(file, JSON.stringify({ app: 'full-credit-ky', version: 1, savedAt: '2026-11-01T12:00:00.000Z', isExample: false, data: other.data }, null, 2));
+      const stir = (p) => p.evaluate(() => { const r = document.getElementById('ruler-age'); document.querySelector('.stepbtn[data-step="2"]').click(); document.getElementById('even-all').open = true;
+        r.value = '49'; r.dispatchEvent(new Event('input', { bubbles: true })); document.getElementById('stop-up').click(); document.getElementById('years-play').click(); });
+      await front(off); await stir(off); await off.setInputFiles('#file-input', [file]); await settle(off);
+      await front(on); await stir(on);
+      const before = await on.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r({ anims: document.getAnimations().length, counts: document.querySelectorAll('.roll').length, tab: document.getElementById('years-tab').textContent })))));
+      await on.setInputFiles('#file-input', [file]);
+      await on.waitFor((want) => JSON.stringify(window.fullCreditKY.snapshot().data) === want, { timeout: 4000 }, JSON.stringify(other.data));
+      const atOnce = await on.evaluate(() => ({ counts: document.querySelectorAll('.roll, .rolltext, .ghost').length, running: window.fullCreditKY.motion().running, years: document.getElementById('years-tab').textContent + ' ' + document.getElementById('years-play').textContent,
+        status: document.getElementById('file-status').textContent }));
+      await settle(on); await motionSettled(on);
+      const ta = await allText(on);
+      await front(off);
+      const tb = await allText(off), diffs = textDiffs(ta, tb);
+      check(`save and open: a file opened mid-effect (${before.anims} animations, ${before.counts} amounts counting, Play The Years at ${before.tab}) ends every effect, and the page is then the opened plan, the same as with motion off`,
+        before.anims > 5 && before.counts > 0 && Number(before.tab) < 85 && atOnce.counts === 0 && atOnce.running === 0 && atOnce.years === '85 Play The Years' && atOnce.status === 'Opened motion-open-mid.json.' && diffs.length === 0 && same((await snapshot(on)).data, other.data),
+        diffs.slice(0, 3).join('\n') || JSON.stringify({ before, atOnce }));
+      // A file the page cannot use, opened mid-effect, changes nothing.
+      const junk = path.join(tmp, 'motion-junk.json');
+      fs.writeFileSync(junk, '{"app":"something-else"}');
+      await front(on);
+      await moveRuler(on, 60);
+      await on.setInputFiles('#file-input', [junk]);
+      await on.waitFor(() => document.getElementById('dlg-msg').open, { timeout: 4000 });
+      const kept = same((await snapshot(on)).data, { ...other.data, retireAge: 60 });
+      await on.evaluate(() => document.querySelector('#dlg-msg [data-close]').click());
+      check('save and open: a file the page cannot use, opened while amounts are counting, is refused and the work on the page is kept', kept, JSON.stringify((await snapshot(on)).data));
+      // A long session on the motion page, then count what was stored.
+      await front(on);
+      await on.evaluate(() => new Promise(async (done) => {
+        const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
+        for (const b of document.querySelectorAll('[data-motion-toggle]')) { if (b.getClientRects().length) { b.click(); await frame(); b.click(); await frame(); } }
+        for (const n of [1, 2, 3, 1]) { document.querySelector(`.stepbtn[data-step="${n}"]`).click(); await frame(); }
+        document.getElementById('years-play').click(); await frame();
+        document.getElementById('btn-save').click(); await frame();
+        done(true);
+      }));
+      await on.waitForDownload({ timeout: 10000 }).catch(() => {});
+      await motionSettled(on);
+      const stored = await on.evaluate(() => window.__stored), storedOff = await off.evaluate(() => window.__stored);
+      check('save and open: through all of that the page never touched localStorage, sessionStorage, cookies, IndexedDB or the cache, with motion on or off', stored.length === 0 && storedOff.length === 0, JSON.stringify([stored, storedOff]));
+      check('save and open: no page errors', on.errors.length + off.errors.length === 0, on.errors.concat(off.errors).join('\n'));
+      await on.close(); await off.close();
+    } catch (err) { check('save and open: ran to the end', false, err.stack || err); }
+  }
 }
 
 // ---- run alone ----
