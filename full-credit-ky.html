@@ -801,6 +801,25 @@ html[data-motion="off"] .btn:hover, html[data-motion="off"] .btn:active { transf
 .rollbox__final { opacity: 0; }
 .roll { display: inline-flex; width: 0; white-space: nowrap; font-variant-numeric: lining-nums tabular-nums; pointer-events: none; }
 .roll--end { justify-content: flex-end; }
+/* The label gets written, once, as the page opens: the name is shown from left to right as if inked, then the rule
+   under the text is drawn across. Under one second, and nothing is laid over the label to do it. The name sits in a
+   window that slides in from the left while the name slides the other way inside it, so the letters stay where
+   they are and only the part inside the window shows. The rule is drawn by a line with the border's own width,
+   lying exactly on the border, which is clear while it draws. When it ends the script marks the label as written
+   (data-inked) and these rules no longer apply, so the label is the plain one the page has with motion off. */
+.ink, .ink__in { display: block; }
+@media screen {
+  html[data-motion="on"] .plate:not([data-inked]) .ink { overflow-x: clip; animation: ink-window 640ms var(--m-ease) both; }
+  html[data-motion="on"] .plate:not([data-inked]) .ink__in { animation: ink-name 640ms var(--m-ease) both; }
+  html[data-motion="on"] .plate:not([data-inked]) .plate__for { position: relative; border-top-color: transparent; }
+  html[data-motion="on"] .plate:not([data-inked]) .plate__for::before {
+    content: ""; position: absolute; left: 0; right: 0; bottom: 100%; border-top: 1.5px solid var(--ink); transform-origin: left center;
+    animation: rule-draw 400ms var(--m-ease) 520ms both;
+  }
+}
+@keyframes ink-window { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+@keyframes ink-name { from { transform: translateX(100%); } to { transform: translateX(0); } }
+@keyframes rule-draw { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 /* Hover and press, for a mouse or trackpad only: a small lift under the pointer and a short press-down, on what can
    be pressed. That is the top-line buttons, the step tabs, the example's two buttons, the ages in a table, the
    account choices and the ruler's marker. (Wide buttons already did this.) The heads-up boxes never move, and
@@ -1050,7 +1069,7 @@ html[data-motion="off"] .btn:hover, html[data-motion="off"] .btn:active { transf
           <rect width="100%" height="100%" filter="url(#marble)"/>
         </svg>
         <div class="plate">
-          <h1 id="book-name">Full Credit</h1>
+          <h1 id="book-name"><span class="ink"><span class="ink__in">Full Credit</span></span></h1>
           <p class="plate__lede">Kentucky teachers earn a pension instead of Social Security. See what yours is worth, what changes if you leave, and how to cover the rest.</p>
           <p class="plate__for" id="built-for"></p>
         </div>
@@ -4749,8 +4768,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
   function finishMotion() {
     effects.slice().forEach(function (fx) { try { fx.finish(); } catch (e) { /* already over */ } });
     effects = [];
+    labelWritten();
     if (document.getAnimations) document.getAnimations().forEach(function (a) { try { a.finish(); } catch (e) { try { a.cancel(); } catch (e2) { /* gone */ } } });
   }
+  function labelWritten() { document.querySelector('.plate').setAttribute('data-inked', ''); }
   function setMotion(on) {
     motionOn = !!on;
     ROOT.setAttribute('data-motion', motionOn ? 'on' : 'off');
@@ -4998,6 +5019,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     else if (less && less.addListener) less.addListener(onLess);
     /* Paper shows every effect finished. */
     window.addEventListener('beforeprint', finishMotion);
+    /* The label is written by the style sheet as the page opens. Mark it written when the rule has been drawn, or
+       after a second and a half if no end is reported, so it is written once and never again. */
+    var plate = document.querySelector('.plate');
+    if (!motionOn) labelWritten();
+    else {
+      plate.addEventListener('animationend', function (e) { if (e.animationName === 'rule-draw') labelWritten(); });
+      window.setTimeout(labelWritten, 1500);
+    }
   }
 
   /* =====================================================================
