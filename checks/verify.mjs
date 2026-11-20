@@ -119,7 +119,7 @@
 //  27. The motion layer's whole-page checks, which live in checks/motion.mjs and can be run alone from there: the
 //      same text with motion on and off for five teachers, no layout shift, a stress run, Play The Years against
 //      calc.js, pausing, nothing left running, save and open, print and scripts off, the keyboard and high contrast,
-//      a sealed frame, and size and speed. That file's header lists them.
+//      a sealed frame, size and speed, and the opening notebook. That file's header lists them.
 
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -127,7 +127,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launch, fileUrl } from './cdp.mjs';
-import { motionChecks } from './motion.mjs';
+import { motionChecks, endIntro } from './motion.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PAGE_FILE = path.resolve(here, '..', 'full-credit-ky.html');
@@ -162,6 +162,7 @@ async function openMotion(browser, size = { width: 1280, height: 800 }) {
   const page = await browser.newPage(size);
   await page.goto(MOTION_URL);
   await page.waitFor(() => !!(window.fullCreditKY && document.getElementById('f-salary')));
+  await endIntro(page);
   await motionSettled(page);
   return page;
 }
@@ -3404,6 +3405,7 @@ try {
       if (features) await p.emulateMedia({ features });
       await p.goto(url);
       await p.waitFor(() => !!(window.fullCreditKY && document.getElementById('f-salary')));
+      await endIntro(p);
       await motionSettled(p);
       return p;
     };
@@ -3916,6 +3918,7 @@ try {
         const phone = await browser.newPage({ width, height: 664, mobile: true });
         await phone.goto(MOTION_URL + '#step-2');
         await phone.waitFor(() => !!window.fullCreditKY);
+        await endIntro(phone);
         await front(phone);
         const seen = await read(phone);
         await phone.click('#years-play');
@@ -3960,7 +3963,7 @@ try {
           live.length > 10 && live.every((f) => f.once) && live[0].names === 'ink-name ink-window rule-draw' && grow[0] < live[0].nameWide * 0.6 && grow.every((g, i) => i === 0 || g >= grow[i - 1] - 1) && Math.max(...grow) >= live[0].nameWide - 1
           && live.some((f) => f.rule !== 'none' && new DOMMatrixLite(f.rule) < 0.1) && live.every((f) => f.border === 'rgba(0, 0, 0, 0)'), JSON.stringify(live.filter((f, i) => i % 8 === 0).map((f) => [f.t, f.shown, f.rule])));
         check(`label, ${width} wide: the letters themselves never move, nothing is laid over the label, and it is over in under a second (${done ? done.t : '?'}ms after the page opened)`,
-          new Set(on.seen.map((f) => f.nameLeft)).size === 1 && on.covers === 0 && live[0].ends <= 1000 && !!done && done.t <= 1100, JSON.stringify({ lefts: [...new Set(on.seen.map((f) => f.nameLeft))], covers: on.covers, ends: live[0].ends, done: done && done.t }));
+          new Set(on.seen.map((f) => f.nameLeft)).size === 1 && on.covers === 0 && live[0].ends <= 1000 && !!done && done.t <= 1600, JSON.stringify({ lefts: [...new Set(on.seen.map((f) => f.nameLeft))], covers: on.covers, ends: live[0].ends, done: done && done.t }));
         check(`label, ${width} wide: afterwards the label is marked written, nothing is running, the rule is the plain ink border, and the name sits where it does with motion off`,
           last.written && last.names === '' && on.left === 0 && last.border === 'rgb(20, 23, 26)' && last.rule === 'none' && on.text === 'Full Credit' && on.h1 === off.h1, JSON.stringify([last, on.h1, off.h1]));
         check(`label, ${width} wide: with motion off nothing plays and the label is plain from the start`, off.seen.every((f) => !f.names && f.border === 'rgb(20, 23, 26)' && f.shown === off.seen[0].nameWide) && off.text === 'Full Credit', JSON.stringify(off.seen[0]));

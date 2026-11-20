@@ -18,6 +18,9 @@
 //       mode every band keeps its name.
 //   27. Sealed frame: inside a sandboxed frame that allows scripts only, no errors, and motion plays and pauses.
 //   29. Size and speed: the file is under 2 MB, and dragging the ruler across its range has no task over 100ms.
+//   31. The opening: on load with motion on the notebook plays under the top line for 3.3 seconds and then is gone; only
+//       Skip Intro, Escape, the Skip To Content link or a top-line button ends it early; the page does not move or scroll
+//       meanwhile; and it never shows with motion off, reduced motion, on paper or with scripts off.
 // Item 28, the pixel check against main, is checks/pixels.mjs, because it needs the old page from git.
 // Nothing to install: it drives the Chrome (or Edge) already on this machine through checks/cdp.mjs.
 
@@ -84,12 +87,20 @@ const motionSettled = (page, timeout = 20000) => page.waitFor(() => new Promise(
   const quiet = () => document.getAnimations().length === 0 && window.fullCreditKY.motion().running === 0;
   requestAnimationFrame(() => { const one = quiet(); requestAnimationFrame(() => done(one && quiet())); });
 }), { timeout });
-async function openAt(browser, url, { width = 1280, height = 800, mobile = false, before = null } = {}) {
+// The opening plays on every load with motion on. A check that is about something else ends it as a reader can,
+// with Escape, so the page under it is in reach. Item 31 checks the opening itself.
+export const endIntro = async (page) => {
+  if (!(await page.evaluate(() => !!document.getElementById('intro')))) return;
+  await page.press('Escape');
+  await page.waitFor(() => !document.getElementById('intro'), { timeout: 3000 });
+};
+async function openAt(browser, url, { width = 1280, height = 800, mobile = false, before = null, intro = false } = {}) {
   const page = await browser.newPage({ width, height, mobile });
   if (before) await before(page);
   await front(page);
   await page.goto(url);
   await page.waitFor(() => !!(window.fullCreditKY && document.getElementById('f-salary')));
+  if (!intro) await endIntro(page);
   await motionSettled(page);
   return page;
 }
@@ -409,7 +420,7 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
           if (b) { const cs = getComputedStyle(b, '::after'), m = cs.transform === 'none' ? 1 : new DOMMatrix(cs.transform).a; out.amount = b.textContent; out.widths.push([Math.round(performance.now() - t0), Math.round(m * 100) / 100, Number(cs.opacity)]); out.pos = cs.position;
             out.anims = document.getAnimations().filter((a) => a.effect.target === b).map((a) => a.effect.pseudoElement + ' ' + a.effect.getComputedTiming().iterations + ' ' + [...new Set(a.effect.getKeyframes().flatMap((k) => Object.keys(k)))].filter((k) => !['offset', 'computedOffset', 'easing', 'composite'].includes(k)).sort().join('+')); }
           out.boxes.add(box());
-          if (performance.now() - t0 < 3000) requestAnimationFrame(tick); else done({ ...out, boxes: [...out.boxes], left: document.getAnimations().length });
+          if (performance.now() - t0 < 3000) requestAnimationFrame(tick); else done({ ...out, boxes: [...out.boxes], left: document.getAnimations().filter((a) => !(a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('#intro'))).length });
         };
         tick();
       }));
@@ -591,15 +602,15 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
       };
       for (const [width, height, mobile] of [[1366, 650, false], [390, 664, true]]) {
         const size = `${width} by ${height}`;
-        // The label is written as the page opens, so its watch starts straight after the load.
+        // The opening plays and the label is written as the page opens, so the watch starts straight after the load and lasts the whole opening.
         const on = await browser.newPage({ width, height, mobile }), off = await openAt(browser, QUIET_URL, { width, height, mobile });
         await install(off);
         await front(on);
         await on.goto(MOTION_URL);
         await install(on);
-        const opening = await on.evaluate((sels) => window.__watch.run(sels, 1200), FIRST), plain = await off.evaluate((sels) => window.__watch.boxes(sels), FIRST);
+        const opening = await on.evaluate((sels) => window.__watch.run(sels, 3600), FIRST), plain = await off.evaluate((sels) => window.__watch.boxes(sels), FIRST);
         const openDiff = FIRST.filter((sel) => opening.last[sel] !== plain[sel]);
-        check(`no layout shift, ${size}: while the label is written as the page opens (${opening.busy} frames with an effect playing)`, opening.moved.length === 0 && opening.shifts.length === 0 && openDiff.length === 0 && opening.busy > 0,
+        check(`no layout shift, ${size}: while the opening plays and the label is written as the page opens (${opening.busy} frames with an effect playing)`, opening.moved.length === 0 && opening.shifts.length === 0 && openDiff.length === 0 && opening.busy > 0,
           JSON.stringify({ moved: opening.moved.slice(0, 4), shifts: opening.shifts.slice(0, 3), openDiff }));
         const span = await on.evaluate(() => [Number(document.getElementById('ruler-age').min), Number(document.getElementById('ruler-age').max)]);
         await during('while the amounts roll after the ruler moves down', size, on, off, FIRST, (p) => moveRuler(p, 49));
@@ -1022,10 +1033,10 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
           const seeThrough = (el) => { for (let n = el; n && n.nodeType === 1; n = n.parentNode) { const cs = getComputedStyle(n); if (Number(cs.opacity) < 1 || cs.visibility === 'hidden') return true; } return false; };
           return { attr: document.documentElement.getAttribute('data-motion'), hidden: drawn.filter((el) => own(el) && seeThrough(el)).map(name), moved: drawn.filter((el) => getComputedStyle(el).transform !== 'none' && !el.matches('.skip, .tip, .chev, .ruler__tab, .ruler__ticks span, .flag b, .stamp, .years__mark')).map(name),
             animating: drawn.filter((el) => getComputedStyle(el).animationName !== 'none').map(name), anims: document.getAnimations().length, name: document.getElementById('book-name').innerText, nameWide: Math.round(document.querySelector('.ink__in').getBoundingClientRect().width),
-            rule: getComputedStyle(document.getElementById('built-for')).borderTopColor, stamp: document.getElementById('saved-stamp').getClientRects().length, notice: !!document.getElementById('noscript-notice') };
+            rule: getComputedStyle(document.getElementById('built-for')).borderTopColor, stamp: document.getElementById('saved-stamp').getClientRects().length, notice: !!document.getElementById('noscript-notice'), intro: document.querySelectorAll('#intro, .intro').length };
         });
-        check(`scripts off at ${width} wide: there is no motion switch, so nothing is hidden, see-through, moved or waiting on an effect: the label and its rule are plain, and no stamp shows`,
-          seen.attr === null && seen.hidden.length === 0 && seen.moved.length === 0 && seen.animating.length === 0 && seen.anims === 0 && seen.name === 'Full Credit' && seen.nameWide > 100 && seen.rule === 'rgb(20, 23, 26)' && seen.stamp === 0 && seen.notice, JSON.stringify(seen));
+        check(`scripts off at ${width} wide: there is no motion switch, so nothing is hidden, see-through, moved or waiting on an effect: the label and its rule are plain, no stamp shows and there is no opening`,
+          seen.attr === null && seen.hidden.length === 0 && seen.moved.length === 0 && seen.animating.length === 0 && seen.anims === 0 && seen.name === 'Full Credit' && seen.nameWide > 100 && seen.rule === 'rgb(20, 23, 26)' && seen.stamp === 0 && seen.notice && seen.intro === 0, JSON.stringify(seen));
         await p.close();
       }
     } catch (err) { check('print and scripts off: ran to the end', false, err.stack || err); }
@@ -1048,6 +1059,7 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
           const p = await browser.newPage({ width, height, mobile });
           await p.goto(url + '#step-' + step);
           await p.waitFor(() => !!window.fullCreditKY);
+          await endIntro(p);
           await p.evaluate(() => { window.scrollTo(0, 0); if (document.activeElement) document.activeElement.blur(); });
           const seq = [];
           for (let i = 0; i < 200; i++) { await p.press('Tab'); const n = await p.evaluate(NAME); if (seq.length && n === seq[0]) break; if (n !== 'body') seq.push(n); }
@@ -1109,19 +1121,20 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
       };
       for (let i = 0; i < 50; i++) { if (await run(`!!document.getElementById('hero-num') && document.getElementById('hero-num').textContent.length > 0`).catch(() => false)) break; await sleep(100); }
       const opened = await run(`({ origin: (() => { try { return String(window.origin); } catch (e) { return 'unknown'; } })(), motion: document.documentElement.getAttribute('data-motion'), hero: document.getElementById('hero-num').textContent, toggle: document.querySelector('.bar__nav > [data-motion-toggle]').textContent,
-        years: document.getElementById('years-tab').textContent, stop: document.getElementById('years-age').min, strip: document.getElementById('strip-pension').textContent, label: document.querySelector('.plate').hasAttribute('data-inked') || document.getAnimations().length > 0 })`);
+        years: document.getElementById('years-tab').textContent, stop: document.getElementById('years-age').min, strip: document.getElementById('strip-pension').textContent, label: document.querySelector('.plate').hasAttribute('data-inked') || document.getAnimations().length > 0,
+        intro: !!document.getElementById('intro') && document.getElementById('intro').getBoundingClientRect().top === document.getElementById('notice-top').getBoundingClientRect().bottom })`);
       const moving = await run(`new Promise((done) => { const r = document.getElementById('ruler-age'); r.value = '49'; r.dispatchEvent(new Event('input', { bubbles: true }));
         requestAnimationFrame(() => requestAnimationFrame(() => done({ counts: document.querySelectorAll('.roll').length, anims: document.getAnimations().length, under: document.querySelector('#hero-num .rollbox__final') ? document.querySelector('#hero-num .rollbox__final').textContent : null }))); })`);
       const paused = await run(`(() => { document.querySelector('.bar__nav > [data-motion-toggle]').click(); return { motion: document.documentElement.getAttribute('data-motion'), counts: document.querySelectorAll('.roll').length, anims: document.getAnimations().length,
-        toggle: document.querySelector('.bar__nav > [data-motion-toggle]').textContent, hero: document.getElementById('hero-num').textContent }; })()`);
+        toggle: document.querySelector('.bar__nav > [data-motion-toggle]').textContent, hero: document.getElementById('hero-num').textContent, intro: document.querySelectorAll('#intro, .intro').length }; })()`);
       const again = await run(`new Promise((done) => { document.querySelector('.bar__nav > [data-motion-toggle]').click(); const r = document.getElementById('ruler-age'); r.value = '60'; r.dispatchEvent(new Event('input', { bubbles: true }));
         requestAnimationFrame(() => requestAnimationFrame(() => { const counts = document.querySelectorAll('.roll').length; document.querySelector('.stepbtn[data-step="2"]').click(); document.getElementById('years-play').click();
           requestAnimationFrame(() => requestAnimationFrame(() => done({ motion: document.documentElement.getAttribute('data-motion'), counts, playing: document.getAnimations().filter((a) => a.effect.target.classList && a.effect.target.classList.contains('years__mark')).length }))); })); })`);
       const want49 = usd(TG.pensionAt(workOut(EXAMPLE).s, 49).monthly);
-      check('sealed frame: inside a sandboxed frame that allows scripts only, the page opens with motion on and its numbers worked out',
-        opened.origin === 'null' && opened.motion === 'on' && opened.hero === '$3,342' && opened.toggle === 'Pause Motion' && opened.years === opened.stop && Number(opened.stop) < 85 && opened.label, JSON.stringify(opened));
-      check('sealed frame: motion plays there (amounts count after a ruler move, Play The Years runs) and Pause Motion stops it at once, then Play Motion brings it back',
-        moving.counts > 0 && moving.anims > 0 && moving.under === want49 && same(paused, { motion: 'off', counts: 0, anims: 0, toggle: 'Play Motion', hero: want49 }) && again.motion === 'on' && again.counts > 0 && again.playing === 2, JSON.stringify({ moving, paused, again }));
+      check('sealed frame: inside a sandboxed frame that allows scripts only, the page opens with motion on and its numbers worked out, and the opening plays under the top line',
+        opened.origin === 'null' && opened.motion === 'on' && opened.hero === '$3,342' && opened.toggle === 'Pause Motion' && opened.years === opened.stop && Number(opened.stop) < 85 && opened.label && opened.intro, JSON.stringify(opened));
+      check('sealed frame: motion plays there (amounts count after a ruler move, Play The Years runs) and Pause Motion stops it at once, the opening with it, then Play Motion brings it back',
+        moving.counts > 0 && moving.anims > 0 && moving.under === want49 && same(paused, { motion: 'off', counts: 0, anims: 0, toggle: 'Play Motion', hero: want49, intro: 0 }) && again.motion === 'on' && again.counts > 0 && again.playing === 2, JSON.stringify({ moving, paused, again }));
       await sleep(300);
       check('sealed frame: no page errors and nothing written to the console as an error', page.errors.length === 0 && logs.length === 0, page.errors.concat(logs).join('\n'));
       await page.close();
@@ -1164,6 +1177,215 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
       check('size and speed: no page errors', page.errors.length === 0, page.errors.join('\n'));
       await page.close();
     } catch (err) { check('size and speed: ran to the end', false, err.stack || err); }
+  }
+
+  // ---- 31. The opening ----
+  // On load with motion on, the page's notebook fills the window under the top line for about 3.3 seconds: the cover's
+  // label is written, the cover swings open, a page for each step flips past, and the last page fades into the page.
+  if (want(31)) {
+    try {
+      const PIECES = ['#notice-top', '.bar__note', '.bar__nav', '#btn-save', '.book', '.cover', '.plate', '#book-name', '.plate__lede', '#built-for', '.page', '#example-banner', '#hero', '#hero-num', '#hero-say',
+        '.pick', '.ruler', '#ruler-age', '#ruler-tab', '#ruler-flags', '.flag', '#paths', '#path-stay', '#path-leave', '#stripbar', '#strip', '.tile', 'nav.steps', '.stepbtn'];
+      const boxes = (p) => p.evaluate((sels) => Object.fromEntries(sels.map((sel) => [sel, [...document.querySelectorAll(sel)].map((el) => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map((x) => Math.round(x * 10) / 10).join(' '); }).join(' | ')])), PIECES);
+      const widths = (p) => p.evaluate(() => ({ client: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth, inner: innerWidth, x: Math.round(scrollX), y: Math.round(scrollY) }));
+      const showing = (p) => p.evaluate(() => !!document.getElementById('intro'));
+      const look = (p) => p.evaluate(() => {
+        const o = document.getElementById('intro');
+        if (!o) return null;
+        const r = o.getBoundingClientRect(), bar = document.getElementById('notice-top').getBoundingClientRect(), note = document.querySelector('.bar__note strong').getBoundingClientRect();
+        const hit = document.elementFromPoint(note.left + note.width / 2, note.top + note.height / 2), skip = o.querySelector('.intro__skip'), cs = getComputedStyle(skip), sb = skip.getBoundingClientRect(), plate = o.querySelector('.intro__plate').getBoundingClientRect();
+        const mine = (a) => a.effect && a.effect.target && (a.effect.target === o || o.contains(a.effect.target));
+        return { top: Math.round(r.top * 10) / 10, barBottom: Math.round(bar.bottom * 10) / 10, fills: Math.round(r.left) === 0 && Math.round(r.bottom) === innerHeight && Math.round(r.right) === document.documentElement.clientWidth,
+          fixed: getComputedStyle(o).position, noteSeen: !!hit && !!hit.closest('.bar__note'), stage: o.querySelector('.intro__stage').getAttribute('aria-hidden'),
+          readable: [...o.querySelectorAll('*')].filter((el) => !el.closest('[aria-hidden="true"]') && el.childNodes.length && [...el.childNodes].some((n) => n.nodeType === 3 && n.nodeValue.trim())).map((el) => el.textContent),
+          skip: { tag: skip.tagName, type: skip.type, tab: skip.tabIndex, size: parseFloat(cs.fontSize), color: cs.color, bg: cs.backgroundColor, right: Math.round(r.right - sb.right), bottom: Math.round(r.bottom - sb.bottom), h: Math.round(sb.height), w: Math.round(sb.width) },
+          title: o.querySelector('.intro__name').textContent, lede: o.querySelector('.intro__lede').textContent, page: document.getElementById('book-name').textContent,
+          // The pages lie with Step 3 at the bottom, so they are read in the order of their numbers.
+          steps: [...o.querySelectorAll('.intro__write')].map((w) => [w.querySelector('.intro__n').textContent, w.querySelector('.intro__t').textContent]).sort(), tabs: [...document.querySelectorAll('.stepbtn__t')].map((t, i) => [String(i + 1), t.textContent]),
+          plateIn: plate.left >= r.left && plate.right <= r.right && plate.top >= r.top && plate.bottom <= r.bottom,
+          namesIn: [...o.querySelectorAll('.intro__t span, .intro__n')].every((s) => { const b = s.getBoundingClientRect(); return b.width > 0 && b.left >= r.left && b.right <= r.right + 0.5 && b.bottom <= r.bottom; }),
+          anims: document.getAnimations().filter(mine).map((a) => ({ cls: a.effect.target === o ? 'intro' : (a.effect.target.className || 'letter'), delay: a.effect.getTiming().delay, dur: a.effect.getTiming().duration, once: a.effect.getComputedTiming().iterations === 1,
+            props: [...new Set(a.effect.getKeyframes().flatMap((k) => Object.keys(k)))].filter((k) => !['offset', 'computedOffset', 'easing', 'composite'].includes(k)).sort().join('+'),
+            turn: a.effect.getKeyframes().map((k) => k.transform || '').join(' ').includes('rotateY') })) };
+      });
+      // The contrast of the Skip Intro words against its own backing, laid over black (its worst case on the marble).
+      const lum = (rgb) => { const [r, g, b] = rgb.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+      const contrast = (fg, bg) => { const f = fg.match(/[\d.]+/g).map(Number), b = bg.match(/[\d.]+/g).map(Number), a = b.length > 3 ? b[3] : 1, over = b.slice(0, 3).map((v) => v * a);
+        const l1 = lum(f.slice(0, 3)), l2 = lum(over); return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05); };
+      const mouseAt = async (p, x, y) => { for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await p._send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: type === 'mouseMoved' ? 0 : 1 }); };
+      // A finger drawn up the screen, as touch events: a swipe that scrolls the page.
+      const swipe = async (p, x, from, to) => {
+        await p._send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: from }] });
+        for (let y = from - 10; y >= to; y -= 10) { await p._send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] }); await sleep(8); }
+        await p._send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await sleep(250);
+      };
+      const center = (p, sel) => p.evaluate((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, sel);
+      const fresh = async (width, height, mobile, more = {}) => {
+        const p = await browser.newPage({ width, height, mobile });
+        if (more.touch) await p._send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+        if (more.features || more.media) await p.emulateMedia({ media: more.media || '', features: more.features || [] });
+        await front(p);
+        await p.goto(more.url || MOTION_URL);
+        await p.waitFor(() => !!(window.fullCreditKY && document.getElementById('f-salary')));
+        return p;
+      };
+      const html = fs.readFileSync(PAGE_FILE, 'utf8');
+      check('opening: the page has no opening in its HTML: a script builds it, right after the top line, so it is in place before the page under it is first drawn',
+        !/id="intro"/.test(html) && /<\/header>\s*\n(?:<!--[\s\S]*?-->\s*\n)?<script id="intro-script">/.test(html), '');
+
+      // A run with no input at each of the four sizes: under the top line, the disclaimer in sight, gone in time, and the page as it was.
+      for (const [width, height, mobile] of [[1366, 650, false], [1280, 800, false], [390, 664, true], [320, 568, true]]) {
+        const size = `${width} by ${height}`;
+        const off = await openAt(browser, QUIET_URL, { width, height, mobile });
+        const offBoxes = await boxes(off), offWide = await widths(off);
+        const on = await fresh(width, height, mobile);
+        const first = await look(on), during = await widths(on), duringBoxes = await boxes(on);
+        await on.waitFor(() => !document.getElementById('intro'), { timeout: 8000 }).catch(() => {});
+        const goneAt = await on.evaluate(() => (document.getElementById('intro') ? null : Math.round(performance.now())));
+        await motionSettled(on);
+        const after = await widths(on), afterBoxes = await boxes(on), moved = PIECES.filter((sel) => afterBoxes[sel] !== offBoxes[sel]), movedDuring = PIECES.filter((sel) => duringBoxes[sel] !== offBoxes[sel]);
+        check(`opening, ${size}: it shows as the page opens, fixed under the top line and filling the rest of the window, with the "For education only" line in sight above it`,
+          !!first && first.fixed === 'fixed' && first.top === first.barBottom && first.fills && first.noteSeen, JSON.stringify(first && { top: first.top, bar: first.barBottom, fills: first.fills, note: first.noteSeen }));
+        check(`opening, ${size}: the label, the three step names and the pages' numbers are inside the window, and the names are the step buttons' own`,
+          !!first && first.plateIn && first.namesIn && first.tabs.length === 3 && same(first.steps, first.tabs) && first.title === first.page && first.lede === 'You earned a pension.', JSON.stringify(first && { steps: first.steps, tabs: first.tabs, plate: first.plateIn, inside: first.namesIn, title: first.title }));
+        check(`opening, ${size}: with no input it is gone ${goneAt}ms after the page started to load (no more than 4.5 seconds), and the page is at the top`,
+          goneAt !== null && goneAt <= 4500 && after.y === 0 && after.x === 0, JSON.stringify({ goneAt, after }));
+        check(`opening, ${size}: every first-screen piece is where it is with motion off, while it plays and afterward, and the page is as wide as with motion off throughout`,
+          moved.length === 0 && movedDuring.length === 0 && same(during, offWide) && same(after, offWide), JSON.stringify({ moved, movedDuring, during, after, off: offWide }));
+        if (width === 1366) {
+          const a = first.anims, letters = a.filter((x) => x.cls === 'letter'), turns = a.filter((x) => x.turn), flips = turns.filter((x) => /intro__page/.test(x.cls) && x.delay >= 2000 && /rotateY/.test(x.props + 'rotateY')).filter((x) => x.dur < 600).sort((m, n) => m.delay - n.delay);
+          const cover = turns.find((x) => /intro__cover/.test(x.cls)), fade = a.find((x) => x.cls === 'intro'), end = Math.max(...a.map((x) => x.delay + x.dur));
+          check('opening: only transform and opacity move, each once, and the whole of it lasts 3.3 seconds',
+            a.length > 20 && a.every((x) => x.once && ['opacity', 'transform', 'opacity+transform'].includes(x.props)) && end === 3300, JSON.stringify({ n: a.length, end, odd: a.filter((x) => !['opacity', 'transform', 'opacity+transform'].includes(x.props)) }));
+          check('opening: beat 1, the ten letters of "Full Credit" rise in one at a time, then the rule is drawn and the line fades in, all within 1.4 seconds; beat 2, the cover swings on its spine from 1.4 to 2.1 seconds',
+            letters.length === 10 && letters.every((x, i) => i === 0 || x.delay > letters[i - 1].delay) && letters.every((x) => x.delay + x.dur <= 1400) && !!cover && cover.delay === 1400 && cover.dur === 700, JSON.stringify({ letters: letters.map((x) => x.delay), cover }));
+          check('opening: beat 3, three pages flip past from 2.1 to about 2.9 seconds, each starting before the one above it has gone; beat 4, the last page settles as everything fades out over the last 0.4 seconds',
+            flips.length === 3 && flips[0].delay === 2100 && flips.every((x, i) => i === 0 || x.delay < flips[i - 1].delay + flips[i - 1].dur) && flips[2].delay + flips[2].dur <= 2950 && !!fade && fade.delay === 2900 && fade.dur === 400 && fade.props === 'opacity',
+            JSON.stringify({ flips, fade }));
+          const sk = first.skip, ratio = contrast(sk.color, sk.bg);
+          check(`opening: a screen reader meets only the Skip Intro button. It is small gray type in the bottom corner, readable (contrast ${ratio.toFixed(1)} to 1 at worst) and in the Tab order`,
+            first.stage === 'true' && same(first.readable, ['Skip Intro']) && sk.tag === 'BUTTON' && sk.type === 'button' && sk.tab === 0 && sk.size <= 14 && sk.size >= 12 && sk.color === 'rgb(86, 96, 90)' && ratio >= 4.5 && sk.right <= 24 && sk.bottom <= 24 && sk.h <= 40,
+            JSON.stringify({ stage: first.stage, readable: first.readable, sk }));
+          // Ten seconds after the load nothing is animating.
+          await on.waitFor(() => performance.now() > 10000, { timeout: 12000 });
+          const later = await on.evaluate(() => ({ anims: document.getAnimations().length, ...window.fullCreditKY.motion(), left: document.querySelectorAll('.intro, .intro__leaf').length }));
+          check('opening: ten seconds after the load nothing is animating and nothing of it is left on the page', later.anims === 0 && later.running === 0 && later.intro === false && later.left === 0, JSON.stringify(later));
+        }
+        check(`opening, ${size}: no page errors`, on.errors.length + off.errors.length === 0, on.errors.concat(off.errors).join('\n'));
+        await on.close(); await off.close();
+      }
+
+      // What does not end it: a click on it, a tap, the wheel, a swipe and ordinary keys. The page does not scroll meanwhile.
+      {
+        const desk = await fresh(1280, 800, false), mid = await center(desk, '#intro'), tries = [];
+        await mouseAt(desk, mid.x, mid.y); tries.push(['click', await showing(desk), (await widths(desk)).y]);
+        await desk._send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: mid.x, y: mid.y, deltaX: 0, deltaY: 500 }); await sleep(120); tries.push(['wheel', await showing(desk), (await widths(desk)).y]);
+        for (const key of ['x', 'Enter', 'Space', 'PageDown', 'ArrowDown', 'End']) { await desk.press(key); await sleep(30); tries.push([key, await showing(desk), (await widths(desk)).y]); }
+        const keptAll = await showing(desk);
+        await desk.waitFor(() => !document.getElementById('intro'), { timeout: 8000 });
+        // The same wheel once it has gone does scroll, so the test above means something.
+        await desk._send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: mid.x, y: mid.y, deltaX: 0, deltaY: 500 }); await sleep(250);
+        const wheelLater = (await widths(desk)).y;
+        check('opening: a click on it, the mouse wheel and the keys x, Enter, Space, Page Down, Arrow Down and End do not end it, and the page stays at the top (the same wheel scrolls the page once it has gone)',
+          tries.every((t) => t[1] === true && t[2] === 0) && keptAll && wheelLater > 0, JSON.stringify({ tries, wheelLater }));
+        const phone = await fresh(390, 664, true, { touch: true }), pm = await center(phone, '#intro'), taps = [];
+        await phone._send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: pm.x, y: pm.y }] }); await phone._send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        taps.push(['tap', await showing(phone), (await widths(phone)).y]);
+        await swipe(phone, Math.round(pm.x), Math.round(pm.y + 150), Math.round(pm.y - 150));
+        taps.push(['swipe', await showing(phone), (await widths(phone)).y]);
+        await phone.waitFor(() => !document.getElementById('intro'), { timeout: 8000 });
+        await swipe(phone, Math.round(pm.x), Math.round(pm.y + 150), Math.round(pm.y - 150));
+        const swipeLater = (await widths(phone)).y;
+        check('opening: on a phone a tap on it and a swipe do not end it, and the page stays at the top (the same swipe scrolls the page once it has gone)', taps.every((t) => t[1] === true && t[2] === 0) && swipeLater > 0, JSON.stringify({ taps, swipeLater }));
+        check('opening: no page errors while it was clicked, scrolled and typed at', desk.errors.length + phone.errors.length === 0, desk.errors.concat(phone.errors).join('\n'));
+        await desk.close(); await phone.close();
+      }
+
+      // What ends it at once: Skip Intro, Escape, a button in the top line. The Skip To Content link too.
+      {
+        const ends = {};
+        let p = await fresh(1280, 800, false);
+        const sk = await center(p, '.intro__skip');
+        await mouseAt(p, sk.x, sk.y);
+        ends.skip = await p.evaluate(() => ({ gone: !document.getElementById('intro'), y: scrollY, focus: document.activeElement && document.activeElement.id }));
+        await p.close();
+        p = await fresh(1280, 800, false);
+        await p.press('Escape');
+        ends.escape = await p.evaluate(() => ({ gone: !document.getElementById('intro'), y: scrollY }));
+        await p.close();
+        p = await fresh(1280, 800, false);
+        const about = await center(p, '.bar__nav > [data-open="dlg-about"]');
+        await mouseAt(p, about.x, about.y);
+        ends.about = await p.evaluate(() => ({ gone: !document.getElementById('intro'), dialog: document.getElementById('dlg-about').open }));
+        await p.close();
+        p = await fresh(390, 664, true);
+        const more = await center(p, '#btn-more');
+        await mouseAt(p, more.x, more.y);
+        ends.more = await p.evaluate(() => ({ gone: !document.getElementById('intro'), menu: !document.getElementById('more-menu').hidden }));
+        await p.close();
+        p = await fresh(1280, 800, false);
+        await p.click('.bar__nav > [data-motion-toggle]');
+        ends.pause = await p.evaluate(() => ({ gone: !document.getElementById('intro'), motion: document.documentElement.getAttribute('data-motion'), anims: document.getAnimations().length }));
+        await p.close();
+        check('opening: Skip Intro ends it at once, with the page at the top and the keyboard handed to the page', ends.skip.gone && ends.skip.y === 0 && ends.skip.focus === 'main', JSON.stringify(ends.skip));
+        check('opening: Escape ends it at once', ends.escape.gone && ends.escape.y === 0, JSON.stringify(ends.escape));
+        check('opening: a button in the top line ends it at once and does its own job: About opens, More opens its menu on a phone, and Pause Motion turns motion off with nothing left moving',
+          ends.about.gone && ends.about.dialog && ends.more.gone && ends.more.menu && ends.pause.gone && ends.pause.motion === 'off' && ends.pause.anims === 0, JSON.stringify(ends));
+        // By keyboard: Skip Intro comes right after the top line's buttons, and Enter on it ends it.
+        p = await fresh(1280, 800, false);
+        await p.evaluate(() => { if (document.activeElement) document.activeElement.blur(); });
+        const order = [];
+        for (let i = 0; i < 12; i++) { await p.press('Tab'); const n = await p.evaluate(() => { const el = document.activeElement; return el.classList.contains('intro__skip') ? 'Skip Intro' : el.id ? '#' + el.id : el.textContent.trim(); }); order.push(n); if (n === 'Skip Intro') break; }
+        await p.press('Enter');
+        const byKey = await p.evaluate(() => ({ gone: !document.getElementById('intro'), focus: document.activeElement && document.activeElement.id }));
+        await p.close();
+        check(`opening: by keyboard, Skip Intro comes right after the top line's buttons (${order.join(', ')}), and Enter on it ends it and moves on into the page`,
+          same(order, ['Skip To Content', '#btn-open', '#btn-save', '#btn-new', 'Rules And Sources', 'About', 'Pause Motion', 'Skip Intro']) && byKey.gone && byKey.focus === 'main', JSON.stringify({ order, byKey }));
+        p = await fresh(1280, 800, false);
+        await p.evaluate(() => { if (document.activeElement) document.activeElement.blur(); });
+        await p.press('Tab'); await p.press('Enter');
+        const viaSkip = await p.evaluate(() => ({ gone: !document.getElementById('intro'), focus: document.activeElement && document.activeElement.id }));
+        await p.close();
+        check('opening: the Skip To Content link ends it too, since it is the keyboard\'s way past the top line', viaSkip.gone && viaSkip.focus === 'main', JSON.stringify(viaSkip));
+      }
+
+      // When it never shows: motion off, a device that asks for less motion, paper and scripts off. It plays once a load.
+      {
+        const never = {};
+        for (const [name, more] of [['?motion=off', { url: QUIET_URL }], ['reduced motion', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }], ['print', { media: 'print' }]]) {
+          const p = await fresh(1280, 800, false, more);
+          never[name] = await p.evaluate(() => document.querySelectorAll('#intro, .intro').length);
+          await p.close();
+        }
+        const dark = await browser.newPage({ width: 1280, height: 800 });
+        await dark._send('Emulation.setScriptExecutionDisabled', { value: true });
+        await dark.goto(MOTION_URL);
+        never['scripts off'] = await dark.evaluate(() => document.querySelectorAll('#intro, .intro').length);
+        await dark.close();
+        // Printing while it plays: paper never shows it, and it is ended.
+        const p = await fresh(1280, 800, false);
+        await p.emulateMedia({ media: 'print' });
+        const onPaper = await p.evaluate(() => { const o = document.getElementById('intro'); return o ? getComputedStyle(o).display : 'gone'; });
+        await p.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+        const printed = await p.evaluate(() => !document.getElementById('intro'));
+        await p.emulateMedia({ media: '' });
+        await p.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+        // It plays once a load: New, Open, Clear Example and Show The Example do not bring it back.
+        await motionSettled(p);
+        const again = [];
+        const watchFor = () => p.evaluate(() => new Promise((done) => { let seen = false, n = 0; const tick = () => { seen = seen || !!document.querySelector('#intro, .intro'); if (++n < 20) requestAnimationFrame(tick); else done(seen); }; tick(); }));
+        await p.click('#btn-clear-example'); again.push(['Clear Example', await watchFor()]);
+        await p.evaluate(() => document.querySelector('[data-show-example]').click()); again.push(['Show The Example', await watchFor()]);
+        await p.click('#btn-new'); if (await p.evaluate(() => document.getElementById('dlg-confirm').open)) await p.click('#confirm-go'); again.push(['New', await watchFor()]);
+        await loadPlan(p, tmp, PLANS[1]); again.push(['Open', await watchFor()]);
+        check('opening: it never shows with ?motion=off, with reduced motion, on paper or with scripts off', Object.values(never).every((n) => n === 0), JSON.stringify(never));
+        check('opening: printing while it plays leaves it off the paper and ends it', onPaper === 'none' && printed, JSON.stringify({ onPaper, printed }));
+        check('opening: it plays once a load, and Clear Example, Show The Example, New and Open do not bring it back', again.every((a) => a[1] === false), JSON.stringify(again));
+        check('opening: no page errors when it is printed, or after New and Open', p.errors.length === 0, p.errors.join('\n'));
+        await p.close();
+      }
+    } catch (err) { check('opening: ran to the end', false, err.stack || err); }
   }
 }
 
