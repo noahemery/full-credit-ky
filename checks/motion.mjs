@@ -141,6 +141,56 @@ function textDiffs(on, off) {
 export async function motionChecks({ browser, check, tmp, only = [] }) {
   const want = (n) => !only.length || only.includes(n);
 
+  // ---- 10 to 17. The extended effects, one at a time ----
+  // Each is checked for what it shows while it plays and that it ends on the plain page. Items 18 to 23 below then
+  // cover all of them together: the same text as motion off, no layout shift, pausing, and nothing left running.
+  const frames = (p, n = 2) => p.evaluate((n) => new Promise((done) => { const go = () => (n-- > 0 ? requestAnimationFrame(go) : done(true)); go(); }), n);
+  // What is animating now, as "selector-ish name: properties", so a check can say what moved and that it only moved or faded.
+  const animating = (p, sel) => p.evaluate((sel) => document.getAnimations().filter((a) => a.effect && a.effect.target && a.effect.target.matches && a.effect.target.matches(sel)).map((a) => ({
+    pseudo: a.effect.pseudoElement || '', once: a.effect.getComputedTiming().iterations === 1, props: [...new Set(a.effect.getKeyframes().flatMap((k) => Object.keys(k)).filter((k) => !['offset', 'computedOffset', 'easing', 'composite'].includes(k)))].sort().join('+') })), sel);
+  const onlyMoves = (list) => list.length > 0 && list.every((a) => a.once && ['opacity', 'transform', 'opacity+transform'].includes(a.props));
+
+  if (want(10)) {
+    try {
+      const on = await openAt(browser, MOTION_URL), off = await openAt(browser, QUIET_URL);
+      const tally = (p) => p.evaluate(() => { const host = document.querySelector('#s1-formula .tally'), row = host.parentNode;
+        return { row: row.querySelector('dt').textContent, value: row.querySelector('dd').textContent, hidden: host.getAttribute('aria-hidden'), groups: [...host.querySelectorAll('svg')].map((g) => g.querySelectorAll('.tally__mark').length),
+          cross: [...host.querySelectorAll('svg')].map((g) => g.querySelectorAll('.tally__mark--cross').length), heavy: [...host.querySelectorAll('.tally__mark--heavy')].map((m) => Number(m.dataset.year)),
+          inBook: !!host.closest('.book'), wide: host.scrollWidth <= host.clientWidth + 1 }; });
+      const w = workOut(EXAMPLE), steps = TG.milestones(w.s).filter((m) => /multiplier|career factor|counts at/.test(m.text)).map((m) => m.at + (m.past ? 1 : 0)).filter((y) => y <= 32).sort((a, b) => a - b);
+      const t = await tally(off);
+      check(`tally: under "Years of service credit at 55" there are 32 pencil marks in fives, the fifth across the other four, with the marks for years ${steps.join(', ')} (the multiplier steps) drawn heavier, hidden from screen readers and outside the first screen`,
+        t.row === 'Years of service credit at 55' && t.value === '32' && same(t.groups, [5, 5, 5, 5, 5, 5, 2]) && same(t.cross, [1, 1, 1, 1, 1, 1, 0]) && same(t.heavy, steps) && steps.length > 0 && t.hidden === 'true' && !t.inBook && t.wide, JSON.stringify(t));
+      await front(on);
+      await on.evaluate(() => document.querySelector('#s1-formula .tally').scrollIntoView({ block: 'center' }));
+      await frames(on, 3);
+      const first = await animating(on, '.tally__mark');
+      await motionSettled(on);
+      await moveRuler(on, 58);
+      await frames(on, 3);
+      const added = await animating(on, '.tally__mark'), after = await tally(on);
+      await motionSettled(on);
+      await moveRuler(on, 50);
+      await frames(on, 3);
+      const fewer = await animating(on, '.tally__mark'), less = await tally(on);
+      check('tally: the first time it is in view all 32 marks are drawn, each once. Three more years on the ruler draws only the three new marks, and fewer years draws none',
+        first.length === 32 && onlyMoves(first) && added.length === 3 && onlyMoves(added) && same(after.groups, [5, 5, 5, 5, 5, 5, 5]) && fewer.length === 0 && same(less.groups, [5, 5, 5, 5, 5, 2]), JSON.stringify([first.length, added.length, fewer.length, after.groups, less.groups]));
+      await front(off);
+      await off.evaluate(() => document.querySelector('#s1-formula .tally').scrollIntoView({ block: 'center' }));
+      await moveRuler(off, 58);
+      await frames(off, 3);
+      check('tally: with motion off the marks are simply there and follow the ruler', (await animating(off, '.tally__mark')).length === 0 && same((await tally(off)).groups, [5, 5, 5, 5, 5, 5, 5]), '');
+      // A phone: the tally wraps inside its card and nothing scrolls sideways.
+      const phone = await openAt(browser, QUIET_URL, { width: 320, height: 568, mobile: true });
+      await moveRuler(phone, 67); await settle(phone);
+      const narrow = await phone.evaluate(() => ({ marks: document.querySelectorAll('#s1-formula .tally__mark').length, sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        inside: (() => { const h = document.querySelector('#s1-formula .tally').getBoundingClientRect(), c = document.getElementById('s1-formula').getBoundingClientRect(); return h.left >= c.left && h.right <= c.right; })() }));
+      check('tally: at 320 wide, 44 marks wrap inside the card with no sideways scroll', narrow.marks === 44 && narrow.sideways <= 0 && narrow.inside, JSON.stringify(narrow));
+      check('tally: no page errors', on.errors.length + off.errors.length + phone.errors.length === 0, on.errors.concat(off.errors, phone.errors).join('\n'));
+      await on.close(); await off.close(); await phone.close();
+    } catch (err) { check('tally: ran to the end', false, err.stack || err); }
+  }
+
   // ---- 18. Parity across teachers ----
   if (want(18)) {
     try {
@@ -206,7 +256,13 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
       const STEP3 = ['#s3-lead', '#c4', '.cov__row', '.cov__bar', '.way', '.way__big'];
       // The layout box of every piece, and a watcher that reads them every frame and listens for layout shifts.
       const install = (p) => p.evaluate(() => {
-        const box = (el) => { let x = 0, y = 0, n = el; while (n) { x += n.offsetLeft; y += n.offsetTop; n = n.offsetParent; } return x + ' ' + y + ' ' + el.offsetWidth + ' ' + el.offsetHeight; };
+        // Places are read as whole pixels from each piece's measuring parent. A card that is being faded up becomes a measuring
+        // parent for that moment, which would change how the same place rounds. So, for this check only, every card is made
+        // one all the time, on both pages. It changes where nothing is drawn.
+        document.head.appendChild(Object.assign(document.createElement('style'), { textContent: '.card, .chart, .caution { position: relative; }' }));
+        // offsetLeft is measured from the inside of the parent's border, so each parent's border is added on the way up. A card that is
+        // being faded up becomes such a parent for the moment, and without its border in the sum everything inside it would read 1px off.
+        const box = (el) => { let x = 0, y = 0, n = el; while (n) { x += n.offsetLeft; y += n.offsetTop; n = n.offsetParent; if (n) { x += n.clientLeft; y += n.clientTop; } } return x + ' ' + y + ' ' + el.offsetWidth + ' ' + el.offsetHeight; };
         const boxes = (sels) => { const out = {}; for (const sel of sels) out[sel] = [...document.querySelectorAll(sel)].map(box).join(' | '); return out; };
         const shifts = [];
         try { new PerformanceObserver((list) => { for (const e of list.getEntries()) shifts.push({ at: e.startTime, value: e.value, input: e.hadRecentInput }); }).observe({ type: 'layout-shift', buffered: true }); } catch (e) { shifts.push({ at: -1, value: -1 }); }

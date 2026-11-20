@@ -855,6 +855,15 @@ html[data-motion="off"] .btn:hover, html[data-motion="off"] .btn:active { transf
 /* Bars that fill grow from their own foot (the chart) or their own left edge (income bars and the credits bar). */
 .chart__plot .col { transform-box: fill-box; transform-origin: center bottom; }
 .cov__bar .part, .meter .f-ss { transform-box: fill-box; transform-origin: left center; }
+/* Service credit tally: pencil marks under the years of service in How This Pension Is Figured, one for each year,
+   in fives. The mark for a year at which the multiplier steps up is drawn heavier. Each mark grows from where a
+   pencil would start it: the top of a stroke, the left end of the stroke that crosses a group. */
+.tally { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-top: 2px; }
+.tally:empty { display: none; }
+.tally svg { flex: none; overflow: visible; }
+.tally__mark { stroke-width: 1.5; stroke-linecap: round; transform-box: fill-box; transform-origin: center top; }
+.tally__mark--cross { transform-origin: left bottom; }
+.tally__mark--heavy { stroke-width: 3.2; }
 /* Show Your Work: a pencil stroke along the rule above each row of How This Pension Is Figured. It is unseen at
    rest (opacity 0) and takes no room. The script draws it across once as the row appears. */
 #s1-formula .facts > div { position: relative; }
@@ -3716,16 +3725,33 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     else yours = P(null, 'With your numbers, a reduced pension can first start at {*first} and a full one at {*full}.', { first: first, full: full });
     return card('s1-early-title', 'Full And Early Retirement', [P(null, text), yours]);
   }
+  /* Pencil tally marks for the years of service: one for each year, in fives, the fifth across the other four. The
+     mark for a year at which the multiplier steps up is heavier. It is a picture of the number beside it, so screen
+     readers skip it. */
+  function tallyMarks(years) {
+    var n = Math.max(0, Math.floor(num(years))), heavy = {}, groups = [];
+    D.miles.forEach(function (m) { if (/multiplier|career factor|counts at/.test(m.text)) heavy[m.at + (m.past ? 1 : 0)] = true; });
+    for (var g = 0; g * 5 < n; g++) {
+      var svg = sv('svg', { viewBox: '0 0 26 18', width: 26, height: 18, focusable: 'false' });
+      for (var k = 1; k <= 5 && g * 5 + k <= n; k++) {
+        var year = g * 5 + k, cls = 'tally__mark s-ink' + (heavy[year] ? ' tally__mark--heavy' : ''), x = 4 + (k - 1) * 5;
+        svg.appendChild(k < 5 ? sv('line', { class: cls, 'data-year': year, x1: x + 0.8, y1: 2, x2: x, y2: 16 })
+          : sv('line', { class: cls + ' tally__mark--cross', 'data-year': year, x1: 1, y1: 13, x2: 24, y2: 5 }));
+      }
+      groups.push(svg);
+    }
+    return el('dd', { class: 'facts__sub tally', 'aria-hidden': 'true' }, groups);
+  }
   function formulaCard() {
     var p = D.pA, kids = [];
     if (!p.vested) {
       kids.push(P(null, 'A pension is your years of service credit, times a multiplier, times your final average salary: the average of your highest yearly salaries. It starts once you have 5 years of service credit.'));
-      kids.push(el('dl', { class: 'facts', style: 'margin-top:16px' }, [fact('Years of service credit at ' + p.sepAge, yrs(p.service))]));
+      kids.push(el('dl', { class: 'facts', style: 'margin-top:16px' }, [add(fact('Years of service credit at ' + p.sepAge, yrs(p.service)), tallyMarks(p.service))]));
       return kids;
     }
     var m = TG.mult(D.tier, p.drawAge, p.service), rate = pctText(p.rate * 100, 2), rows = [];
     kids.push(P(null, 'Years of service credit, times a multiplier, times your final average salary: the average of your ' + p.fasYears + ' highest yearly salaries. The multiplier is the share of that salary each year of service earns.'));
-    rows.push(fact('Years of service credit at ' + p.sepAge, String(p.service)));
+    rows.push(add(fact('Years of service credit at ' + p.sepAge, String(p.service)), tallyMarks(p.service)));
     rows.push(fact('Multiplier', D.tier === 4 ? rate + '% a year' : (m.over30 > 0 ? rate + '%, then 3.0%' : rate + '% a year'),
       (D.tier === 4 ? 'The TRS 4 rate at age ' + p.drawAge + ' with ' + yrs(p.service) + '. ' : (m.over30 > 0 ? rate + '% for the first 30 years and 3.0% for each year past 30. ' : '')) +
       'Together that is ' + pctText(p.pct * 100, 1) + '% of your final average salary.'));
@@ -5001,6 +5027,21 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       if (i) play(row, [{ opacity: 1, transform: 'scaleX(0)' }, { opacity: 1, transform: 'scaleX(1)', offset: 0.6 }, { opacity: 0, transform: 'scaleX(1)' }], MS.slow, { delay: i * gap, pseudoElement: '::before' });
     });
   }
+  /* ---- Service credit tally ----
+     The first time the tally is in view its marks are drawn one after another. After that, when the ruler adds
+     years, only the new marks are drawn. Fewer years simply shows fewer marks. */
+  var tallyWas = null;
+  function drawTally(host, from) {
+    Array.prototype.forEach.call(host.querySelectorAll('.tally__mark'), function (mark, i) {
+      if (i < from) return;
+      play(mark, [{ transform: 'scale(0)' }, { transform: 'scale(1)' }], MS.fast, { delay: (i - from) * (from ? 30 : 22) });
+    });
+  }
+  function tallyAfterRender() {
+    var host = document.querySelector('#s1-formula .tally'), n = host ? host.querySelectorAll('.tally__mark').length : null;
+    if (host && seenOnce['s1-tally'] && tallyWas !== null && n > tallyWas && host.getClientRects().length) drawTally(host, tallyWas);
+    tallyWas = n;
+  }
   /* Things that play once, the first time they are in view while their step is open. Nothing is hidden to wait for
      its turn: each is drawn whole, and its effect starts as its box reaches the window's edge. Seeing one with
      motion off counts as seeing it, so it does not play later. */
@@ -5008,7 +5049,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     if (!window.IntersectionObserver || !window.Map) return;
     if (viewWatch) viewWatch.disconnect();
     var jobs = [], sec = $('step-' + state.step);
-    if (state.step === 1) { jobs.push(['c1', $('c1-plot'), fillBars]); jobs.push(['s1-formula', $('s1-formula'), showWork]); }
+    if (state.step === 1) {
+      jobs.push(['c1', $('c1-plot'), fillBars]); jobs.push(['s1-formula', $('s1-formula'), showWork]);
+      if (document.querySelector('#s1-formula .tally')) jobs.push(['s1-tally', document.querySelector('#s1-formula .tally'), function (host) { drawTally(host, 0); }]);
+    }
     Array.prototype.forEach.call(sec.querySelectorAll('.cov__bar'), function (n, i) { jobs.push(['s' + state.step + '-cov-' + i, n, fillBars]); });
     Array.prototype.forEach.call(sec.querySelectorAll('.meter svg'), function (n, i) { jobs.push(['s' + state.step + '-meter-' + i, n, fillBars]); });
     jobs = jobs.filter(function (j) { return !seenOnce[j[0]]; });
@@ -5029,6 +5073,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
   /* Called after every drawing of the page. */
   function motionAfterRender() {
     rollList(ROLL_FIRST);
+    tallyAfterRender();
     watchViews();
     var age = D && D.ready ? D.s.retireAge : null;
     if (rulerWas !== null && age !== null && age !== rulerWas) flagsCrossed(rulerWas, age);
@@ -5041,6 +5086,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     rollMemo = {};
     evenSayWas = null;
     rulerWas = null;
+    tallyWas = null;
     years.stop = null;   // Play The Years starts over for the new plan
   }
   function wireMotion() {
