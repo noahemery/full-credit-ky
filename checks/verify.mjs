@@ -114,6 +114,10 @@
 //      The Saved stamp: after a save the word Saved is pressed on just under the Save button, fixed to the window,
 //      hidden from screen readers, for about a second and a half. Nothing moves for it, and it is never shown with
 //      motion off.
+//  27. The motion layer's whole-page checks, which live in checks/motion.mjs and can be run alone from there: the
+//      same text with motion on and off for five teachers, no layout shift, a stress run, Play The Years against
+//      calc.js, pausing, nothing left running, save and open, print and scripts off, the keyboard and high contrast,
+//      a sealed frame, and size and speed. That file's header lists them.
 
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -121,6 +125,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launch, fileUrl } from './cdp.mjs';
+import { motionChecks } from './motion.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PAGE_FILE = path.resolve(here, '..', 'full-credit-ky.html');
@@ -3979,6 +3984,9 @@ try {
     check('motion effects: no page errors', page.errors.length === 0 && quiet.errors.length === 0, page.errors.concat(quiet.errors).join('\n'));
     await page.close(); await quiet.close();
   } catch (err) { check('motion effects: ran to the end', false, err.stack || err); }
+
+  // ---- 27. The motion layer's whole-page checks (checks/motion.mjs) ----
+  try { await motionChecks({ browser, check, tmp }); } catch (err) { check('motion checks: ran to the end', false, err.stack || err); }
 } finally {
   await browser.close();
   fs.rmSync(tmp, { recursive: true, force: true });

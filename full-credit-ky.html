@@ -4272,7 +4272,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     input.setAttribute('aria-valuetext', 'Age ' + age + '. Stay Teaching ' + a + ' a month. Leave Teaching ' + b + ' a month.');
     yearsPlace();
   }
-  /* Stop a run of Play The Years where it stands. done is true when it reached 85 or was ended early by Pause Motion. */
+  /* Stop a run of Play The Years where it stands. done is true when it reached 85 or was ended early by Pause Motion,
+     and then the marker goes to 85. Once a run has been started the button reads Replay, however the run ended, so
+     the same presses leave the same page with motion on and off. */
   function yearsStop(done) {
     var fx = years.fx;
     if (!fx) return;
@@ -4280,7 +4282,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     dropEffect(fx);
     window.cancelAnimationFrame(fx.frame);
     fx.anims.forEach(function (a) { try { a.cancel(); } catch (e) { /* already over */ } });
-    if (done) years.played = true;
+    years.played = true;
     yearsShow(done ? EVEN_END : years.age);
     $('years-play').textContent = years.played ? 'Replay' : 'Play The Years';
   }
