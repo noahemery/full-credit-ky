@@ -3467,7 +3467,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       for (var a = min; a <= max; a++) ticks.push(el('i', { class: a % 5 === 0 ? 'five' : null }, a % 5 === 0 ? el('span', { text: String(a) }) : null));
       fill($('ruler-ticks'), ticks);
       flagNodes = flags.map(function (f) {
-        return el('span', { class: 'flag', 'data-opens': f.opens ? '1' : null, style: 'left:' + round1((f.age - min) / span * 100) + '%' },
+        return el('span', { class: 'flag', 'data-age': f.age, 'data-opens': f.opens ? '1' : null, style: 'left:' + round1((f.age - min) / span * 100) + '%' },
           el('b', null, [yrs(f.at), f.opens ? el('span', { class: 'flag__long', text: ', full pension' }) : null]));
       });
       /* Drawn in age order; fitFlags walks them in the order they were chosen. */
@@ -4649,9 +4649,30 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       if (!play(ghost, [{ opacity: 1 }, { opacity: 0 }], MS.mid, { fill: 'forwards' }, gone)) gone();
     }
   }
+  /* ---- Milestone flags ----
+     When the marker reaches or passes the age a flag stands at, the flag's words do one small pop, and its mark and
+     the ruler's tick under it thicken and darken for a moment. Only the flag that was crossed moves. */
+  var rulerWas = null;
+  function flagsCrossed(a, b) {
+    var min = Number($('ruler-age').min), ticks = $('ruler-ticks').children;
+    var words = 'translateX(calc(-50% + var(--shift, 0px)))';   // where fitFlags put the words. The pop keeps it.
+    flagNodes.forEach(function (n) {
+      var age = Number(n.getAttribute('data-age')), tick = ticks[age - min];
+      if (n.hidden || !(b > a ? (age > a && age <= b) : (age < a && age >= b))) return;
+      play(n.firstChild, [{ transform: words + ' scale(1)' }, { transform: words + ' scale(1.12)', offset: 0.4 }, { transform: words + ' scale(1)' }], MS.slow);
+      play(n, [{ transform: 'scaleX(1)' }, { transform: 'scaleX(3)', offset: 0.4 }, { transform: 'scaleX(1)' }], MS.slow, { pseudoElement: '::after' });
+      if (tick) {
+        var base = tick.className === 'five' ? 1 : 0.8;
+        play(tick, [{ opacity: base, transform: 'scaleX(1)' }, { opacity: 1, transform: 'scaleX(2.5)', offset: 0.4 }, { opacity: base, transform: 'scaleX(1)' }], MS.slow, { pseudoElement: '::before' });
+      }
+    });
+  }
   /* Called after every drawing of the page. */
   function motionAfterRender() {
     rollList(ROLL_FIRST);
+    var age = D && D.ready ? D.s.retireAge : null;
+    if (rulerWas !== null && age !== null && age !== rulerWas) flagsCrossed(rulerWas, age);
+    rulerWas = age;
   }
   /* A different plan altogether (a file opened, New, the example brought back): end everything and forget the old
      amounts, so the new plan is simply shown and nothing counts from one teacher's number to another's. */
@@ -4659,6 +4680,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     finishMotion();
     rollMemo = {};
     evenSayWas = null;
+    rulerWas = null;
   }
   function wireMotion() {
     readTokens();

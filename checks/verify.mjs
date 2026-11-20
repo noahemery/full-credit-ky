@@ -95,6 +95,8 @@
 //      then showing, and with motion off no count appears.
 //      The comparison glide: a new Stop Working At age or Social Security age makes the amounts in the table count,
 //      a box line with new words fades in, and the old headline fades out over the new one without taking room.
+//      The milestone flags: a flag the marker reaches or passes pops once, with its mark and the ruler's tick. A flag
+//      that was not crossed does not move, and nothing is left running.
 
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -3529,9 +3531,43 @@ try {
       sizes.every(([, was, seen]) => seen.length === 1 && seen[0] === was), sizes.map(([sel, was, seen]) => `${sel}: ${was} -> ${seen.join(' / ')}`).join('\n'));
     check('roll: the Stay amount and the summary amounts count too', [1, 2, 3, 4].every((i) => frames.some((f) => f[i].over !== null)), JSON.stringify(frames[4].map((f) => f.over)));
     check('roll: once it ends, each amount is plain text again and reads the same as with motion off', same(after, quietAfter) && after[0] === to50, `${after}\n${quietAfter}`);
+    await front(quiet);
     const offFrames = await rollFrames(quiet, [, 62], 8);
+    await front(page);
     check('roll: with motion off no count appears, and the new amount is simply shown', offFrames.every((f) => f.every((x) => x.over === null)) && offFrames[3][0].text === usd(TG.pensionAt(w60.s, 62).monthly),
       JSON.stringify(offFrames.map((f) => f[0])));
+    // The milestone flags. The example's flags stand at 34, 44 and 50, and both pages have the marker at 50.
+    {
+      const flagState = (p, to) => p.evaluate((to) => new Promise((done) => {
+        const ruler = document.getElementById('ruler-age'), flags = [...document.querySelectorAll('#ruler-flags .flag')];
+        // Left edge and size only: the sentence above the ruler can gain or lose a line as the age changes, which moves the ruler down or up.
+        const box = (el) => { const r = el.getBoundingClientRect(); return [r.left, r.width, r.height].map((x) => Math.round(x * 100) / 100).join(' '); };
+        const rest = flags.map((f) => box(f.firstChild));
+        ruler.value = String(to); ruler.dispatchEvent(new Event('input', { bubbles: true }));
+        let n = 0, peak = 1;
+        const moving = [];
+        const tick = () => {
+          const anims = document.getAnimations().filter((a) => a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('.ruler'));
+          for (const a of anims) { const t = a.effect.target, age = t.dataset.age || (t.closest('.flag') || {}).dataset?.age || 'tick ' + ([...t.parentNode.children].indexOf(t) + Number(ruler.min)); moving.push(age + (a.effect.pseudoElement || '') + ' x' + (a.effect.getComputedTiming().iterations)); }
+          for (const f of flags) { const m = new DOMMatrix(getComputedStyle(f.firstChild).transform); peak = Math.max(peak, m.a); }
+          if (++n < 40) requestAnimationFrame(tick); else done({ ages: flags.map((f) => f.dataset.age), moving: [...new Set(moving)].sort(), peak: Math.round(peak * 100) / 100, rest, after: flags.map((f) => box(f.firstChild)), left: document.getAnimations().length });
+        };
+        requestAnimationFrame(tick);
+      }), to);
+      await front(page);
+      const away = await flagState(page, 47), up = await flagState(page, 52), down = await flagState(page, 49);
+      await front(quiet);
+      const off = await flagState(quiet, 47);
+      await front(page);
+      const POP = ['50 x1', '50::after x1', 'tick 50::before x1'];
+      check('flags: sliding the marker up from 47 to 52 pops the flag at 50 once, with its mark and the ruler tick under it. The flags at 34 and 44 do not move',
+        same(up.ages, ['34', '44', '50']) && same(up.moving, POP) && up.peak > 1.05 && up.peak <= 1.12, JSON.stringify(up));
+      check('flags: sliding back down past 50 pops it again. Sliding off a flag the marker was standing on does not',
+        same(down.moving, POP) && away.moving.length === 0 && away.peak === 1, `${JSON.stringify(down)}\n${JSON.stringify(away)}`);
+      check('flags: afterwards every flag is where it was and nothing is running', same(up.rest, up.after) && same(down.rest, down.after) && up.left === 0 && down.left === 0, JSON.stringify(down));
+      check('flags: with motion off no flag moves', off.moving.length === 0 && off.peak === 1, JSON.stringify(off));
+      await motionSettled(page);
+    }
     // The comparison glide, in Step 2 with See Every Number open.
     {
       for (const p of [page, quiet]) {
