@@ -472,6 +472,44 @@ export async function motionChecks({ browser, check, tmp, only = [] }) {
       await on.close(); await off.close();
     } catch (err) { check('pause: ran to the end', false, err.stack || err); }
   }
+
+  // ---- 23. Nothing left running ----
+  // Every animation the page starts is noted as it is made. After a burst of everything, ending with Play The Years,
+  // the page is left alone for ten seconds. Then nothing may be animating, and nothing ever started may repeat.
+  if (want(23)) {
+    try {
+      const spy = (p) => p._send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { const made = []; window.__made = made; const real = Element.prototype.animate;
+        Element.prototype.animate = function (frames, opts) { const a = real.call(this, frames, opts); made.push(a); return a; }; })();` });
+      const page = await openAt(browser, MOTION_URL, { before: spy });
+      await front(page);
+      await page.evaluate(() => new Promise(async (done) => {
+        const frame = () => new Promise((r) => requestAnimationFrame(() => r())), fire = (el) => el.dispatchEvent(new Event('input', { bubbles: true }));
+        const r = document.getElementById('ruler-age');
+        for (const age of [49, 60, 44, 52]) { r.value = String(age); fire(r); await frame(); }
+        document.getElementById('s1-formula').scrollIntoView({ block: 'center' }); await frame();
+        document.getElementById('btn-save').click(); await frame();
+        document.querySelector('.stepbtn[data-step="3"]').click(); await frame();
+        document.querySelector('.stepbtn[data-step="2"]').click(); await frame();
+        document.getElementById('stop-up').click(); await frame();
+        document.querySelector('#claim-seg input[value="62"]').click(); await frame();
+        document.getElementById('years').scrollIntoView({ block: 'center' });
+        document.getElementById('years-play').click();   // the last input: six seconds of it
+        done(true);
+      }));
+      const seen = [];
+      for (let i = 0; i < 20; i++) { await sleep(500); seen.push(await page.evaluate(() => ({ anims: document.getAnimations().length, running: window.fullCreditKY.motion().running, forever: document.getAnimations().filter((a) => a.effect.getComputedTiming().iterations === Infinity).length }))); }
+      const end = await page.evaluate(() => ({ anims: document.getAnimations().map((a) => a.playState + ' ' + (a.animationName || a.transitionProperty || 'script')), running: window.fullCreditKY.motion().running, made: window.__made.length,
+        states: [...new Set(window.__made.map((a) => a.playState))], forever: window.__made.filter((a) => !a.effect || a.effect.getTiming().iterations !== 1).length,
+        longest: Math.max(...window.__made.map((a) => (a.effect ? a.effect.getComputedTiming().endTime : 0))), tab: document.getElementById('years-tab').textContent,
+        sheet: [...document.styleSheets].flatMap((sh) => [...sh.cssRules]).map((r) => r.cssText).filter((t) => /infinite|animation-iteration-count/.test(t)).length }));
+      check(`nothing left running: ten seconds after the last input no animation is running or held (${end.made} were started by the script, the longest ${Math.round(end.longest)}ms), and Play The Years has ended at 85`,
+        end.anims.length === 0 && end.running === 0 && end.made > 40 && end.states.every((st) => st === 'finished' || st === 'idle') && end.tab === '85' && end.longest <= 6600 && seen[seen.length - 1].anims === 0, JSON.stringify(end));
+      check('nothing left running: every animation the script started plays exactly once, none seen along the way repeats forever, and the style sheet has no rule that repeats one',
+        end.forever === 0 && end.sheet === 0 && seen.every((x) => x.forever === 0), JSON.stringify({ forever: end.forever, sheet: end.sheet }));
+      check('nothing left running: no page errors', page.errors.length === 0, page.errors.join('\n'));
+      await page.close();
+    } catch (err) { check('nothing left running: ran to the end', false, err.stack || err); }
+  }
 }
 
 // ---- run alone ----
