@@ -80,6 +80,8 @@
 //      The account cards call the 12% bracket and the 6% return starting guesses from Your Numbers until the teacher
 //      changes them, the rollover income line ends "Not guaranteed.", the cash card says state income tax may also
 //      apply, and the heads-up says a refund owes income tax, plus the penalty unless you leave at 55 or later.
+//      Kentucky Deferred Comp is "open to public school employees where the district takes part. Ask your district.",
+//      in Rules And Sources and in Step 3, and nowhere is it open to public school employees without that.
 
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -3321,6 +3323,15 @@ try {
       check('final review, the account cards: a bracket and a return the teacher changed are called theirs, not guesses, and the rollover line still ends "Not guaranteed."',
         own.cash.includes('income tax at your 22% bracket. State income tax may also apply.') && /At your 5% yearly return it could pay about \$[\d,]+ a month from age 67\. Not guaranteed\.$/.test(own.rollover)
         && !/starting guess/.test(own.cash + own.rollover), `${own.cash}\n${own.rollover}`);
+    }
+    // The state savings program is open only where the district takes part.
+    {
+      await loadPlan('deferred-comp', EXAMPLE);
+      const step3 = await stepText(page, 3), rules = await page.evaluate(() => document.getElementById('dlg-rules').textContent.replace(/\s+/g, ' '));
+      const WANT = 'Kentucky Deferred Comp is the state 457(b) and 401(k) program, open to public school employees where the district takes part. Ask your district.';
+      const source = fs.readFileSync(PAGE_FILE, 'utf8'), bare = source.match(/open to public school employees(?! where the district takes part\. Ask your district\.)/g) || [];
+      check('final review, Kentucky Deferred Comp: Rules And Sources and Step 3 both say it is "open to public school employees where the district takes part. Ask your district.", and no line says it without that',
+        rules.includes(WANT) && step3.includes(WANT) && bare.length === 0, `rules: ${rules.includes(WANT)}, step 3: ${step3.includes(WANT)}, without it: ${bare.length}`);
     }
     check('final review: no page errors', page.errors.length === 0, page.errors.join('\n'));
     await page.close();

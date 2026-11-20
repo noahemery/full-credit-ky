@@ -1439,7 +1439,7 @@ dialog[open] { display: flex; flex-direction: column; }
       <li>$24,500 a year across 403(b) and 401(k) plans, and a separate $24,500 in a 457(b).</li>
       <li>Catch-up: $8,000 more at 50, or $11,250 at 60 to 63.</li>
       <li>IRA: $7,500, or $8,600 at 50.</li>
-      <li>Kentucky Deferred Comp is the state 457(b) and 401(k) program open to public school employees.</li>
+      <li>Kentucky Deferred Comp is the state 457(b) and 401(k) program, open to public school employees where the district takes part. Ask your district.</li>
     </ul>
 
     <h3>Taxes</h3>
@@ -4420,7 +4420,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
         '457(b) plan: a separate ' + usd(L.deferral) + ' a year.',
         'From age 50: ' + usd(L.catch50) + ' more. At 60 to 63: ' + usd(L.catch6063) + ' more.',
         'IRA: ' + usd(L.ira) + ' a year, or ' + usd(L.ira + L.iraCatch) + ' from age 50.',
-        'Kentucky Deferred Comp is the state 457(b) and 401(k) program open to public school employees.'
+        'Kentucky Deferred Comp is the state 457(b) and 401(k) program, open to public school employees where the district takes part. Ask your district.'
       ].map(function (t) { return el('li', { style: 'grid-template-columns:minmax(0,1fr)' }, el('p', { class: 'miles__what', style: 'grid-column:1', text: t })); }))])
     ]);
   }
