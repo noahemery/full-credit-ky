@@ -613,6 +613,55 @@ p, li, dd { text-wrap: pretty; }
 .even__give li { padding-block: 8px; border-top: 1px solid var(--line); font-size: 15.5px; line-height: 1.4; font-variant-numeric: tabular-nums; }
 .even__give li:first-child { border-top: 0; }
 .even__none { margin-top: 14px; font-size: 15px; line-height: 1.4; color: var(--muted); }
+/* Play The Years: two tracks in the style of the first screen's ruler, one for each path, from the stop age to 85.
+   Under each ruler strip, a band for each check starts at the age that check starts, with its name written above
+   it. A marker stands across both tracks at one age, and each track's heading gives that path's total at that age.
+   The marker is moved with transform only. The slider that moves it lies unseen over the whole plot. */
+.years { --thumb: 30px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+@media (pointer: coarse) { .years { --thumb: 44px; } }
+.years__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.years__head h4 { font: 700 17px/1.3 var(--display); font-variant-numeric: lining-nums; }
+/* The button keeps the width of its longer label, so it does not shrink or move when it reads Replay. */
+#years-play { flex-direction: column; gap: 0; }
+#years-play::after { content: "Play The Years"; height: 0; overflow: hidden; visibility: hidden; }
+.years__plot { position: relative; margin-top: 10px; padding-bottom: 30px; }
+/* One line under the tracks on what the marker's amounts are, set like the comparison's other small lines. */
+.years__cap { font-size: 14.5px; line-height: 1.45; color: var(--muted); max-width: 46em; }
+.ytrack + .ytrack { margin-top: 14px; }
+.ytrack__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 14px; line-height: 1.4; }
+.ytrack__name { font-weight: 600; }
+.ytrack__sum { color: var(--muted); text-align: right; white-space: nowrap; font-variant-numeric: lining-nums tabular-nums; }
+/* The total changes as the marker moves. Its box is wide enough for $99,999 and does not change with the digits. */
+.ytrack__sum b { display: inline-block; min-width: 7ch; text-align: right; font: 700 17px/1.2 var(--display); font-variant-numeric: lining-nums tabular-nums; color: var(--ink); }
+.ytrack__plot { position: relative; margin-top: 8px; }
+.ytrack__plot svg { width: 100%; height: auto; overflow: visible; }
+.years__range { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; margin: 0; background: transparent; -webkit-appearance: none; appearance: none; cursor: ew-resize; touch-action: pan-y; }
+.years__range::-webkit-slider-runnable-track { height: 100%; background: transparent; }
+.years__range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: var(--thumb); height: 100%; border: 0; background: transparent; }
+.years__range::-moz-range-track { height: 100%; background: transparent; }
+.years__range::-moz-range-thumb { width: var(--thumb); height: 100%; border: 0; border-radius: 0; background: transparent; }
+.years__range:focus-visible { outline: none; }
+.years__mark {
+  position: absolute; z-index: 1; top: -5px; bottom: -5px; left: 0; width: var(--thumb); border: 2px solid var(--ink); border-radius: 6px; pointer-events: none;
+  background: linear-gradient(90deg, transparent calc(50% - 1px), var(--ink) calc(50% - 1px), var(--ink) calc(50% + 1px), transparent calc(50% + 1px)), rgba(255, 255, 255, .26);
+  box-shadow: 0 2px 5px rgba(20, 23, 26, .3);
+}
+.years__range:focus-visible ~ .ytrack .years__mark { box-shadow: 0 0 0 2px #fff, 0 0 0 5px var(--focus); }
+.years__tab {
+  position: absolute; top: calc(100% + 2px); left: -2px; display: grid; place-items: center; width: var(--thumb); height: 19px; border-radius: 0 0 6px 6px;
+  background: var(--ink); color: #fff; font: 700 13px/1 var(--font); font-variant-numeric: lining-nums tabular-nums;
+}
+.yruler { fill: url(#grad-ruler); stroke: var(--ruler-edge); stroke-width: 1; }
+.ytick { stroke: var(--ruler-ink); stroke-width: 1; opacity: .8; }
+.ytick--five { stroke-width: 1.5; opacity: 1; }
+.ynum { font: 700 12px/1 var(--font); fill: var(--ruler-ink); font-variant-numeric: lining-nums tabular-nums; }
+/* The band names lie in a drawing of their own laid over each track, above the marker, and each is edged in paper,
+   so the marker passes behind a name and never over it: every name stays whole wherever the marker stands. The edge
+   is wide enough to cover a letter's softened rim, and each name's edge is clipped to its own row, so it never cuts
+   into the band below or the ruler above. The layer has the track's own size and place, takes no room and lets the
+   pointer through to the slider. */
+.ytrack__plot .ytrack__names { position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; }
+.yname { font-size: 12.5px; font-weight: 600; fill: var(--ink); paint-order: stroke; stroke: var(--card); stroke-width: 6px; stroke-linejoin: round; }
 /* See Every Number: the whole table, closed until the reader asks for it. On paper it is open. */
 .evenall { margin-top: 16px; border-top: 1px solid var(--line); }
 .evenall > summary { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; font-size: 16px; font-weight: 600; cursor: pointer; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; list-style: none; border-radius: 4px; }
@@ -739,11 +788,186 @@ dialog[open] { display: flex; flex-direction: column; }
   .numbers .seg label { padding: 0 8px; }
 }
 
-/* ===== Motion: only small feedback, and none if the reader asks for less ===== */
+/* ===== Motion: small feedback and an optional layer of movement, with one switch that turns all of it off =====
+   The switch is html[data-motion="off"]. The script in the head sets it when the device asks for less motion or the
+   address ends in ?motion=off, and Pause Motion sets it while the page is open. Nothing is remembered between visits.
+   Every effect moves or fades only (transform and opacity), plays once, and ends in the state the page shows with
+   motion off. An effect that needs a starting state gets it from the script, never from a style here, so nothing is
+   hidden when scripts are off. */
+:root { --m-fast: 120ms; --m-mid: 220ms; --m-slow: 420ms; --m-ease: var(--ease); }
+html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="off"] *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+html[data-motion="off"] .btn:hover, html[data-motion="off"] .btn:active { transform: none !important; }
+/* With scripts off there is no switch, so the device's own setting is followed here. */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
-  .btn:hover, .btn:active { transform: none !important; }
+  html:not([data-motion="on"]) *, html:not([data-motion="on"]) *::before, html:not([data-motion="on"]) *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+  html:not([data-motion="on"]) .btn:hover, html:not([data-motion="on"]) .btn:active { transform: none !important; }
 }
+/* Pause Motion keeps the width of its longer label in the top line and the footer, so nothing beside it moves or
+   wraps when it reads Play Motion. */
+.bar__nav > [data-motion-toggle], .foot [data-motion-toggle] { flex-direction: column; justify-content: center; gap: 0; }
+.foot [data-motion-toggle] { display: inline-flex; align-items: flex-start; }
+.bar__nav > [data-motion-toggle]::after, .foot [data-motion-toggle]::after { content: "Pause Motion"; height: 0; overflow: hidden; visibility: hidden; }
+/* A number that rolls. The amount keeps its finished text, unseen, so its box is as wide as it will end up and a
+   screen reader hears only that. The count is laid over it from a box of no width, so nothing beside it moves. */
+.rollbox { white-space: nowrap; }
+.rollbox__final { opacity: 0; }
+.roll { display: inline-flex; width: 0; white-space: nowrap; pointer-events: none; }   /* the count takes the amount's own figures, so its last frame is the amount */
+.roll--end { justify-content: flex-end; }
+/* The Saved stamp: pressed onto the page just under the Save button after a save, held about a second, then gone.
+   It is fixed to the window, so it takes no room and nothing moves for it. With motion off it is never shown: the
+   line under the example banner already says the plan was saved, and that line is what a screen reader hears. */
+.stamp {
+  position: fixed; z-index: 40; left: 0; top: 0; padding: 3px 11px 4px; border: 2px solid var(--ink); border-radius: 5px; background: var(--card); color: var(--ink);
+  font: 700 15px/1.2 var(--display); letter-spacing: .03em; transform: rotate(-4deg); opacity: 0; pointer-events: none;   /* unseen at rest: only the effect shows it */
+}
+@media print { .stamp { display: none !important; } }
+/* The opening: as the page opens with motion on, the page's composition notebook fills the window under the top line.
+   The cover's label is written and the cover opens onto a contents page, whose three steps are written in one after
+   another. Then a run of pages flips past as light comes up through the paper, and the light fades into the page.
+   About 6 seconds, once a load. A script lays it over the finished page, so it takes no room and only moves and
+   fades. Skip Intro, Escape, Skip To Content or a top-line button ends it at once. */
+.intro {
+  position: fixed; z-index: 50; left: 0; right: 0; bottom: 0; top: 0; overflow: hidden; background: #17191b;
+  --rule: 34px; --margin: 76px; --spine: 22px; --edge-t: 6px; --edge-r: 11px; --edge-b: 11px; --fold: 30%;
+}
+.intro__stage { position: absolute; inset: 0; perspective: 2200px; perspective-origin: 50% 42%; forced-color-adjust: none; }
+.intro__leaf { position: absolute; inset: 0; transform-origin: left center; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.intro__marble { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* The back cover, under the pages: a dark board with its spine. Its edge shows round the page block once the cover is open. */
+.intro__back { position: absolute; inset: 0; background: #17191b; }
+.intro__back::before, .intro__cover::before { content: ""; position: absolute; inset: 0 auto 0 0; z-index: 1; width: var(--spine); background: #0d0e10; box-shadow: 1px 0 0 rgba(255, 255, 255, .14); }
+/* The page block sits on the back cover, a little inside it, as a notebook's pages do. Its edge shows the sheets under
+   the top one, so the notebook reads as thick. */
+.intro__book { position: absolute; top: var(--edge-t); right: var(--edge-r); bottom: var(--edge-b); left: var(--spine); perspective: 2000px; perspective-origin: 50% 42%; }
+.intro__base { position: absolute; inset: 0; }
+.intro__book > .intro__base { box-shadow: inset -1px -1px 0 #e1e5e0, 1px 1px 0 #e6e9e5, 2px 2px 0 #fbfcfa, 3px 3px 0 #d7dcd6, 4px 4px 0 #f6f7f5, 5px 5px 0 #cdd3cc, 6px 6px 0 #eef0ed, 7px 7px 0 #c3c9c2; }
+/* A ruled sheet: rule lines on paper, a margin line, and the soft shade the binding casts near the spine. */
+.intro__paper {
+  background-color: var(--card);
+  background-image:
+    linear-gradient(90deg, rgba(20, 23, 26, .13), rgba(20, 23, 26, 0) 56px),
+    linear-gradient(90deg, transparent calc(var(--margin) - 1px), #c3cac2 calc(var(--margin) - 1px), #c3cac2 var(--margin), transparent var(--margin)),
+    repeating-linear-gradient(180deg, transparent 0 calc(var(--rule) - 1px), var(--line) calc(var(--rule) - 1px) var(--rule));
+  box-shadow: inset -1px -1px 0 #e1e5e0;
+}
+.intro__rules { background-color: var(--card); background-image: repeating-linear-gradient(180deg, transparent 0 calc(var(--rule) - 1px), var(--line) calc(var(--rule) - 1px) var(--rule)); }
+/* A turning sheet is a small 3D object: its face, and along its free edge six narrow strips, each hinged to the one
+   before, that bend a little more each as the sheet is lifted. Together they curl the edge over in a curve, the outer
+   ones showing the back of the paper: ruled as well, a shade darker. */
+.intro__sheet { transform-style: preserve-3d; }
+.intro__face { position: absolute; top: 0; bottom: 0; left: 0; width: 100%; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.intro__sheet > .intro__face { width: calc(100% - var(--fold)); box-shadow: none; }
+.intro__seg { position: absolute; top: 0; bottom: 0; left: 100%; width: 100%; transform-origin: left center; transform-style: preserve-3d; }
+.intro__sheet > .intro__seg { left: calc(100% - var(--fold)); width: calc(var(--fold) / 6); }
+.intro__seg > .intro__rules, .intro__seg > .intro__verso { position: absolute; inset: 0 -0.5px 0 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.intro__seg > .intro__rules { box-shadow: inset 0 -1px 0 #e1e5e0; }
+.intro__verso { transform: rotateY(180deg); background-color: #f1f3f0; background-image: linear-gradient(90deg, rgba(20, 23, 26, .02), rgba(20, 23, 26, .1)), repeating-linear-gradient(180deg, transparent 0 calc(var(--rule) - 1px), #cdd3cc calc(var(--rule) - 1px) var(--rule)); }
+/* The shaded curve that runs across a sheet as it turns, and the darkening as it turns away from the light. */
+.intro__curve { position: absolute; top: 0; bottom: 0; left: 0; width: 42%; opacity: 0; pointer-events: none;
+  background: linear-gradient(90deg, rgba(20, 23, 26, 0), rgba(20, 23, 26, .07) 30%, rgba(20, 23, 26, .2) 54%, rgba(255, 255, 255, .55) 68%, rgba(20, 23, 26, .08) 84%, rgba(20, 23, 26, 0)); }
+.intro__shade { position: absolute; inset: 0; z-index: 2; background: #000; opacity: 0; pointer-events: none; }
+.intro__cast { position: absolute; inset: 0 auto 0 0; width: 150px; background: linear-gradient(90deg, rgba(20, 23, 26, .36), rgba(20, 23, 26, .13) 38%, rgba(20, 23, 26, 0)); opacity: 0; transform-origin: left center; pointer-events: none; }
+/* The contents page: a circled number and the step's name on each of three rules, written in one after another, each
+   underlined in ink along its rule. The script sets each on its rule after measuring, and makes the type smaller only
+   if a name would not fit the width. */
+.intro__toc { position: absolute; left: calc(var(--margin) + 28px); right: 18px; top: 0; color: var(--ink); font: 700 clamp(19px, calc(9.2vw - 10px), 54px)/calc(var(--rule) * 2) var(--display); letter-spacing: -.01em; }
+.intro__line { position: relative; white-space: nowrap; }
+.intro__n { display: inline-grid; place-items: center; width: 1.46em; height: 1.46em; margin-right: .5em; border: 1.75px solid var(--ink); border-radius: 50%; font-size: .7em; line-height: 1; font-variant-numeric: lining-nums; }
+.intro__ul { position: absolute; left: 0; top: 0; width: 0; height: 2px; border-radius: 1px; background: var(--ink); transform-origin: left center; }
+.intro__probe { display: inline-block; width: 0; height: 0; vertical-align: baseline; }
+/* The cover: marbled board, a dark spine, and a large label in the style of the small one on the page. */
+.intro__cover { display: grid; place-items: center; padding: 24px 28px 24px calc(var(--spine) + 28px); background: #17191b; }
+.intro__plate {
+  position: relative; max-width: 100%; padding: clamp(18px, 3.4vw, 40px) clamp(20px, 4.4vw, 52px) clamp(18px, 3vw, 36px);
+  background: #fdfdfb; border: 2px solid var(--ink); border-radius: 16px; box-shadow: 0 0 0 6px #fdfdfb, 0 0 0 8px var(--ink); color: var(--ink);
+}
+.intro__name { font: 700 clamp(36px, 10.6vw, 100px)/1.02 var(--display); letter-spacing: -.012em; white-space: nowrap; }
+.intro__name span { display: inline-block; }
+.intro__rule { display: block; margin: clamp(12px, 1.8vw, 20px) 0 clamp(10px, 1.5vw, 16px); border-top: 2px solid var(--ink); transform-origin: left center; }
+.intro__lede { font: italic clamp(18px, 2.4vw, 28px)/1.3 var(--display); }
+/* Light coming up through the paper at the end, before the notebook gives way to the page. */
+.intro__light { position: absolute; inset: 0; opacity: 0; pointer-events: none; background: radial-gradient(130% 100% at 50% 52%, #fff 0%, #fff 58%, #f6f8f5 100%); }
+.intro__skip {
+  position: absolute; z-index: 3; right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); min-height: 32px; padding: 4px 12px;
+  border: 0; border-radius: 999px; background: rgba(253, 253, 251, .94); color: var(--muted); font: 600 13px/1.2 var(--font); letter-spacing: .01em;
+}
+.intro__skip:hover { color: var(--ink); }
+@media (pointer: coarse) { .intro__skip { min-height: 38px; padding: 6px 14px; } }
+@media (max-width: 639px) {
+  .intro { --rule: 30px; --margin: 40px; --spine: 16px; --edge-t: 4px; --edge-r: 7px; --edge-b: 7px; --fold: 36%; }
+  .intro__toc { left: calc(var(--margin) + 14px); right: 10px; }
+  .intro__book > .intro__base { box-shadow: inset -1px -1px 0 #e1e5e0, 1px 1px 0 #e6e9e5, 2px 2px 0 #fbfcfa, 3px 3px 0 #d3d8d2, 4px 4px 0 #f4f6f3, 5px 5px 0 #c3c9c2; }
+  .intro__cover { padding: 16px 18px 16px calc(var(--spine) + 18px); }
+}
+@media print { .intro { display: none !important; } }
+/* Hover and press, for a mouse or trackpad only: a small lift under the pointer and a short press-down, on what can
+   be pressed. That is the top-line buttons, the step tabs, the example's two buttons, the ages in a table, the
+   account choices and the ruler's marker. (Wide buttons already did this.) The heads-up boxes never move, and
+   neither does Take It As Cash, which cannot be undone. */
+@media (hover: hover) and (pointer: fine) {
+  /* Each keeps the one color change it had before the layer (a top-line button's fill, a tab's edge) and gains the move. */
+  html[data-motion="on"] .barbtn { transition: background-color var(--m-fast) var(--m-ease), transform var(--m-fast) var(--m-ease); }
+  html[data-motion="on"] .stepbtn, html[data-motion="on"] .example button { transition: border-color var(--m-fast) var(--m-ease), transform var(--m-fast) var(--m-ease); }
+  html[data-motion="on"] .table .agebtn { transition: transform var(--m-fast) var(--m-ease); }
+  html[data-motion="on"] .barbtn:hover, html[data-motion="on"] .stepbtn:hover, html[data-motion="on"] .example button:hover, html[data-motion="on"] .table .agebtn:hover { transform: translateY(-1px); }
+  html[data-motion="on"] .barbtn:active, html[data-motion="on"] .stepbtn:active, html[data-motion="on"] .example button:active, html[data-motion="on"] .table .agebtn:active { transform: translateY(1px) scale(.985); }
+  html[data-motion="on"] .choice:not(:has(input[value="cash"])):not(:has(input:disabled)) { transition: transform var(--m-fast) var(--m-ease); }
+  html[data-motion="on"] .choice:not(:has(input[value="cash"])):not(:has(input:disabled)):hover { transform: translateY(-2px); }
+  html[data-motion="on"] .choice:not(:has(input[value="cash"])):not(:has(input:disabled)):active { transform: translateY(0) scale(.995); }
+  html[data-motion="on"] .ruler input::-webkit-slider-thumb { transition: transform var(--m-fast) var(--m-ease); }
+  html[data-motion="on"] .ruler input:hover::-webkit-slider-thumb { transform: translateY(-1px); }
+  html[data-motion="on"] .ruler input:active::-webkit-slider-thumb { transform: translateY(1px); }
+  html[data-motion="on"] .ruler input::-moz-range-thumb { transition: transform var(--m-fast) var(--m-ease); }
+  html[data-motion="on"] .ruler input:hover::-moz-range-thumb { transform: translateY(-1px); }
+  html[data-motion="on"] .ruler input:active::-moz-range-thumb { transform: translateY(1px); }
+}
+/* Bars that fill grow from their own foot (the chart) or their own left edge (income bars and the credits bar). */
+.chart__plot .col { transform-box: fill-box; transform-origin: center bottom; }
+.cov__bar .part, .meter .f-ss { transform-box: fill-box; transform-origin: left center; }
+/* Pencil underline: a line under the bold amount in the first screen's sentence, drawn once as the page opens and
+   then gone. It is unseen at rest (opacity 0) and hangs under the amount without taking room. */
+#hero-say strong.penciled { position: relative; }
+#hero-say strong.penciled::after { content: ""; position: absolute; left: 0; right: 0; bottom: -2px; height: 2px; border-radius: 1px; background: var(--ink); opacity: 0; transform-origin: left center; pointer-events: none; }
+@media print { #hero-say strong.penciled::after { display: none; } }
+/* Marker glide: when a point on the ruler is clicked, a copy of the marker slides there from where the marker stood,
+   and the real marker, already at the new age, is unseen until the copy arrives. The copy takes no room. */
+.ruler__ghost {
+  position: absolute; z-index: 1; top: -8px; bottom: -8px; left: 0; width: var(--thumb); border: 2px solid var(--ink); border-radius: 6px; pointer-events: none;
+  background: linear-gradient(90deg, transparent calc(50% - 1px), var(--ink) calc(50% - 1px), var(--ink) calc(50% + 1px), transparent calc(50% + 1px)), rgba(255, 255, 255, .26);
+  box-shadow: 0 2px 5px rgba(20, 23, 26, .3);
+}
+.ruler input.is-gliding::-webkit-slider-thumb { opacity: 0; }
+.ruler input.is-gliding::-moz-range-thumb { opacity: 0; }
+@media print { .ruler__ghost { display: none; } }
+/* The step tabs' marker: when another step is picked, an ink box the size of a tab slides from the old tab to the
+   new one and fades as it arrives. The new tab is already filled underneath, so this only shows the way there. */
+.steps { position: relative; }
+.steps__mark { position: absolute; z-index: 1; border-radius: var(--r-md); background: var(--ink); pointer-events: none; transform-origin: left top; }
+@media print { .steps__mark { display: none; } }
+@media (forced-colors: active) { .steps__mark { display: none; } }
+/* A heads-up that is going away fades out from a copy laid where it stood. The copy is placed against the page's
+   main block and takes no room. A heads-up never changes color and never pulses. */
+main { position: relative; }
+.caution--leaving { position: absolute; z-index: 1; margin: 0; pointer-events: none; }
+@media print { .caution--leaving { display: none; } }
+/* Service credit tally: pencil marks under the years of service in How This Pension Is Figured, one for each year,
+   in fives. The mark for a year at which the multiplier steps up is drawn heavier. Each mark grows from where a
+   pencil would start it: the top of a stroke, the left end of the stroke that crosses a group. */
+.tally { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-top: 2px; }
+.tally:empty { display: none; }
+.tally svg { flex: none; overflow: visible; }
+.tally__mark { stroke-width: 1.5; stroke-linecap: round; transform-box: fill-box; transform-origin: center top; }
+.tally__mark--cross { transform-origin: left bottom; }
+.tally__mark--heavy { stroke-width: 3.2; }
+/* Show Your Work: a pencil stroke along the rule above each row of How This Pension Is Figured. It is unseen at
+   rest (opacity 0) and takes no room. The script draws it across once as the row appears. */
+#s1-formula .facts > div { position: relative; }
+#s1-formula .facts > div::before { content: ""; position: absolute; left: 0; right: 0; top: -1px; height: 1px; background: var(--ink); opacity: 0; transform-origin: left center; pointer-events: none; }
+@media print { #s1-formula .facts > div::before { display: none; } }
+/* The old headline of the comparison, fading out over the new one. It lies over the headline's own corner and takes no room. */
+.even__say { position: relative; }
+.ghost { position: absolute; left: 0; top: 0; width: 100%; pointer-events: none; }
+@media print { .roll, .ghost { display: none; } .rollbox__final { opacity: 1; } }
 
 /* ===== High contrast mode ===== */
 @media (forced-colors: active) {
@@ -773,6 +997,11 @@ dialog[open] { display: flex; flex-direction: column; }
     forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight;
   }
   .tip { border: 1px solid CanvasText; }
+  /* Play The Years: the ruler strips keep their yellow, as the first ruler does. The band names, the marker and its tab follow the system. */
+  .yname { fill: CanvasText; stroke: Canvas; }
+  .years__mark { forced-color-adjust: none; border-color: CanvasText; background: linear-gradient(90deg, transparent calc(50% - 1px), CanvasText calc(50% - 1px), CanvasText calc(50% + 1px), transparent calc(50% + 1px)); box-shadow: none; }
+  .years__range:focus-visible ~ .ytrack .years__mark { box-shadow: 0 0 0 2px Canvas, 0 0 0 5px Highlight; }
+  .years__tab { background: CanvasText; color: Canvas; }
   /* Chart words and lines are drawn in ink, which this mode does not change inside a drawing. On a black page they
      would vanish, so they take the system's text color, and the white halos take the page color. */
   .t-axis, .t-label, .t-note, .f-ink { fill: CanvasText; }
@@ -856,6 +1085,11 @@ dialog[open] { display: flex; flex-direction: column; }
   .tview > *:not(summary) { display: block; overflow: visible; }
   /* See Every Number prints open. The page opens it before printing. This rule does the same where the browser lets a
      style sheet show a closed box's contents, so the table is on paper either way. */
+  /* Play The Years prints still: no slider, and the marker on the age it stands at, placed by its share of the track's width. */
+  .years { break-inside: avoid; }
+  .years__range { display: none; }
+  .years__mark { left: calc(100% * var(--at, 0) - var(--thumb) / 2); transform: none !important; box-shadow: none; }
+  .ytick { opacity: 1; }
   .evenall { border-top: 0; }
   .evenall > summary { display: none; }
   .evenall::details-content { content-visibility: visible; display: block; }
@@ -874,6 +1108,14 @@ dialog[open] { display: flex; flex-direction: column; }
   html.print-todo .page, html.print-todo .plate__lede, html.print-todo .plate__for, html.print-todo #print-numbers, html.print-todo #step-3 .step__head { display: none !important; }
 }
 </style>
+<script id="motion-switch">
+/* Motion is on unless the device asks for less or the address ends in ?motion=off. Set before the page is drawn. */
+(function () {
+  var off = false;
+  try { off = /[?&]motion=off(&|$)/.test(window.location.search) || !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { off = false; }
+  document.documentElement.setAttribute('data-motion', off ? 'off' : 'on');
+})();
+</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip To Content</a>
@@ -889,6 +1131,7 @@ dialog[open] { display: flex; flex-direction: column; }
     <pattern id="pat-savings" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(135)">
       <rect width="5" height="5" fill="#f3e2b3"/><line x1="0" y1="0" x2="0" y2="5" stroke="#6e4e00" stroke-width="2.2"/>
     </pattern>
+    <linearGradient id="grad-ruler" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7d368"/><stop offset=".55" stop-color="#f2c649"/><stop offset="1" stop-color="#e8b838"/></linearGradient>
     <symbol id="i-caution" viewBox="0 0 20 20"><path d="M10 2.6 18.4 17.2H1.6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M10 8v4.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="10" cy="14.7" r="1.1" fill="currentColor"/></symbol>
     <symbol id="i-done" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#14171a"/><path d="M7.5 12.3l3 3 6-6.3" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-ahead" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#fff" stroke="#14171a" stroke-width="2"/></symbol>
@@ -909,16 +1152,274 @@ dialog[open] { display: flex; flex-direction: column; }
       <button type="button" class="barbtn" id="btn-new">New</button>
       <button type="button" class="barbtn bar__wide" data-open="dlg-rules">Rules And Sources</button>
       <button type="button" class="barbtn bar__wide" data-open="dlg-about">About</button>
+      <button type="button" class="barbtn bar__wide" data-motion-toggle>Pause Motion</button>
       <div class="bar__more">
         <button type="button" class="barbtn" id="btn-more" aria-expanded="false" aria-controls="more-menu">More</button>
         <div class="bar__menu" id="more-menu" hidden>
           <button type="button" class="barbtn" data-open="dlg-rules" data-opener="btn-more">Rules And Sources</button>
           <button type="button" class="barbtn" data-open="dlg-about" data-opener="btn-more">About</button>
+          <button type="button" class="barbtn" data-motion-toggle>Pause Motion</button>
         </div>
       </div>
     </nav>
   </div>
 </header>
+
+<!-- The opening. It is built here, right after the top line, so it covers the window before the rest of the page is
+     first drawn. It plays once, with motion on, over a page that is drawn finished underneath. -->
+<script id="intro-script">
+(function () {
+  /* The opening: the page's composition notebook fills the window under the top line, once, as the page opens with
+     motion on. About 6 seconds in five beats.
+       1. About 1.6s: the closed cover with a large label, its title rising in a letter at a time, the rule drawn under
+          it and "You earned a pension." fading in.
+       2. 0.9s: the cover opens, unhurried, onto a single ruled page.
+       3. 2.4s: a contents page. Its three lines are written in one after another, top to bottom, each with its
+          circled number, the step button's own name and an ink underline drawn along its rule; then all three hold.
+       4. 0.7s: a run of pages flips past, faster and faster, as light comes up through the paper.
+       5. 0.5s: the light fades down and the page is there.
+     The paper is made to read as paper: each turning sheet has a shaded curve that runs across it, a free edge that
+     curls over to show the ruled back of the sheet, and a soft shadow on the sheet under it that follows its edge; the
+     page block sits inside the back cover with the edges of the sheets under it showing.
+     Only transform and opacity move. Skip Intro, Escape, the Skip To Content link or a button in the top line ends it
+     at once. While it plays the page is held at the top: wheel, touch and key scrolling are ignored, and nothing is
+     hidden, so the scrollbar and the page's width never change. */
+  var ROOT = document.documentElement, bar = document.getElementById('notice-top'), me = document.currentScript;
+  if (ROOT.getAttribute('data-motion') !== 'on' || !bar || !me || !me.parentNode || !window.Element || !Element.prototype.animate) return;
+  try { if (window.matchMedia && window.matchMedia('print').matches) return; } catch (e) { /* draw it */ }
+  var EASE = 'cubic-bezier(.2, .8, .2, 1)', OPEN = 'cubic-bezier(.42, 0, .22, 1)', RIFFLE = 'cubic-bezier(.5, .02, .74, .3)';
+  /* When each thing starts and how long it takes, in milliseconds. The last ends at 6100. */
+  var T = { letters: 160, letterGap: 58, letter: 440, rule: 720, ruleLen: 380, lede: 960, ledeLen: 380,
+    swing: 1600, swingLen: 900,
+    toc: 2500, line: 500, linePause: 150,
+    burst: 4900, flips: [[0, 320], [150, 270], [270, 225], [365, 190], [440, 160]],
+    light: 4900, lightLen: 700, fade: 5600, fadeLen: 500 };
+  var NS = 'http://www.w3.org/2000/svg', anims = [], casts = [], lines = [], over = false, watch = null, timer = null, overlay = null, anchor = null;
+  var STILL = { passive: false, capture: true };
+  var KEYS = { ' ': 1, Spacebar: 1, PageUp: 1, PageDown: 1, Home: 1, End: 1, ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1 };
+  function mk(tag, cls, kids) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    (kids || []).forEach(function (c) { n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+    return n;
+  }
+  function vec(tag, attrs, kids) {
+    var n = document.createElementNS(NS, tag);
+    Object.keys(attrs).forEach(function (k) { n.setAttribute(k, attrs[k]); });
+    (kids || []).forEach(function (c) { n.appendChild(c); });
+    return n;
+  }
+  function go(node, frames, delay, dur, easing) {
+    var a = node.animate(frames, { delay: delay, duration: dur, easing: easing || EASE, fill: 'both' });
+    anims.push(a);
+    return a;
+  }
+  /* An animation made later (the contents' letters, once the step names have been read) keeps the same clock as the
+     rest: its start is set to the first animation's, as soon as that one has started. */
+  function sync(a) {
+    if (!anchor || a === anchor) return a;
+    var set = function () { if (anchor.startTime !== null && !over) { try { a.startTime = anchor.startTime; } catch (e) { /* gone */ } } };
+    if (anchor.startTime !== null) set(); else anchor.ready.then(set, function () { /* cancelled */ });
+    return a;
+  }
+  /* The page stays at the top while the opening plays. */
+  function hold() { if (window.pageYOffset || window.pageXOffset) window.scrollTo(0, 0); }
+  function still(e) { e.preventDefault(); }
+  function onKey(e) {
+    if (e.key === 'Escape' || e.key === 'Esc') { finish(); return; }
+    var t = e.target;
+    if (!KEYS[e.key] || (t && t.closest && t.closest('input, select, textarea, button, a[href], summary, [contenteditable]'))) return;
+    e.preventDefault();
+  }
+  function onBar(e) { if (e.target && e.target.closest && e.target.closest('button')) finish(); }
+  var skipLink = document.querySelector('a.skip');
+  function finish() {
+    if (over) return;
+    over = true;
+    clearTimeout(timer);
+    if (watch) watch.disconnect();
+    window.removeEventListener('wheel', still, STILL);
+    window.removeEventListener('touchmove', still, STILL);
+    window.removeEventListener('keydown', onKey, true);
+    window.removeEventListener('scroll', hold, true);
+    window.removeEventListener('resize', place);
+    bar.removeEventListener('click', onBar, true);
+    if (skipLink) skipLink.removeEventListener('click', finish);
+    if (!overlay) return;
+    var hadFocus = overlay.contains(document.activeElement);
+    anims.forEach(function (a) { try { a.cancel(); } catch (e) { /* gone */ } });
+    if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+    hold();
+    /* Skip Intro had the keyboard: the next Tab goes on into the page. */
+    if (hadFocus) { var m = document.getElementById('main'); if (m) { try { m.focus({ preventScroll: true }); } catch (e) { m.focus(); } } }
+    try { overlay.dispatchEvent(new Event('introend')); } catch (e) { /* nobody listening */ }
+  }
+  /* Where the far edge of a leaf W wide, turned a degrees on its spine toward the eye, falls across its parent, for a
+     perspective P seen from the parent's middle. The soft shadow a leaf casts on the sheet under it follows that edge:
+     it shows as the leaf lifts, then widens and fades as the leaf rises and passes. */
+  function edgeAt(a, W, P) { var r = a * Math.PI / 180; return W / 2 + (W * Math.cos(r) - W / 2) * P / Math.max(1, P - W * Math.sin(r)); }
+  function castFrames(W, P, peak, to) {
+    var out = [];
+    for (var k = 0; k <= 12; k++) {
+      var p = k / 12, o = peak * Math.min(1, p / 0.06) * Math.max(0, 1 - Math.max(0, p - 0.1) / 0.65);
+      out.push({ offset: p, opacity: o, transform: 'translateX(' + Math.round(edgeAt(to * p, W, P)) + 'px) scaleX(' + (1 + 1.6 * p).toFixed(3) + ')' });
+    }
+    return out;
+  }
+  var size = { W: 0, P: 0, w: 0, p: 0 };
+  /* Under the top line, whatever its height. The perspectives follow the widths so nothing turns past the eye. The
+     contents are set on their rules, and made smaller only if a line would not fit the page. */
+  function place() {
+    if (over || !overlay) return;
+    overlay.style.top = (bar.getBoundingClientRect().bottom + (window.pageYOffset || 0)) + 'px';
+    size.W = overlay.clientWidth || window.innerWidth;
+    size.P = Math.max(1200, Math.round(size.W * 1.6));
+    size.w = book.clientWidth || size.W;
+    size.p = Math.max(1400, Math.round(size.w * 2.2));
+    stage.style.perspective = size.P + 'px';
+    book.style.perspective = size.p + 'px';
+    casts.forEach(function (c) { try { c.anim.effect.setKeyframes(castFrames(c.cover ? size.W : size.w, c.cover ? size.P : size.p, c.peak, c.to)); } catch (e) { /* keep the old path */ } });
+    var R = parseFloat(window.getComputedStyle(overlay).getPropertyValue('--rule')) || 34, H = book.clientHeight;
+    toc.style.fontSize = '';
+    var room = toc.clientWidth, wide = 0;
+    lines.forEach(function (l) { wide = Math.max(wide, l.n.offsetWidth + l.name.offsetWidth + (l.name.offsetLeft - l.n.offsetLeft - l.n.offsetWidth)); });
+    if (wide > room && room > 0) toc.style.fontSize = (parseFloat(window.getComputedStyle(toc).fontSize) * room / wide * 0.98).toFixed(2) + 'px';
+    /* The middle line near the middle of the page; every line box is two rules tall, so all three baselines sit on rules. */
+    var k = Math.max(3, Math.round(0.45 * H / R) - 2);
+    toc.style.top = '0px';
+    toc.style.top = Math.round(k * R - 1 - lines[0].probe.offsetTop - lines[0].row.offsetTop) + 'px';
+    lines.forEach(function (l) {
+      l.ul.style.top = (l.probe.offsetTop - 0.5) + 'px';
+      l.ul.style.left = l.name.offsetLeft + 'px';
+      l.ul.style.width = l.name.offsetWidth + 'px';
+    });
+  }
+  try {
+    /* The front cover is marbled like the small one on the page. The back one is a dark board that shows round the page block. */
+    var marble = vec('svg', { class: 'intro__marble', preserveAspectRatio: 'none', focusable: 'false' }, [
+      vec('filter', { id: 'intro-marble', x: '0', y: '0', width: '100%', height: '100%', 'color-interpolation-filters': 'sRGB' }, [
+        vec('feTurbulence', { type: 'fractalNoise', baseFrequency: '0.062 0.074', numOctaves: '4', seed: '23' }),
+        vec('feColorMatrix', { type: 'matrix', values: '26 0 0 0 -12.2  26 0 0 0 -12.2  26 0 0 0 -12.2  0 0 0 0 1' }),
+        vec('feGaussianBlur', { stdDeviation: '0.5' })
+      ]),
+      vec('rect', { width: '100%', height: '100%', filter: 'url(#intro-marble)' })
+    ]);
+    var back = mk('div', 'intro__back');
+    /* Beat 1: the front cover and its label. */
+    var letters = [], name = mk('p', 'intro__name');
+    'Full Credit'.split(' ').forEach(function (word, i) {
+      if (i) name.appendChild(document.createTextNode(' '));
+      var group = mk('span');
+      word.split('').forEach(function (ch) { var s = mk('span', null, [ch]); letters.push(s); group.appendChild(s); });
+      name.appendChild(group);
+    });
+    var rule = mk('span', 'intro__rule'), lede = mk('p', 'intro__lede', ['You earned a pension.']);
+    var coverShade = mk('div', 'intro__shade'), cover = mk('div', 'intro__leaf intro__cover', [marble, mk('div', 'intro__plate', [name, rule, lede]), coverShade]);
+    /* The page block: the sheets under the contents page, each a turning sheet with a curling edge, on a base sheet. */
+    var book = mk('div', 'intro__book', [mk('div', 'intro__base intro__paper')]), sheets = [];
+    for (var s = 0; s < T.flips.length - 1; s++) {
+      var curve = mk('div', 'intro__curve'), shade = mk('div', 'intro__shade');
+      var sheet = mk('div', 'intro__leaf intro__sheet', [mk('div', 'intro__face intro__paper', [curve, shade])]), cast = mk('div', 'intro__cast'), segs = [], holder = sheet;
+      for (var g = 0; g < 6; g++) {
+        /* The shade darkens evenly across the six strips, each carrying on from the one before. */
+        var segShade = mk('div', 'intro__shade'), seg = mk('div', 'intro__seg', [mk('div', 'intro__rules', [segShade]), mk('div', 'intro__verso')]);
+        segShade.style.background = 'linear-gradient(90deg, rgba(0, 0, 0, ' + (g / 6).toFixed(3) + '), rgba(0, 0, 0, ' + ((g + 1) / 6).toFixed(3) + '))';
+        holder.appendChild(seg);
+        segs.push({ seg: seg, shade: segShade });
+        holder = seg;
+      }
+      book.appendChild(cast);
+      book.appendChild(sheet);
+      sheets.unshift({ leaf: sheet, curve: curve, shade: shade, segs: segs, cast: cast });
+    }
+    /* The contents page on top: three lines, each a probe for its baseline, a circled number, the name and its underline. */
+    var toc = mk('div', 'intro__toc');
+    for (var n = 1; n <= 3; n++) {
+      var probe = mk('i', 'intro__probe'), num = mk('span', 'intro__n', [String(n)]), nm = mk('span', 'intro__nm'), ul = mk('span', 'intro__ul');
+      var row = mk('div', 'intro__line', [probe, num, nm, ul]);
+      toc.appendChild(row);
+      lines.push({ row: row, probe: probe, n: num, name: nm, ul: ul, letters: [] });
+    }
+    var cCurve = mk('div', 'intro__curve'), cShade = mk('div', 'intro__shade'), cCast = mk('div', 'intro__cast');
+    var contents = mk('div', 'intro__leaf intro__contents', [mk('div', 'intro__face intro__paper', [toc, cCurve, cShade])]);
+    book.appendChild(cCast);
+    book.appendChild(contents);
+    sheets.unshift({ leaf: contents, curve: cCurve, shade: cShade, segs: [], cast: cCast });
+    var coverCast = mk('div', 'intro__cast'), light = mk('div', 'intro__light');
+    var stage = mk('div', 'intro__stage', [back, book, coverCast, cover, light]);
+    stage.setAttribute('aria-hidden', 'true');
+    /* The one thing a screen reader meets: a small, quiet button in the corner. */
+    var skip = mk('button', 'intro__skip', ['Skip Intro']);
+    skip.type = 'button';
+    skip.addEventListener('click', finish);
+    overlay = mk('div', 'intro', [stage, skip]);
+    overlay.id = 'intro';
+    overlay.finish = finish;
+    me.parentNode.insertBefore(overlay, me.nextSibling);
+    place();
+    window.addEventListener('wheel', still, STILL);
+    window.addEventListener('touchmove', still, STILL);
+    window.addEventListener('keydown', onKey, true);
+    window.addEventListener('scroll', hold, true);
+    window.addEventListener('resize', place);
+    bar.addEventListener('click', onBar, true);
+    if (skipLink) skipLink.addEventListener('click', finish);
+    if (window.ResizeObserver) { watch = new ResizeObserver(place); watch.observe(bar); watch.observe(overlay); }
+    hold();
+    /* Beat 1. */
+    letters.forEach(function (el, i) { var a = go(el, [{ opacity: 0, transform: 'translateY(.34em)' }, { opacity: 1, transform: 'translateY(0)' }], T.letters + i * T.letterGap, T.letter); if (!i) anchor = a; });
+    go(rule, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], T.rule, T.ruleLen);
+    go(lede, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'translateY(0)' }], T.lede, T.ledeLen);
+    /* Beat 2: the cover opens toward the eye on its spine, darkening as it turns, its shadow drawing back across the page. */
+    go(cover, [{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(-100deg)' }], T.swing, T.swingLen, OPEN);
+    go(coverShade, [{ opacity: 0 }, { opacity: 0, offset: 0.15 }, { opacity: 0.5 }], T.swing, T.swingLen, OPEN);
+    casts.push({ anim: go(coverCast, castFrames(size.W, size.P, 1, 100), T.swing, T.swingLen, OPEN), peak: 1, to: 100, cover: true });
+    /* Beat 3: each line's number, then its letters a few at a time, and its underline along the rule. The names are the
+       step buttons' own, read once the page has been read, on the same clock as everything else. */
+    lines.forEach(function (l, i) {
+      var at = T.toc + i * (T.line + T.linePause);
+      go(l.n, [{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'scale(1)' }], at, 160);
+      go(l.ul, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], at + 140, T.line - 140, 'linear');   // a step behind the letters, finishing with the last
+    });
+    document.addEventListener('DOMContentLoaded', function () {
+      if (over) return;
+      var names = document.querySelectorAll('.stepbtn__t');
+      lines.forEach(function (l, i) {
+        var text = names[i] ? names[i].textContent : '', at = T.toc + i * (T.line + T.linePause), chars = text.split(''), gap = (T.line - 180) / Math.max(1, chars.length - 1);
+        chars.forEach(function (ch, j) {
+          var c = mk('span', null, [ch]);
+          l.name.appendChild(c);
+          l.letters.push(c);
+          sync(go(c, [{ opacity: 0 }, { opacity: 1 }], at + 60 + j * gap, 120, 'linear'));
+        });
+      });
+      place();
+    });
+    /* Beat 4: the contents page, then the sheets under it, turn faster and faster. Each darkens as it turns, a curve
+       runs across it, its shadow follows its edge across the sheet below, and a blank sheet's free edge curls over
+       first, showing its ruled back. Light comes up through the paper meanwhile. */
+    sheets.forEach(function (sh, i) {
+      var at = T.burst + T.flips[i][0], len = T.flips[i][1];
+      go(sh.leaf, [{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(-100deg)' }], at, len, RIFFLE);
+      go(sh.shade, [{ opacity: 0 }, { opacity: 0, offset: 0.3 }, { opacity: 0.24 }], at, len, RIFFLE);
+      go(sh.curve, [{ opacity: 0, transform: 'translateX(240%)' }, { opacity: 1, offset: 0.2 }, { opacity: 0.9, offset: 0.7 }, { opacity: 0, transform: 'translateX(-60%)' }], at, len, RIFFLE);
+      /* Each strip bends a sixth of the curl, so the edge rolls over in a curve, darker the further it has turned. */
+      sh.segs.forEach(function (g, j) {
+        go(g.seg, [{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(-25deg)', offset: 0.24 }, { transform: 'rotateY(-13deg)', offset: 0.6 }, { transform: 'rotateY(-3deg)' }], at, len, RIFFLE);
+        go(g.shade, [{ opacity: 0 }, { opacity: 0.3, offset: 0.24 }, { opacity: 0.16, offset: 0.6 }, { opacity: 0 }], at, len, RIFFLE);
+      });
+      casts.push({ anim: go(sh.cast, castFrames(size.w, size.p, 0.7, 100), at, len, RIFFLE), peak: 0.7, to: 100 });
+    });
+    go(light, [{ opacity: 0 }, { opacity: 0.12, offset: 0.35 }, { opacity: 0.55, offset: 0.75 }, { opacity: 0.94 }], T.light, T.lightLen, 'cubic-bezier(.4, 0, .9, .6)');
+    /* Beat 5: the light fades down, and with it the notebook, into the page. */
+    go(overlay, [{ opacity: 1 }, { opacity: 0 }], T.fade, T.fadeLen, 'cubic-bezier(.3, 0, .2, 1)').onfinish = finish;
+    /* In case the browser never reports the end (a tab in the background), it is gone soon after anyway. */
+    timer = window.setTimeout(finish, T.fade + T.fadeLen + 900);
+  } catch (err) {
+    finish();
+  }
+})();
+</script>
 
 <!-- Scripts off: a phone's file preview shows the page without running it. The for-education line above stays visible. -->
 <noscript>
@@ -1189,6 +1690,26 @@ dialog[open] { display: flex; flex-direction: column; }
                 <div id="give-leave"></div>
               </section>
             </div>
+            <!-- Play The Years: the same two paths as the boxes above, laid along the years from the stop age to 85.
+                 Each band starts at the age its check starts. The marker shows each path's monthly total at one age. -->
+            <section class="years" id="years" aria-labelledby="years-title">
+              <div class="years__head">
+                <h4 id="years-title">Play The Years</h4>
+                <button type="button" class="btn btn--secondary no-print" id="years-play">Play The Years</button>
+              </div>
+              <div class="years__plot" id="years-plot">
+                <input type="range" class="years__range" id="years-age" step="1" min="18" max="85" value="18" aria-labelledby="years-title">
+                <div class="ytrack">
+                  <p class="ytrack__head"><span class="ytrack__name">Stay Teaching</span><span class="ytrack__sum"><b id="years-sum-stay" aria-hidden="true"></b><span class="sr" id="years-say-stay"></span> a month</span></p>
+                  <div class="ytrack__plot"><div id="years-svg-stay"></div><div class="years__mark" aria-hidden="true"></div></div>
+                </div>
+                <div class="ytrack">
+                  <p class="ytrack__head"><span class="ytrack__name">Leave Teaching</span><span class="ytrack__sum"><b id="years-sum-leave" aria-hidden="true"></b><span class="sr" id="years-say-leave"></span> a month</span></p>
+                  <div class="ytrack__plot"><div id="years-svg-leave"></div><div class="years__mark" aria-hidden="true"><b class="years__tab" id="years-tab"></b></div></div>
+                </div>
+              </div>
+              <p class="years__cap" id="years-cap">The marker shows one month at that age. The sentence above adds up every month through 85.</p>
+            </section>
             <!-- The whole table, closed until asked for. It prints open. -->
             <details class="evenall" id="even-all">
               <summary>See Every Number</summary>
@@ -1343,11 +1864,15 @@ dialog[open] { display: flex; flex-direction: column; }
     <div class="foot__links">
       <button type="button" class="linkbtn" data-open="dlg-rules">Rules And Sources</button>
       <button type="button" class="linkbtn" data-open="dlg-about">About And License</button>
+      <button type="button" class="linkbtn" data-motion-toggle>Pause Motion</button>
     </div>
     <p>Rules last reviewed November 12, 2026, and KRS 161.470 rules on November 18, 2026. Some come from Kentucky statute rather than a TRS fact sheet. Your numbers stay on this device: the page has no accounts and sends nothing anywhere.</p>
     <p>Copyright &copy; 2026 Noah Emery and Noah Crider. Released under the MIT License.</p>
   </div>
 </footer>
+
+<!-- The Saved stamp, shown for a moment after a save when motion is on. Screen readers hear the status line instead. -->
+<div class="stamp" id="saved-stamp" aria-hidden="true" hidden>Saved</div>
 
 <!-- ===== Rules And Sources ===== -->
 <dialog id="dlg-rules" aria-labelledby="dlg-rules-title">
@@ -2479,6 +3004,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     state.dirty = false;
     setStatus('Saved as ' + name + ' in your downloads folder. Open brings it back.');
     renderChrome();
+    stampSaved();
   }
   function showMessage(title, text, moreText) {
     $('dlg-msg-title').textContent = title;
@@ -2494,6 +3020,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     state.isExample = r.isExample;
     state.dirty = false;
     stopAt = null; claimAt = null;   // the what-if ages belong to the plan that was on the page, not to the file
+    motionReset();
     setStatus('Opened ' + (name || 'your file') + '.');
     setNumbersOpen(true);
     render();
@@ -2515,6 +3042,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     state.isExample = false;
     state.dirty = false;
     stopAt = null; claimAt = null;
+    motionReset();
     setStatus(message);
     setNumbersOpen(true);
     goStep(1, false);
@@ -2583,6 +3111,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     if (body) body.scrollTop = 0;
     var h = dlg.querySelector('h2');
     if (h) h.focus();
+    fadeDialog(dlg);
   }
   function closeDialog(id) {
     var dlg = $(id);
@@ -2602,7 +3131,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       setMoreOpen(menu.hidden);
       if (!menu.hidden) menu.querySelector('button').focus();
     });
-    document.addEventListener('click', function (e) { if (!btn.contains(e.target)) setMoreOpen(false); });
+    /* Pause Motion inside the menu leaves it open, so its new label can be read where it was pressed. */
+    document.addEventListener('click', function (e) {
+      if (!btn.contains(e.target) && !(e.target.closest && e.target.closest('#more-menu [data-motion-toggle]'))) setMoreOpen(false);
+    });
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && !menu.hidden) { setMoreOpen(false); btn.focus(); }
     });
@@ -2635,6 +3167,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
   }
   function goStep(n, moveFocus) {
     n = clamp(n, 1, 3);
+    var cameFrom = document.querySelector('.stepbtn[aria-current="step"]');
     state.step = n;
     for (var i = 1; i <= 3; i++) show($('step-' + i), i === n);
     Array.prototype.forEach.call(document.querySelectorAll('.stepbtn'), function (b) {
@@ -2647,6 +3180,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     if (n > 1) back.querySelector('span').textContent = 'Back: ' + STEP_TITLES[n - 2];
     if (n < 3) next.querySelector('span').textContent = 'Next: ' + STEP_TITLES[n];
     drawCharts();
+    watchViews();
+    slideStepMark(cameFrom, document.querySelector('.stepbtn[aria-current="step"]'));
+    cautionsMoved();
     if (moveFocus) {
       /* Bring the summary and the top of the step back if the reader had scrolled past them. Steps 2 and 3 start
          below the first screen, so from the top of the page they are brought up too. Step 1's result is already there. */
@@ -3096,6 +3632,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
   function drawCharts() {
     if (!D || !D.ready) return;
     if (printing || state.step === 1) { drawPensionChart(); drawColaChart(); }
+    if (printing || state.step === 2) drawYears();
     drawCovBars();
   }
   /* Rebuild part of the page without dropping the keyboard focus that was inside it. */
@@ -3427,7 +3964,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       for (var a = min; a <= max; a++) ticks.push(el('i', { class: a % 5 === 0 ? 'five' : null }, a % 5 === 0 ? el('span', { text: String(a) }) : null));
       fill($('ruler-ticks'), ticks);
       flagNodes = flags.map(function (f) {
-        return el('span', { class: 'flag', 'data-opens': f.opens ? '1' : null, style: 'left:' + round1((f.age - min) / span * 100) + '%' },
+        return el('span', { class: 'flag', 'data-age': f.age, 'data-opens': f.opens ? '1' : null, style: 'left:' + round1((f.age - min) / span * 100) + '%' },
           el('b', null, [yrs(f.at), f.opens ? el('span', { class: 'flag__long', text: ', full pension' }) : null]));
       });
       /* Drawn in age order; fitFlags walks them in the order they were chosen. */
@@ -3544,16 +4081,33 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     else yours = P(null, 'With your numbers, a reduced pension can first start at {*first} and a full one at {*full}.', { first: first, full: full });
     return card('s1-early-title', 'Full And Early Retirement', [P(null, text), yours]);
   }
+  /* Pencil tally marks for the years of service: one for each year, in fives, the fifth across the other four. The
+     mark for a year at which the multiplier steps up is heavier. It is a picture of the number beside it, so screen
+     readers skip it. */
+  function tallyMarks(years) {
+    var n = Math.max(0, Math.floor(num(years))), heavy = {}, groups = [];
+    D.miles.forEach(function (m) { if (/multiplier|career factor|counts at/.test(m.text)) heavy[m.at + (m.past ? 1 : 0)] = true; });
+    for (var g = 0; g * 5 < n; g++) {
+      var svg = sv('svg', { viewBox: '0 0 26 18', width: 26, height: 18, focusable: 'false' });
+      for (var k = 1; k <= 5 && g * 5 + k <= n; k++) {
+        var year = g * 5 + k, cls = 'tally__mark s-ink' + (heavy[year] ? ' tally__mark--heavy' : ''), x = 4 + (k - 1) * 5;
+        svg.appendChild(k < 5 ? sv('line', { class: cls, 'data-year': year, x1: x + 0.8, y1: 2, x2: x, y2: 16 })
+          : sv('line', { class: cls + ' tally__mark--cross', 'data-year': year, x1: 1, y1: 13, x2: 24, y2: 5 }));
+      }
+      groups.push(svg);
+    }
+    return el('dd', { class: 'facts__sub tally', 'aria-hidden': 'true' }, groups);
+  }
   function formulaCard() {
     var p = D.pA, kids = [];
     if (!p.vested) {
       kids.push(P(null, 'A pension is your years of service credit, times a multiplier, times your final average salary: the average of your highest yearly salaries. It starts once you have 5 years of service credit.'));
-      kids.push(el('dl', { class: 'facts', style: 'margin-top:16px' }, [fact('Years of service credit at ' + p.sepAge, yrs(p.service))]));
+      kids.push(el('dl', { class: 'facts', style: 'margin-top:16px' }, [add(fact('Years of service credit at ' + p.sepAge, yrs(p.service)), tallyMarks(p.service))]));
       return kids;
     }
     var m = TG.mult(D.tier, p.drawAge, p.service), rate = pctText(p.rate * 100, 2), rows = [];
     kids.push(P(null, 'Years of service credit, times a multiplier, times your final average salary: the average of your ' + p.fasYears + ' highest yearly salaries. The multiplier is the share of that salary each year of service earns.'));
-    rows.push(fact('Years of service credit at ' + p.sepAge, String(p.service)));
+    rows.push(add(fact('Years of service credit at ' + p.sepAge, String(p.service)), tallyMarks(p.service)));
     rows.push(fact('Multiplier', D.tier === 4 ? rate + '% a year' : (m.over30 > 0 ? rate + '%, then 3.0%' : rate + '% a year'),
       (D.tier === 4 ? 'The TRS 4 rate at age ' + p.drawAge + ' with ' + yrs(p.service) + '. ' : (m.over30 > 0 ? rate + '% for the first 30 years and 3.0% for each year past 30. ' : '')) +
       'Together that is ' + pctText(p.pct * 100, 1) + '% of your final average salary.'));
@@ -4024,13 +4578,177 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     var parts = c.parts ? evenParts(c.parts).map(function (p) { return (p[0] === 'ss' ? p[2] : p[2].toLowerCase()) + ' ' + usd(c.parts[p[0]]); }).join(', ') : '';
     return (c.text || c.big) + (parts ? ': ' + parts : '') + (c.since ? '. ' + c.since : '') + (c.note ? (c.since ? ' ' : '. ') + c.note : '');
   }
+  /* ---------- Play The Years ----------
+     The two paths of the comparison, laid along the years from the stop age in the box to 85. It reads the same
+     two results the table reads (r.stay and r.leave: the stop age in the box, the Social Security age picked, and
+     Stay with its account left in TRS), and every amount it shows is one of their at(age) figures. A band is drawn
+     over the ages where a source pays, so it starts where that check starts. The hatched band covers the ages
+     where something is left against that path's target.
+     The marker starts and rests at the stop age, where the years begin. Play The Years moves it from there to 85
+     in about six seconds, and a run ends at 85 with the button reading Replay. With motion off the marker rests at
+     the stop age too, and the button puts it straight at 85, where a run would end. Either way it can be dragged or
+     moved with the arrow keys. */
+  var YEARS_LANES = [['pension', 'f-pension', 'Pension'], ['ss', 'f-ss', 'Social Security'], ['savings', 'f-savings', 'Savings'], ['gap', 'f-left', 'Left To Plan For']];
+  var YEARS_MS = 6000;
+  var years = { r: null, stop: null, age: EVEN_END, played: false, fx: null };
+  function yearsThumb() { return parseFloat(window.getComputedStyle($('years')).getPropertyValue('--thumb')) || 30; }
+  /* Where an age stands across a plot W wide: the same sum the browser uses for a slider's marker, so the two agree. */
+  function yearsX(age, W, T) { return T / 2 + (age - years.r.age) / (EVEN_END - years.r.age) * (W - T); }
+  /* The stretches of ages, [from, to], at which one part of a path's income is at least half a dollar a month. */
+  function yearsRuns(e, key) {
+    var runs = [], open = null;
+    for (var a = years.r.age; a <= EVEN_END; a++) {
+      if (e.at(a)[key] >= 0.5) { if (open) open[1] = a; else runs.push(open = [a, a]); } else open = null;
+    }
+    return runs;
+  }
+  function drawYears() {
+    var r = years.r;
+    if (!r || $('s2-even').hidden) return;
+    var T = yearsThumb(), STRIP = 24, LANE = 30, BAND = 11;
+    [['stay', r.stay, 'Stay Teaching'], ['leave', r.leave, 'Leave Teaching']].forEach(function (t) {
+      var host = $('years-svg-' + t[0]), W = widthOf(host), e = t[1];
+      if (W < 120) return;
+      var X = function (age) { return round1(yearsX(age, W, T)); };
+      var lanes = YEARS_LANES.map(function (l) { return { key: l[0], cls: l[1], name: l[2], runs: yearsRuns(e, l[0]) }; }).filter(function (l) { return l.runs.length; });
+      var H = STRIP + lanes.length * LANE + 4, said = [];
+      var svg = sv('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img' });
+      /* The names go in the layer over the marker. The track's own label already says them to a screen reader. */
+      var names = sv('svg', { class: 'ytrack__names', viewBox: '0 0 ' + W + ' ' + H, 'aria-hidden': 'true', focusable: 'false' });
+      svg.appendChild(sv('rect', { class: 'yruler', x: 0.5, y: 0.5, width: W - 1, height: STRIP - 1, rx: 3 }));
+      for (var a = r.age; a <= EVEN_END; a++) {
+        var five = a % 5 === 0;
+        svg.appendChild(sv('line', { class: 'ytick' + (five ? ' ytick--five' : ''), x1: X(a), x2: X(a), y1: 1, y2: five ? 10 : 6 }));
+        if (five) svg.appendChild(sv('text', { class: 'ynum', x: X(a), y: STRIP - 4, 'text-anchor': 'middle', text: String(a) }));
+      }
+      lanes.forEach(function (lane, i) {
+        var top = STRIP + i * LANE + 4, first = lane.runs[0][0];
+        /* The name stands above the start of its band. Near the right end it is set flush with the place the marker rests. */
+        var nameW = lane.name.length * 6.9, nx = X(first), end = nx + nameW > W - T;
+        var row = 'yrow-' + t[0] + '-' + i;
+        names.appendChild(sv('clipPath', { id: row }, sv('rect', { x: 0, y: top - 4, width: W, height: 19 })));
+        names.appendChild(sv('text', { class: 'yname', x: end ? W - T - 2 : nx, y: top + 11, 'text-anchor': end ? 'end' : 'start', 'clip-path': 'url(#' + row + ')', text: lane.name }));
+        lane.runs.forEach(function (run) {
+          /* A check that is still paying at 85 runs to the edge. One that ends sooner stops where the next age starts. */
+          var x1 = X(run[0]), x2 = run[1] >= EVEN_END ? W : X(run[1] + 1), band = lane.key === 'gap'
+            ? sv('rect', { class: lane.cls, x: x1 + 0.5, y: top + 15.5, width: Math.max(2, x2 - x1 - 1), height: BAND - 1 })
+            : sv('rect', { class: lane.cls, x: x1, y: top + 15, width: Math.max(2, x2 - x1), height: BAND });
+          band.appendChild(sv('title', { text: lane.name + (run[1] >= EVEN_END ? ' from ' + run[0] : ' from ' + run[0] + ' to ' + run[1]) }));
+          svg.appendChild(band);
+        });
+        said.push(lane.name + ' ' + lane.runs.map(function (run) { return run[1] >= EVEN_END ? 'from ' + run[0] : 'from ' + run[0] + ' to ' + run[1]; }).join(' and '));
+      });
+      svg.setAttribute('aria-label', t[2] + ', ages ' + r.age + ' to ' + EVEN_END + ': ' + (said.length ? said.join(', ') : 'no income') + '.');
+      fill(host, [svg, names]);
+    });
+    yearsPlace();
+  }
+  /* Put the two halves of the marker on the age now showing. */
+  function yearsPlace() {
+    var plot = $('years-svg-stay'), W = Math.floor(plot.clientWidth || 0), marks = document.querySelectorAll('.years__mark');
+    if (!years.r) return;
+    /* On paper the tracks are drawn to another width, so there the marker is placed by its share of that width. */
+    var T = yearsThumb(), share = (yearsX(years.age, PRINT_W, T) / PRINT_W).toFixed(5);
+    Array.prototype.forEach.call(marks, function (m) { m.style.setProperty('--at', share); });
+    if (W < 120) return;
+    var x = round1(yearsX(years.age, W, T) - T / 2);
+    Array.prototype.forEach.call(marks, function (m) { m.style.transform = 'translateX(' + x + 'px)'; });
+  }
+  /* The age on the marker's tab and each path's total at that age. settled is false only while Play The Years is
+     running: then what a screen reader is given stays as it was, and it gets the age the marker ends on. */
+  function yearsShow(age, settled) {
+    var r = years.r, input = $('years-age'), a = usd(r.stay.at(age).total), b = usd(r.leave.at(age).total);
+    years.age = age;
+    $('years-tab').textContent = String(age);
+    $('years-sum-stay').textContent = a;
+    $('years-sum-leave').textContent = b;
+    if (settled === false) return;
+    $('years-say-stay').textContent = a;
+    $('years-say-leave').textContent = b;
+    if (Number(input.value) !== age) input.value = String(age);
+    input.setAttribute('aria-valuetext', 'Age ' + age + '. Stay Teaching ' + a + ' a month. Leave Teaching ' + b + ' a month.');
+    yearsPlace();
+  }
+  /* Stop a run of Play The Years where it stands. done is true when it reached 85 or was ended early by Pause Motion,
+     and then the marker goes to 85. Once a run has been started the button reads Replay, however the run ended, so
+     the same presses leave the same page with motion on and off. */
+  function yearsStop(done) {
+    var fx = years.fx;
+    if (!fx) return;
+    years.fx = null;
+    dropEffect(fx);
+    window.cancelAnimationFrame(fx.frame);
+    fx.anims.forEach(function (a) { try { a.cancel(); } catch (e) { /* already over */ } });
+    years.played = true;
+    yearsShow(done ? EVEN_END : years.age);
+    $('years-play').textContent = years.played ? 'Replay' : 'Play The Years';
+  }
+  function yearsPlay() {
+    var r = years.r, marks = document.querySelectorAll('.years__mark'), W = Math.floor($('years-svg-stay').clientWidth || 0);
+    if (!r) return;
+    yearsStop(false);
+    if (!motionOn || !marks[0].animate || W < 120) {   // no motion: straight to where it would end
+      years.played = true;
+      yearsShow(EVEN_END);
+      $('years-play').textContent = 'Replay';
+      return;
+    }
+    var T = yearsThumb(), x0 = round1(yearsX(r.age, W, T) - T / 2), x1 = round1(yearsX(EVEN_END, W, T) - T / 2), span = EVEN_END - r.age;
+    /* Underneath, the marker is already at 85 and a screen reader has the figures for 85. The run plays over that. */
+    yearsShow(EVEN_END);
+    var fx = { anims: [], frame: 0, finish: function () { yearsStop(true); } };
+    Array.prototype.forEach.call(marks, function (m) {
+      /* It fills backwards, so until the browser starts its clock the marker stands at the stop age, not where it will end. */
+      fx.anims.push(m.animate([{ transform: 'translateX(' + x0 + 'px)' }, { transform: 'translateX(' + x1 + 'px)' }], { duration: YEARS_MS, easing: 'linear', fill: 'backwards' }));
+    });
+    /* The run is over when its animation has finished or been stopped, not when it has no progress to give: until the
+       browser starts its clock (a frame or two after the press, and a moment ahead of the frame's own time) there is
+       none, and the marker waits at the stop age. */
+    var step = function () {
+      if (years.fx !== fx) return;
+      var a = fx.anims[0], t = a.effect ? a.effect.getComputedTiming().progress : null;
+      if (!a.effect || a.playState === 'finished' || a.playState === 'idle') { yearsStop(true); return; }
+      if (t !== null && t !== undefined) {
+        var age = Math.min(EVEN_END, r.age + Math.floor(t * span + 1e-6));
+        if (age !== years.age) yearsShow(age, false);
+      }
+      fx.frame = window.requestAnimationFrame(step);
+    };
+    years.fx = fx;
+    effects.push(fx);
+    yearsShow(r.age, false);
+    fx.frame = window.requestAnimationFrame(step);
+  }
+  /* Called each time the comparison is drawn. A new stop age starts the block over, with the marker at that age. */
+  function renderYears(r) {
+    if (!r) { yearsStop(false); years.r = null; years.stop = null; return; }
+    var fresh = years.stop !== r.age, input = $('years-age');
+    if (fresh) yearsStop(false);
+    years.r = r;
+    if (fresh) { years.stop = r.age; years.age = r.age; years.played = false; $('years-play').textContent = 'Play The Years'; }
+    input.min = String(r.age);
+    input.max = String(EVEN_END);
+    drawYears();
+    yearsShow(years.age, years.fx ? false : undefined);
+  }
+  function wireYears() {
+    var input = $('years-age');
+    $('years-play').addEventListener('click', yearsPlay);
+    /* A hand on the marker ends a run where it stands, so the keys and the pointer start from the age then showing. */
+    var take = function () { if (years.fx) yearsStop(false); };
+    input.addEventListener('pointerdown', take);
+    input.addEventListener('keydown', take);
+    input.addEventListener('input', function () { take(); if (years.r && input.value !== '') yearsShow(clamp(Math.round(Number(input.value)), years.r.age, EVEN_END)); });
+    /* Paper shows the marker where it stands. A run in flight is ended first, at 85. */
+    window.addEventListener('beforeprint', function () { if (years.r) yearsStop(true); });
+  }
   /* spoken is true when the reader has just moved the box: a screen reader then hears the two amounts. */
   function renderEven(spoken) {
     var need = evenNeeds(), line = $('s2-even-need');
     show($('s2-even'), !need);
     show(line, !!need);
     if (line.textContent !== need) line.textContent = need;
-    if (need) { evenShown = null; return; }
+    if (need) { evenShown = null; renderYears(null); motionAfterEven(); return; }
     var list = evenList(), study = evenStudy(list, D.s.retireAge), min = study.min, max = study.max;
     /* A typed age is kept while it is in range. One equal to the page's own starting age goes back to following it. */
     if (claimAt !== null && claimAt === D.s.claimAge) claimAt = null;
@@ -4100,6 +4818,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     if (spoken) {
       $('even-live').textContent = 'Social Security starts at ' + claim + '. ' + $('even-say').textContent;
     }
+    renderYears(r);
+    motionAfterEven();
   }
   /* The Stop Working At box, its one-year buttons, the link back and the Social Security picker. None of them goes
      through setData: both ages are what-ifs, so they do not mark the plan as changed, end the example or reach the
@@ -4441,7 +5161,529 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
   }
 
   /* =====================================================================
-     10. PUTTING IT ON THE PAGE
+     10. MOTION: an optional layer over the finished page
+     The page is always drawn in its finished state first. An effect then plays over it and ends in that same state,
+     so with motion off (html[data-motion="off"]) nothing here runs and nothing looks different.
+     Whether motion is on is kept in memory only: nothing is stored on the device.
+     ===================================================================== */
+  var ROOT = document.documentElement;
+  var motionOn = ROOT.getAttribute('data-motion') === 'on';
+  var effects = [];   // every effect in flight, as { finish: function } so one call can end them all
+  /* The three lengths and the one curve come from the style sheet's tokens, so there is one place to change them. */
+  var MS = { fast: 120, mid: 220, slow: 420 }, EASE = 'cubic-bezier(.2, .8, .2, 1)';
+  function readTokens() {
+    try {
+      var cs = window.getComputedStyle(ROOT);
+      ['fast', 'mid', 'slow'].forEach(function (k) { var v = parseFloat(cs.getPropertyValue('--m-' + k)); if (v > 0) MS[k] = v; });
+      var curve = cs.getPropertyValue('--ease').trim();
+      if (/^cubic-bezier\(/.test(curve)) EASE = curve;
+    } catch (e) { /* keep the values above */ }
+  }
+  function dropEffect(fx) { var i = effects.indexOf(fx); if (i >= 0) effects.splice(i, 1); }
+  /* End every effect now, each in its finished state. */
+  function finishMotion() {
+    effects.slice().forEach(function (fx) { try { fx.finish(); } catch (e) { /* already over */ } });
+    effects = [];
+    if (document.getAnimations) document.getAnimations().forEach(function (a) { try { a.finish(); } catch (e) { try { a.cancel(); } catch (e2) { /* gone */ } } });
+  }
+  /* The opening is built by its own script just after the top line, so that it covers the window before the rest of
+     the page is first drawn. Here it is one more effect: Pause Motion, printing, New, Open and the example end it. */
+  function introNode() { var o = $('intro'); return o && typeof o.finish === 'function' ? o : null; }
+  function setMotion(on) {
+    motionOn = !!on;
+    ROOT.setAttribute('data-motion', motionOn ? 'on' : 'off');
+    if (!motionOn) finishMotion();
+    Array.prototype.forEach.call(document.querySelectorAll('[data-motion-toggle]'), function (b) { b.textContent = motionOn ? 'Pause Motion' : 'Play Motion'; });
+  }
+  /* One effect that only moves or fades: a Web Animation with no fill, so when it ends the node is back in the
+     state its styles give it, which is the state the page shows with motion off. Returns null when motion is off. */
+  function play(node, frames, ms, more, done) {
+    if (!motionOn || printing || !node || !node.animate) return null;
+    var o = { duration: ms, easing: EASE, fill: 'backwards' };
+    if (more) Object.keys(more).forEach(function (k) { o[k] = more[k]; });
+    var anim = node.animate(frames, o), over = false;
+    var end = function () { if (over) return; over = true; dropEffect(fx); if (done) done(); };
+    var fx = { finish: function () { try { anim.finish(); } catch (e) { /* already over */ } end(); } };
+    anim.onfinish = anim.oncancel = end;
+    effects.push(fx);
+    return anim;
+  }
+  function fadeIn(node, ms, more) { return play(node, [{ opacity: 0 }, { opacity: 1 }], ms || MS.mid, more); }
+
+  /* ---- Numbers that roll ----
+     When an amount changes, the page first writes the new amount, as always. Then a copy laid over it counts from
+     the amount that was showing to the new one. Both ends are the page's own figures: nothing is worked out here.
+     A change that arrives while a count is running starts from the number then showing, so counts never queue.
+     Only dollar amounts count. Ages and years are simply shown. */
+  var MONEY = /\$\d[\d,]*/g;
+  var rollMemo = {};     // key -> the finished text last seen there
+  var rolls = {};        // key -> the count in flight
+  var rollFrom = {};     // key -> where a count that was just stopped had reached, for the count that takes over
+  var rollFrame = 0;
+  function moneyIn(text) { return (String(text).match(MONEY) || []).map(function (t) { return Number(t.replace(/[$,]/g, '')); }); }
+  /* The words round the amounts, with every number taken out: two lines of the same shape say the same thing with other figures. */
+  function shapeOf(text) { return String(text).replace(MONEY, '$').replace(/\d+/g, '#'); }
+  /* The one piece of text in a node that may also hold a drawing, such as a color swatch. */
+  function onlyText(node) {
+    var found = null, n = 0;
+    Array.prototype.forEach.call(node.childNodes, function (c) { if (c.nodeType === 3 && c.nodeValue.trim()) { found = c; n++; } else if (c.nodeType === 1 && c.textContent.trim()) n++; });
+    return n === 1 ? found : null;
+  }
+  function rollTick() {
+    rollFrame = 0;
+    Object.keys(rolls).forEach(function (key) {
+      /* A count is over when its clock has finished or been stopped, or its place has gone from the page. A clock that
+         has not started yet gives no progress, and the count waits at its first number. */
+      var fx = rolls[key], a = fx.anim, t = a.effect ? a.effect.getComputedTiming().progress : null;
+      if (!a.effect || a.playState === 'finished' || a.playState === 'idle' || !fx.wrap.isConnected) { fx.finish(); return; }
+      if (t === null || t === undefined) t = 0;
+      fx.to.forEach(function (to, i) {
+        var v = Math.round(fx.from[i] + (to - fx.from[i]) * t);
+        if (v !== fx.values[i]) { fx.values[i] = v; fx.counts[i].textContent = '$' + commas(v); }
+      });
+    });
+    if (Object.keys(rolls).length) rollFrame = window.requestAnimationFrame(rollTick);
+  }
+  /* node holds text with one or more dollar amounts, already finished. key names the place, so the amounts can be
+     followed from one drawing of the page to the next even when the node itself is made again.
+     Returns 'rolled', or 'changed' when the text is new but cannot count (other words, or no amounts), or 'same'. */
+  function rollTo(key, node, strict, starts, lead) {
+    var from = rollFrom[key] || null, live = !!from;
+    delete rollFrom[key];
+    /* lead: the amount is the node's opening words, with a smaller line after it that is left alone. */
+    var tn = node ? (lead ? (node.firstChild && node.firstChild.nodeType === 3 ? node.firstChild : null) : onlyText(node)) : null;
+    /* A line can be written in several pieces of text and nothing else. It counts as one line, and its own pieces are
+       put back when the count ends, so the line is set exactly as it was. */
+    var pieces = node && !tn && !lead ? Array.prototype.slice.call(node.childNodes) : [];
+    if (pieces.length < 2 || !pieces.every(function (c) { return c.nodeType === 3; })) pieces = [];
+    var text = node ? (tn ? tn.nodeValue : (lead ? '' : node.textContent)) : null, before = rollMemo[key];
+    if (text === null) { delete rollMemo[key]; return 'same'; }
+    rollMemo[key] = text;
+    var changed = before !== undefined && before !== text, to = moneyIn(text), words = !strict || !changed || shapeOf(before) === shapeOf(text);
+    if (!from && changed) from = moneyIn(before);
+    /* The count is drawn in the finished amount's box. A count with more digits than that amount would be wider than
+       the box and run over the words after it, so a count coming down from a longer number starts at the largest
+       number that fits ($999 on the way to $789). */
+    if (from && from.length === to.length) from = from.map(function (v, i) { return Math.min(v, Math.pow(10, String(to[i]).length) - 1); });
+    var can = from && to.length > 0 && from.length === to.length && words && to.some(function (v, i) { return v !== from[i]; });
+    if (!motionOn || printing || !can || (!tn && !pieces.length) || !node.animate || !node.getClientRects().length) return changed ? 'changed' : 'same';
+    var end = /^(right|end)$/.test(window.getComputedStyle(node).textAlign), counts = [], kids = [], last = 0, i = 0, m;
+    MONEY.lastIndex = 0;
+    while ((m = MONEY.exec(text))) {
+      if (m.index > last) kids.push(text.slice(last, m.index));
+      var count = el('span', { text: '$' + commas(from[i]) });
+      var over = el('span', { class: 'roll' + (end ? ' roll--end' : ''), 'aria-hidden': 'true' }, count);
+      var final = el('span', { class: 'rollbox__final', text: m[0] });
+      kids.push(el('span', { class: 'rollbox' }, end ? [final, over] : [over, final]));
+      counts.push(count);
+      last = MONEY.lastIndex; i++;
+    }
+    if (last < text.length) kids.push(text.slice(last));
+    var wrap = el('span', { class: 'rolltext' }, kids);
+    /* Everything above only reads the page. The change itself waits until every amount in the batch has been read. */
+    starts.push(function () {
+      if (tn) node.replaceChild(wrap, tn); else { pieces.forEach(function (c) { node.removeChild(c); }); node.appendChild(wrap); }
+      /* The animation is the clock, eased by the page's one curve. It changes nothing by itself: the count is the effect.
+         It fills backwards, so until the browser starts its clock (which can be a frame or two after this, and a moment
+         ahead of the frame's own time) it reads as the start of the count, not as no count at all. */
+      var fx = { wrap: wrap, counts: counts, from: from, to: to, values: from.slice(),
+        anim: wrap.animate([{ opacity: 1 }, { opacity: 1 }], { duration: MS.slow, easing: EASE, fill: 'backwards' }) };
+      fx.finish = function () {
+        if (rolls[key] === fx) delete rolls[key];
+        dropEffect(fx);
+        try { fx.anim.cancel(); } catch (e) { /* already over */ }
+        if (!wrap.parentNode) return;
+        if (tn) wrap.parentNode.replaceChild(document.createTextNode(text), wrap);
+        else { pieces.forEach(function (c) { wrap.parentNode.insertBefore(c, wrap); }); wrap.parentNode.removeChild(wrap); }
+      };
+      rolls[key] = fx;
+      effects.push(fx);
+      if (!rollFrame) rollFrame = window.requestAnimationFrame(rollTick);
+    });
+    return 'rolled';
+  }
+  /* A batch of amounts, as [key, node, strict]: stop the counts in flight, read every node, then change the page.
+     Reading and changing in turn would make the browser lay the page out again for each amount. */
+  function rollMany(items) {
+    items.forEach(function (it) { var live = rolls[it[0]]; if (live) { rollFrom[it[0]] = live.values.slice(); live.finish(); } });
+    var starts = [], out = items.map(function (it) { return rollTo(it[0], it[1], it[2], starts, it[3]); });
+    starts.forEach(function (fn) { fn(); });
+    return out;
+  }
+  /* The first screen and the summary: the big figure, the Stay and Leave card amounts and the five summary amounts. */
+  var ROLL_FIRST = [['hero', '#hero-num'], ['stay', '#path-stay-body .path__big b'], ['leave', '#path-leave-body .path__big b'], ['strip-pension', '#strip-pension'],
+    ['strip-ss', '#strip-ss'], ['strip-savings', '#strip-savings'], ['strip-want', '#strip-want'], ['strip-left', '#strip-left']];
+  function rollList(list) { rollMany(list.map(function (x) { return [x[0], document.querySelector(x[1]), false]; })); }
+  /* Step 3's Save More card: the amount to save, the amounts in its sentences and the table of other returns count to
+     their new values when Stay or Leave is switched or the yearly return changes. An amount that was not there
+     before is simply shown. */
+  var saveKeys = [];
+  function rollSaveMore() {
+    var items = [], big = document.querySelector('#way-save-body .way__big');
+    if (big) items.push(['save-big', big, true, true]);
+    Array.prototype.forEach.call(document.querySelectorAll('#way-save-body p strong'), function (n) { items.push(['save-strong-' + shapeOf(n.parentNode.textContent), n, true]); });   // by its sentence, so one sentence's amount never counts into another's
+    Array.prototype.forEach.call(document.querySelectorAll('#way-save-body td'), function (n, i) { items.push(['save-td-' + i, n, true]); });
+    var keys = items.map(function (it) { return it[0]; });
+    saveKeys.forEach(function (k) { if (keys.indexOf(k) < 0) delete rollMemo[k]; });
+    saveKeys = keys;
+    rollMany(items);
+  }
+  /* Step 2's comparison, after it is drawn again for a new stop age or Social Security age. The figures in the two
+     boxes and in the table count to their new values. A line whose words changed, not only its figures, fades in.
+     The headline cross-fades: a copy of the old one fades out over the new one as it fades in. The copy is laid over
+     the headline's own corner and takes no room. */
+  var evenSayWas = null, evenKeys = [];
+  function motionAfterEven() {
+    var say = $('even-say'), shown = !$('s2-even').hidden && say.getClientRects().length > 0, items = [], lines = [];
+    ['give-stay', 'give-leave'].forEach(function (g) {
+      var list = document.querySelectorAll('#' + g + ' li, #' + g + ' .even__none'), was = rollMemo[g + '-n'];
+      Array.prototype.forEach.call(list, function (li, i) { items.push([g + '-' + i, li, true]); lines.push({ li: li, added: was !== undefined && i >= was }); });
+      for (var k = list.length; k < (was || 0); k++) delete rollMemo[g + '-' + k];
+      rollMemo[g + '-n'] = list.length;
+    });
+    var seen = {};
+    Array.prototype.forEach.call(document.querySelectorAll('#even-grid .even__row:not(.even__row--head)'), function (row) {
+      var name = 'even-' + shapeOf(row.querySelector('.even__label').firstChild.nodeValue || '');
+      seen[name] = (seen[name] || 0) + 1;
+      Array.prototype.forEach.call(row.querySelectorAll('.even__cell'), function (cell, c) {
+        Array.prototype.forEach.call(cell.querySelectorAll('.even__amt b, .even__parts li'), function (n, j) { items.push([name + '-' + seen[name] + '-' + c + '-' + j, n, true]); });
+      });
+    });
+    /* An amount that is not in the table this time is forgotten, so if its row comes back it is simply shown and does not count from an old figure. */
+    var here = {};
+    items.forEach(function (it) { here[it[0]] = true; });
+    evenKeys.forEach(function (k) { if (!here[k]) delete rollMemo[k]; });
+    evenKeys = Object.keys(here);
+    var how = rollMany(items);
+    if (shown) lines.forEach(function (x, i) { if (how[i] === 'changed' || x.added) fadeIn(x.li); });
+    var was = evenSayWas;
+    evenSayWas = $('s2-even').hidden ? null : say.cloneNode(true);
+    if (motionOn && shown && was && was.textContent !== say.textContent) {
+      var ghost = el('span', { class: 'ghost', 'aria-hidden': 'true' });
+      Array.prototype.forEach.call(was.childNodes, function (c) { ghost.appendChild(c.cloneNode(true)); });
+      Array.prototype.forEach.call(say.children, function (line) { fadeIn(line); });
+      say.appendChild(ghost);
+      var gone = function () { if (ghost.parentNode) ghost.parentNode.removeChild(ghost); };
+      if (!play(ghost, [{ opacity: 1 }, { opacity: 0 }], MS.mid, { fill: 'forwards' }, gone)) gone();
+    }
+  }
+  /* ---- The Saved stamp ----
+     After a save the word Saved is pressed onto the page just under the Save button: it lands slightly large and
+     settles, holds about a second, then fades. It is fixed to the window. A second save while it shows starts it over. */
+  var stampFx = null;
+  function stampSaved() {
+    var stamp = $('saved-stamp'), btn = $('btn-save').getBoundingClientRect();
+    if (stampFx) stampFx.finish();
+    if (!motionOn || printing || !stamp.animate) return;
+    stamp.hidden = false;
+    var w = stamp.offsetWidth, wide = document.documentElement.clientWidth;
+    stamp.style.left = Math.round(clamp(btn.left + btn.width / 2 - w / 2, 8, Math.max(8, wide - w - 8))) + 'px';
+    stamp.style.top = Math.round(Math.max(8, btn.bottom + 4)) + 'px';
+    var at = 'rotate(-4deg) scale(1)';
+    /* Each stamp puts itself away, and only itself: the end of an earlier one is reported a frame late and must not hide this one. */
+    var fx = {}, away = function () { if (stampFx === fx) { stamp.hidden = true; stampFx = null; } };
+    var anim = play(stamp, [{ opacity: 0, transform: 'rotate(-4deg) scale(1.3)', easing: EASE }, { opacity: 1, transform: at, offset: 0.09 }, { opacity: 1, transform: at, offset: 0.84 }, { opacity: 0, transform: at }],
+      1400, { easing: 'linear', fill: 'none' }, away);
+    fx.finish = function () { try { anim.finish(); } catch (e) { /* over */ } away(); };
+    stampFx = anim ? fx : null;
+    if (!anim) stamp.hidden = true;
+  }
+  /* ---- Milestone flags ----
+     When the marker goes up to or past the age a flag stands at, the flag's words do one small pop, and its mark and
+     the ruler's tick under it thicken and darken for a moment. Only the flag that was crossed moves, and only on
+     the way up: sliding down past a flag does nothing. */
+  var rulerWas = null, rulerKeyWas = '';
+  function flagsCrossed(a, b) {
+    var min = Number($('ruler-age').min), ticks = $('ruler-ticks').children;
+    var words = 'translateX(calc(-50% + var(--shift, 0px)))';   // where fitFlags put the words. The pop keeps it.
+    flagNodes.forEach(function (n) {
+      var age = Number(n.getAttribute('data-age')), tick = ticks[age - min];
+      if (n.hidden || !(b > a && age > a && age <= b)) return;   // going up only: sliding down past a flag does nothing
+      play(n.firstChild, [{ transform: words + ' scale(1)' }, { transform: words + ' scale(1.12)', offset: 0.4 }, { transform: words + ' scale(1)' }], MS.slow);
+      play(n, [{ transform: 'scaleX(1)' }, { transform: 'scaleX(3)', offset: 0.4 }, { transform: 'scaleX(1)' }], MS.slow, { pseudoElement: '::after' });
+      if (tick) {
+        var base = tick.className === 'five' ? 1 : 0.8;
+        play(tick, [{ opacity: base, transform: 'scaleX(1)' }, { opacity: 1, transform: 'scaleX(2.5)', offset: 0.4 }, { opacity: base, transform: 'scaleX(1)' }], MS.slow, { pseudoElement: '::before' });
+      }
+    });
+  }
+  /* ---- Bars that fill ----
+     Each time one of a step's bars comes into view, the bar grows from zero to its value: the pension chart's bars
+     from their foot, an income bar from the left one source after another with the hatched Left To Plan For part
+     last, and the credits bar from the left. It plays again only after the bar has fully left the window (or its
+     step was closed), so a small scroll that keeps any of it in view does not start it over. A bar is never
+     hidden to wait for this: it is drawn whole, and the effect starts as its box reaches the window's edge. */
+  var seenOnce = {}, viewWatch = null, viewJobs = null, cardWatch = null, cardJobs = null;
+  var barIn = {}, barStep = null;   // bar key -> true while that bar is in view and has played (or was seen with motion off)
+  function fillBars(host) {
+    Array.prototype.forEach.call(host.querySelectorAll('path.col'), function (bar, i) {
+      play(bar, [{ transform: 'scaleY(0)' }, { transform: 'scaleY(1)' }], MS.slow, { delay: i * 8 });
+    });
+    var parts = host.querySelectorAll('.part'), solid = 0;
+    Array.prototype.forEach.call(parts, function (part) {
+      var left = part.classList.contains('f-left');
+      play(part, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], left ? MS.slow : MS.mid, { delay: left ? solid * 110 + 60 : solid * 110 });
+      if (!left) solid++;
+    });
+    var credits = host.querySelector('rect.f-ss:not(.part)');
+    if (credits && !parts.length) play(credits, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], MS.slow);
+  }
+  /* ---- Show Your Work ----
+     The first time Step 1 is open and How This Pension Is Figured comes into view, its rows appear one after
+     another, each with a pencil stroke drawn along the rule above it, ending on the pension. About 1.2 seconds in
+     all. Every row is on the page from the start: this only fades and slides what is already there. */
+  function showWork(card) {
+    var rows = card.querySelectorAll('dl.facts > div'), n = rows.length;
+    if (n < 2) return;
+    var gap = (1200 - MS.mid) / (n - 1);
+    Array.prototype.forEach.call(rows, function (row, i) {
+      play(row, [{ opacity: 0, transform: 'translateX(-6px)' }, { opacity: 1, transform: 'translateX(0)' }], MS.mid, { delay: i * gap });
+      if (i) play(row, [{ opacity: 1, transform: 'scaleX(0)' }, { opacity: 1, transform: 'scaleX(1)', offset: 0.6 }, { opacity: 0, transform: 'scaleX(1)' }], MS.slow, { delay: i * gap, pseudoElement: '::before' });
+    });
+  }
+  /* ---- Pencil underline ----
+     Once the opening has ended, a pencil line is drawn under the bold amount in the first screen's sentence, held a
+     moment and faded. Once. The sentence is written again on every change, so a change made while it plays simply ends it. */
+  function pencilLine() {
+    if (!motionOn) return;
+    var amount = null;
+    Array.prototype.forEach.call($('hero-say').querySelectorAll('strong'), function (b) { if (/^\$\d/.test(b.textContent)) amount = b; });
+    if (!amount || !amount.getClientRects().length) return;
+    amount.classList.add('penciled');
+    play(amount, [{ opacity: 1, transform: 'scaleX(0)', easing: EASE }, { opacity: 1, transform: 'scaleX(1)', offset: 0.25 }, { opacity: 1, transform: 'scaleX(1)', offset: 0.8 }, { opacity: 0, transform: 'scaleX(1)' }],
+      1700, { delay: 0, easing: 'linear', pseudoElement: '::after' });
+  }
+  /* ---- Marker glide ----
+     A click on the ruler away from the marker puts the marker on that age at once, as the browser does. To the eye
+     it glides: a copy slides from the old place to the new one with the age tab, and the amounts roll as they do
+     for any move. A drag is not a click: once the pointer moves, the copy is dropped and the marker is under the hand. */
+  var glideFx = null;
+  function glideMarker(from, to) {
+    var input = $('ruler-age'), ruler = input.parentNode, tab = $('ruler-tab'), min = Number(input.min), span = Math.max(1, Number(input.max) - min);
+    var T = parseFloat(window.getComputedStyle($('pick')).getPropertyValue('--thumb')) || 30, W = ruler.clientWidth;
+    if (glideFx) glideFx.finish();
+    if (!motionOn || !W || !ruler.animate) return;
+    var x = function (age) { return round1((age - min) / span * (W - T)); }, ghost = el('div', { class: 'ruler__ghost', 'aria-hidden': 'true' });
+    ruler.appendChild(ghost);
+    input.classList.add('is-gliding');
+    var over = false, fx = { finish: function () { if (over) return; over = true; glideFx = null; input.classList.remove('is-gliding'); if (ghost.parentNode) ghost.parentNode.removeChild(ghost); } };
+    glideFx = fx;
+    if (!play(ghost, [{ transform: 'translateX(' + x(from) + 'px)' }, { transform: 'translateX(' + x(to) + 'px)' }], MS.mid, { fill: 'forwards' }, fx.finish)) { fx.finish(); return; }
+    play(tab, [{ transform: 'translateX(calc(-50% + ' + round1(x(from) - x(to)) + 'px))' }, { transform: 'translateX(-50%)' }], MS.mid);
+  }
+  function wireGlide() {
+    var input = $('ruler-age'), press = null;
+    input.addEventListener('pointerdown', function (e) { press = { value: Number(input.value), x: e.clientX, moved: false }; });
+    input.addEventListener('pointermove', function (e) { if (press && !press.moved && Math.abs(e.clientX - press.x) > 3) { press.moved = true; if (glideFx) glideFx.finish(); } });
+    window.addEventListener('pointerup', function () { press = null; });
+    window.addEventListener('pointercancel', function () { press = null; });
+    /* The browser moves the marker as the button goes down, before any drag. That first move is the click. */
+    input.addEventListener('input', function () {
+      if (!press || press.moved || input.value === '' || Number(input.value) === press.value) return;
+      glideMarker(press.value, Number(input.value));
+      press.value = Number(input.value);
+    });
+  }
+  /* ---- Dialogs and disclosures ----
+     About and Rules And Sources fade in with the dimmed page behind them. See Every Number, Table View and Your
+     Numbers fade their contents in when the reader opens them. Opening one from the script (for printing, or to
+     follow the width of the window) does not. */
+  function fadeDialog(dlg) {
+    if (!dlg || (dlg.id !== 'dlg-about' && dlg.id !== 'dlg-rules')) return;
+    play(dlg, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'translateY(0)' }], MS.mid);
+    try { play(dlg, [{ opacity: 0 }, { opacity: 1 }], MS.mid, { pseudoElement: '::backdrop' }); } catch (e) { /* no backdrop to fade in this browser */ }
+  }
+  function wireDisclosures() {
+    document.addEventListener('click', function (e) {
+      var sm = e.target && e.target.closest ? e.target.closest('summary') : null, box = sm ? sm.parentNode : null;
+      if (!box || !box.matches || !box.matches('details.evenall, details.tview, details.numbers')) return;
+      /* The browser opens the box after this click. Look on the next frame, before it is drawn open. */
+      window.requestAnimationFrame(function () {
+        if (box.open) Array.prototype.forEach.call(box.children, function (c) { if (c !== sm) fadeIn(c); });
+      });
+    });
+  }
+  /* ---- Step indicator ----
+     The ink fill of the active step tab slides from the tab that was active to the one just picked. */
+  function slideStepMark(from, to) {
+    if (!started || !motionOn || !from || !to || from === to) return;
+    var nav = document.querySelector('nav.steps'), base = nav.getBoundingClientRect(), a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
+    if (!a.width || !b.width) return;
+    var mark = el('span', { class: 'steps__mark', 'aria-hidden': 'true', style: 'left:' + round1(b.left - base.left) + 'px;top:' + round1(b.top - base.top) + 'px;width:' + round1(b.width) + 'px;height:' + round1(b.height) + 'px' });
+    nav.appendChild(mark);
+    var gone = function () { if (mark.parentNode) mark.parentNode.removeChild(mark); };
+    var start = 'translate(' + round1(a.left - b.left) + 'px, ' + round1(a.top - b.top) + 'px) scale(' + (a.width / b.width).toFixed(4) + ', ' + (a.height / b.height).toFixed(4) + ')';
+    if (!play(mark, [{ transform: start, opacity: 1 }, { transform: 'translate(0, 0) scale(1, 1)', opacity: 0 }], MS.mid, { fill: 'forwards' }, gone)) gone();
+  }
+  /* ---- Calm heads-up ----
+     When a change to the numbers makes a heads-up box appear, it fades in and settles a few pixels into place. When a
+     change makes one go away, the box that was there fades out where it stood, laid over the page without taking
+     room. Nothing else is done to a heads-up: no pulse and no change of color. Opening a step does not count, only
+     a change to the numbers. */
+  var cautionWas = null;
+  function cautionsNow() {
+    var main = $('main'), base = main.getBoundingClientRect(), now = {};
+    Array.prototype.forEach.call(main.querySelectorAll('.caution:not(.caution--leaving)'), function (c) {
+      var host = c.closest('[id]'), title = c.querySelector('.caution__title'), key = (host ? host.id : '') + '|' + (title ? title.textContent : ''), r = c.getBoundingClientRect();
+      now[key] = { node: c, shown: r.width > 0, left: r.left - base.left, top: r.top - base.top, width: r.width };
+    });
+    return now;
+  }
+  /* A step was opened or the window changed size: which boxes are showing, and where, is read again. Nothing plays. */
+  function cautionsMoved() { if (cautionWas) cautionWas = cautionsNow(); }
+  function cautionsAfterRender() {
+    var main = $('main'), now = cautionsNow();
+    if (cautionWas && motionOn && !printing) {
+      Object.keys(now).forEach(function (key) {
+        if (!cautionWas[key] && now[key].shown) play(now[key].node, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'translateY(0)' }], MS.slow);
+      });
+      Object.keys(cautionWas).forEach(function (key) {
+        var was = cautionWas[key], ghost = was.node;
+        if (now[key] || !was.shown || ghost.isConnected) return;   // the old box left the page with its wrapper when the page was drawn again
+        ghost.className += ' caution--leaving';
+        ghost.setAttribute('aria-hidden', 'true');
+        ghost.style.left = round1(was.left) + 'px'; ghost.style.top = round1(was.top) + 'px'; ghost.style.width = round1(was.width) + 'px';
+        main.appendChild(ghost);
+        var gone = function () { if (ghost.parentNode) ghost.parentNode.removeChild(ghost); };
+        if (!play(ghost, [{ opacity: 1 }, { opacity: 0 }], MS.mid, { fill: 'forwards' }, gone)) gone();
+      });
+    }
+    cautionWas = now;
+  }
+  /* ---- Service credit tally ----
+     The first time the tally is in view its marks are drawn one after another. After that, when the ruler adds
+     years, only the new marks are drawn. Fewer years simply shows fewer marks. */
+  var tallyWas = null;
+  function drawTally(host, from) {
+    Array.prototype.forEach.call(host.querySelectorAll('.tally__mark'), function (mark, i) {
+      if (i < from) return;
+      play(mark, [{ transform: 'scale(0)' }, { transform: 'scale(1)' }], MS.fast, { delay: (i - from) * (from ? 30 : 22) });
+    });
+  }
+  function tallyAfterRender() {
+    var host = document.querySelector('#s1-formula .tally'), n = host ? host.querySelectorAll('.tally__mark').length : null;
+    if (host && seenOnce['s1-tally'] && tallyWas !== null && n > tallyWas && host.getClientRects().length) drawTally(host, tallyWas);
+    tallyWas = n;
+  }
+  /* ---- First reveal ----
+     A card below the first screen fades up a few pixels the first time it is scrolled to. It is never hidden to
+     wait for that: every card is drawn whole from the start, so there is nothing to show "anyway" if the browser's
+     observer were slow or missing. The effect starts when the card's top is within 48px of the window's lower edge,
+     so the card comes into view already part way through it. A card that is in view when its step opens does not play. */
+  function revealCard(card) { play(card, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'translateY(0)' }], MS.slow); }
+  /* Things that play when they come into view while their step is open: the bars each time they come back, the
+     rest the first time only. Nothing is hidden to wait for its turn: each is drawn whole, and its effect starts as
+     its box reaches the window's edge. Seeing one with motion off counts as seeing it, so it does not play until it
+     has left the window and come back (a bar) or ever (the rest). */
+  function watchViews() {
+    if (!window.IntersectionObserver || !window.Map) return;
+    if (viewWatch) viewWatch.disconnect();
+    var jobs = [], sec = $('step-' + state.step);
+    /* A step that was closed took its bars out of the window, so they all play when it opens again. */
+    if (barStep !== state.step) { barIn = {}; barStep = state.step; }
+    if (state.step === 1) {
+      jobs.push(['c1', $('c1-plot'), fillBars, 'bar']); jobs.push(['s1-formula', $('s1-formula'), showWork]);
+      if (document.querySelector('#s1-formula .tally')) jobs.push(['s1-tally', document.querySelector('#s1-formula .tally'), function (host) { drawTally(host, 0); }]);
+    }
+    var perCard = {};
+    Array.prototype.forEach.call(sec.querySelectorAll('.cov__bar'), function (n) {
+      var card = n.closest('.plan'), name = card ? card.getAttribute('aria-labelledby') : 'step';
+      perCard[name] = (perCard[name] || 0) + 1;
+      jobs.push(['s' + state.step + '-cov-' + name + '-' + perCard[name], n, fillBars, 'bar']);
+    });
+    Array.prototype.forEach.call(sec.querySelectorAll('.meter svg'), function (n, i) { jobs.push(['s' + state.step + '-meter-' + i, n, fillBars, 'bar']); });
+    Array.prototype.forEach.call(sec.querySelectorAll('.card, .chart'), function (n, i) { jobs.push(['s' + state.step + '-card-' + i, n, revealCard, 'card']); });
+    jobs = jobs.filter(function (j) { return j[3] === 'bar' || !seenOnce[j[0]]; });
+    if (cardWatch) cardWatch.disconnect();
+    if (!jobs.length) return;
+    viewJobs = new Map();
+    /* The cards have a watcher and a list of their own: a card can also be something else that plays once, as How
+       This Pension Is Figured is. A card already in view the first time it is looked at is counted as seen and left alone. */
+    cardJobs = new Map();
+    cardWatch = cardWatch || new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        var job = cardJobs.get(en.target);
+        if (!job) return;
+        var first = !job.looked;
+        job.looked = true;
+        if (!en.isIntersecting) return;
+        cardWatch.unobserve(en.target);
+        if (seenOnce[job[0]]) return;
+        seenOnce[job[0]] = true;
+        if (!first) job[2](en.target);
+      });
+    }, { rootMargin: '0px 0px 48px 0px' });
+    viewWatch = viewWatch || new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        var job = viewJobs.get(en.target);
+        if (!job) return;
+        /* A bar: not intersecting means no part of it is in the window, and only then may it play again. A bar
+           drawn again while it is in view (a ruler move, a new number) is a new node with the same key, and does not play. */
+        if (job[3] === 'bar') {
+          if (!en.isIntersecting) { barIn[job[0]] = false; return; }
+          if (barIn[job[0]]) return;
+          barIn[job[0]] = true;
+          job[2](en.target);
+          return;
+        }
+        if (!en.isIntersecting) return;
+        viewWatch.unobserve(en.target);
+        if (seenOnce[job[0]]) return;
+        seenOnce[job[0]] = true;
+        job[2](en.target);
+      });
+    });
+    jobs.forEach(function (j) { if (j[3] === 'card') { cardJobs.set(j[1], j); cardWatch.observe(j[1]); } else { viewJobs.set(j[1], j); viewWatch.observe(j[1]); } });
+  }
+  /* Called after every drawing of the page. */
+  function motionAfterRender() {
+    rollList(ROLL_FIRST);
+    rollSaveMore();
+    cautionsAfterRender();
+    tallyAfterRender();
+    watchViews();
+    var age = D && D.ready ? D.s.retireAge : null;
+    /* Only when the same flags are standing as last time. New numbers can move the age and the flags together, and that is not the marker crossing one. */
+    if (rulerWas !== null && age !== null && age !== rulerWas && rulerKey === rulerKeyWas) flagsCrossed(rulerWas, age);
+    rulerWas = age;
+    rulerKeyWas = rulerKey;
+  }
+  /* A different plan altogether (a file opened, New, the example brought back): end everything and forget the old
+     amounts, so the new plan is simply shown and nothing counts from one teacher's number to another's. */
+  function motionReset() {
+    finishMotion();
+    rollMemo = {};
+    evenSayWas = null;
+    rulerWas = null;
+    cautionWas = null;
+    tallyWas = null;
+    years.stop = null;   // Play The Years starts over for the new plan
+  }
+  function wireMotion() {
+    readTokens();
+    setMotion(motionOn);
+    Array.prototype.forEach.call(document.querySelectorAll('[data-motion-toggle]'), function (b) {
+      b.addEventListener('click', function () { setMotion(!motionOn); });
+    });
+    /* If the device starts asking for less motion while the page is open, stop. Play Motion can still turn it back on. */
+    var less = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    var onLess = function () { if (less.matches) setMotion(false); };
+    if (less && less.addEventListener) less.addEventListener('change', onLess);
+    else if (less && less.addListener) less.addListener(onLess);
+    wireDisclosures();
+    wireGlide();
+    /* Paper shows every effect finished. */
+    window.addEventListener('beforeprint', finishMotion);
+    var intro = introNode();
+    if (intro) {
+      var introFx = { finish: function () { intro.finish(); } };
+      effects.push(introFx);
+      intro.addEventListener('introend', function () { dropEffect(introFx); });
+    }
+  }
+
+  /* =====================================================================
+     11. PUTTING IT ON THE PAGE
      ===================================================================== */
   var liveRegion = null, announceTimer = null, started = false;
   function announce() {
@@ -4464,6 +5706,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     renderStep3();
     renderPrintNumbers();
     drawCharts();
+    motionAfterRender();
     announce();
   }
   function init() {
@@ -4477,6 +5720,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
     wireDialogs();
     wireSteps();
     wireEven();
+    wireYears();
+    wireMotion();
     watchNumbers();
     document.addEventListener('click', function (e) {
       var t = e.target && e.target.closest ? e.target : null;
@@ -4484,6 +5729,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       if (t.closest('[data-show-example]')) {
         guard('Showing the example', function () {
           state.data = clone(EXAMPLE); state.isExample = true; state.dirty = false; stopAt = null; claimAt = null;
+          motionReset();
           setStatus('The example is showing again.');
           render(); syncAllInputs();
         });
@@ -4505,18 +5751,25 @@ if (typeof module !== 'undefined' && module.exports) module.exports = TG;
       document.documentElement.classList.remove('print-todo');
       drawCharts();
     });
-    window.addEventListener('resize', debounce(function () { if (!printing) { drawCharts(); fitFlags(); } }, 150));
+    window.addEventListener('resize', debounce(function () { if (!printing) { drawCharts(); fitFlags(); cautionsMoved(); } }, 150));
     setNumbersOpen(!state.isExample);
     render();
     syncAllInputs();
     var m = /^#step-([123])$/.exec(window.location.hash || '');
     goStep(m ? Number(m[1]) : 1, false);
     started = true;
+    /* The pencil line waits for the opening to end, however it ends: a moment later, so the page has come through.
+       Ended by Pause Motion or for paper, it finds motion off or the page printing, and draws nothing. */
+    var intro = introNode();
+    if (intro) intro.addEventListener('introend', function () { window.setTimeout(pencilLine, 200); });
+    else window.setTimeout(pencilLine, 300);
   }
   /* A small read-only handle so the page can be checked by a script. It cannot change anything. */
   window.fullCreditKY = {
     version: FILE_VERSION,
-    snapshot: function () { return JSON.parse(JSON.stringify({ data: state.data, isExample: state.isExample, dirty: state.dirty, step: state.step })); }
+    snapshot: function () { return JSON.parse(JSON.stringify({ data: state.data, isExample: state.isExample, dirty: state.dirty, step: state.step })); },
+    /* Whether motion is on, how many effects are in flight, and whether the opening is showing. */
+    motion: function () { return { on: motionOn, running: effects.length, intro: !!introNode() }; }
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

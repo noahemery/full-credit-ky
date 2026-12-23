@@ -82,17 +82,58 @@
 //      apply, and the heads-up says a refund owes income tax, plus the penalty unless you leave at 55 or later.
 //      Kentucky Deferred Comp is "open to public school employees where the district takes part. Ask your district.",
 //      in Rules And Sources and in Step 3, and nowhere is it open to public school employees without that.
+//  25. The motion layer's switch. Sections 1 to 24 load the page with ?motion=off. Motion is on by default, with
+//      timing tokens of about 120, 220 and 420ms. Pause Motion turns it off and reads Play Motion, in the top line, in
+//      More on a phone and in the footer, and the same control turns it back on. ?motion=off and a device that asks
+//      for less motion both start with it off. Nothing is stored. The top line keeps its height at every laptop
+//      width, the control keeps its width under either label, and every first-screen piece sits in the same place
+//      with motion on and off at 1366 by 650, 1280 by 800, 390 by 664 and 320 by 568.
+//  26. The motion effects, one at a time. Each is checked for what it shows while it plays, that nothing changes size,
+//      and that it ends on the page as it stands with motion off.
+//      The number roll: moving the ruler lays a count over the big number, the Stay amount and the summary amounts.
+//      The amount underneath is already the new one, its box keeps its width, a second move starts from the number
+//      then showing, and with motion off no count appears.
+//      The comparison glide: a new Stop Working At age or Social Security age makes the amounts in the table count,
+//      a box line with new words fades in, and the old headline fades out over the new one without taking room.
+//      The milestone flags: a flag the marker reaches or passes going up pops once, with its mark and the ruler's
+//      tick. Going down past a flag does nothing. A flag that was not crossed does not move, and nothing is left running.
+//      The bars: each time a step's bars come into view they grow from zero, once for that visit. They play again
+//      only after they have fully left the window or their step was closed, not for a small scroll. In an income bar
+//      the hatched Left To Plan For part starts last. They end at the size they have with motion off.
+//      Hover and press: with a mouse, a step tab, a top-line button and an account choice lift under the pointer and
+//      press down, and so does the ruler's marker. The heads-up boxes and Take It As Cash do not. Nothing lifts on a
+//      touch screen or with motion off.
+//      Show Your Work: the first time How This Pension Is Figured comes into view its rows appear one after another,
+//      ending on the pension, in about 1.2 seconds. Every row is in the page from the start.
+//      Play The Years: the block sits between the two boxes and See Every Number, with a track for each path from the
+//      stop age to 85. Each band is named in words and starts at the age calc.js starts that check. The marker rests
+//      at the stop age with each path's total from calc.js. The button runs it from there to 85 in about six seconds,
+//      once, then reads Replay. Arrow keys and dragging move it, and take over from a run. With motion off the marker
+//      rests at the stop age too and the button puts it at 85. It is hidden with the comparison and fits 320 and 390 wide.
+//      Under the tracks one caption says what the marker's amounts are.
+//      The label is static: nothing plays on the small cover label as the page opens, and it sits where it does with motion off.
+//      The Saved stamp: after a save the word Saved is pressed on just under the Save button, fixed to the window,
+//      hidden from screen readers, for about a second and a half. Nothing moves for it, and it is never shown with
+//      motion off.
+//  27. The motion layer's whole-page checks, which live in checks/motion.mjs and can be run alone from there: the
+//      same text with motion on and off for five teachers, no layout shift, a stress run, Play The Years against
+//      calc.js, pausing, nothing left running, save and open, print and scripts off, the keyboard and high contrast,
+//      a sealed frame, size and speed, and the opening notebook. That file's header lists them.
 
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { launch, fileUrl } from './cdp.mjs';
+import { launch, fileUrl, readPng } from './cdp.mjs';
+import { motionChecks, endIntro, until } from './motion.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PAGE_FILE = path.resolve(here, '..', 'full-credit-ky.html');
-const PAGE_URL = fileUrl(PAGE_FILE);
+// Sections 1 to 24 load the page with motion off (?motion=off), so they test the finished page and never an effect
+// part way through. Section 25 on tests the motion layer itself and loads MOTION_URL, where motion is on by default.
+const MOTION_URL = fileUrl(PAGE_FILE);
+const PAGE_URL = MOTION_URL + '?motion=off';
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'fcky-verify-'));
 
 let passed = 0, failed = 0;
@@ -102,6 +143,8 @@ function check(name, ok, detail) {
   return ok;
 }
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// The sideways scale in a computed transform such as "matrix(0.58, 0, 0, 1, 0, 0)". Used as: new DOMMatrixLite(text) < 0.1.
+class DOMMatrixLite { constructor(text) { this.a = Number((/matrix\(([-\d.e]+)/.exec(text) || [0, 1])[1]); } valueOf() { return this.a; } }
 
 // ---- small page helpers ----
 const snapshot = (page) => page.evaluate(() => window.fullCreditKY.snapshot());
@@ -113,8 +156,25 @@ async function openPage(browser) {
   await page.waitFor(() => !!(window.fullCreditKY && document.getElementById('f-salary')));
   return page;
 }
+// The same page with motion on, as it opens by default, once anything that plays on load has ended.
+async function openMotion(browser, size = { width: 1280, height: 800 }) {
+  const page = await browser.newPage(size);
+  await page.goto(MOTION_URL);
+  await page.waitFor(() => !!(window.fullCreditKY && document.getElementById('f-salary')));
+  await endIntro(page);
+  await motionSettled(page);
+  return page;
+}
+// A tab that is not in front gets about one animation frame a second, so an effect is over before it can be watched.
+// Bring the page to the front before reading an effect frame by frame.
+const front = (page) => page._send('Page.bringToFront');
 // The page redraws on the next animation frame after a change. Wait for that before reading what it shows.
 const settle = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true)))));
+// Wait until no effect of the motion layer is in flight: no running animation and none of the page's own, for two frames running.
+const motionSettled = (page, timeout = 15000) => page.waitFor(() => new Promise((done) => {
+  const quiet = () => document.getAnimations().length === 0 && window.fullCreditKY.motion().running === 0;
+  requestAnimationFrame(() => { const one = quiet(); requestAnimationFrame(() => done(one && quiet())); });
+}), { timeout });
 // Type a salary the way a person would: click the box, clear it, type, then leave the box.
 async function typeSalary(page, text) {
   await page.type('#f-salary', text, { clear: true });
@@ -1404,7 +1464,7 @@ try {
           && seen.lede === 'Kentucky teachers earn a pension instead of Social Security. See what yours is worth, what changes if you leave, and how to cover the rest.', JSON.stringify(seen));
         check(`first screen, ${state} on ${label}: the cover sits ${mobile ? 'on top of' : 'to the left of'} the page, and the top line ${mobile ? 'wraps above the buttons with the less-used ones under More' : 'is one bar with every button'}`,
           mobile ? seen.coverAbovePage && seen.noticeAboveButtons && seen.moreShown && seen.wideShown.length === 0
-            : seen.coverBesidePage && seen.noticeBesideButtons && !seen.moreShown && same(seen.wideShown, ['Rules And Sources', 'About']), JSON.stringify(seen));
+            : seen.coverBesidePage && seen.noticeBesideButtons && !seen.moreShown && same(seen.wideShown, ['Rules And Sources', 'About', 'Play Motion']), JSON.stringify(seen));
         if (state === 'the example') {
           check(`first screen on ${label}: Step 1's result is one big number, its unit and one sentence`,
             seen.num === '$3,342' && seen.unit === 'a month' && seen.numShown && !seen.promptShown && !seen.nextShown && seen.exampleLine === 'Example numbers, not yours.'
@@ -1487,7 +1547,7 @@ try {
     const shut = await menu();
     await phone.click('#btn-more');
     const opened = await menu();
-    check('more: on a phone, More opens a short menu with Rules And Sources and About', !shut.open && shut.expanded === 'false' && opened.open && opened.expanded === 'true' && same(opened.items, ['Rules And Sources', 'About']),
+    check('more: on a phone, More opens a short menu with Rules And Sources, About and the motion control', !shut.open && shut.expanded === 'false' && opened.open && opened.expanded === 'true' && same(opened.items, ['Rules And Sources', 'About', 'Play Motion']),
       `${JSON.stringify(shut)}\n${JSON.stringify(opened)}`);
     await phone.press('Escape');
     const escaped = await menu();
@@ -3336,6 +3396,703 @@ try {
     check('final review: no page errors', page.errors.length === 0, page.errors.join('\n'));
     await page.close();
   } catch (err) { check('final review: ran to the end', false, err.stack || err); }
+
+  // ---- 25. The motion layer's switch ----
+  try {
+    const openAt = async (url, { width = 1280, height = 800, mobile = false, features = null } = {}) => {
+      const p = await browser.newPage({ width, height, mobile });
+      if (features) await p.emulateMedia({ features });
+      await p.goto(url);
+      await p.waitFor(() => !!(window.fullCreditKY && document.getElementById('f-salary')));
+      await endIntro(p);
+      await motionSettled(p);
+      return p;
+    };
+    const motionState = (p) => p.evaluate(() => ({
+      attr: document.documentElement.getAttribute('data-motion'), handle: window.fullCreditKY.motion(),
+      labels: [...document.querySelectorAll('[data-motion-toggle]')].map((b) => b.textContent),
+      shown: [...document.querySelectorAll('[data-motion-toggle]')].filter((b) => b.getClientRects().length).map((b) => (b.closest('.bar__menu') ? 'more' : b.closest('.foot') ? 'foot' : 'bar')),
+    }));
+    const page = await openAt(MOTION_URL);
+    const first = await motionState(page);
+    check('motion: it is on by default, and the control reads Pause Motion in the top line and the footer',
+      first.attr === 'on' && first.handle.on === true && same(first.labels, ['Pause Motion', 'Pause Motion', 'Pause Motion']) && same(first.shown, ['bar', 'foot']), JSON.stringify(first));
+    const tokens = await page.evaluate(() => { const cs = getComputedStyle(document.documentElement); return ['--m-fast', '--m-mid', '--m-slow', '--m-ease'].map((k) => cs.getPropertyValue(k).trim()); });
+    check('motion: the timing tokens are 120ms, 220ms and 420ms with one ease-out curve',
+      same(tokens.slice(0, 3), ['120ms', '220ms', '420ms']) && /^cubic-bezier\(/.test(tokens[3]), tokens.join(' | '));
+    const barBox = () => page.evaluate(() => { const b = document.querySelector('.bar__nav > [data-motion-toggle]').getBoundingClientRect(), n = document.querySelector('.bar__nav').getBoundingClientRect();
+      return [b.left, b.width, n.left, n.width, document.getElementById('notice-top').getBoundingClientRect().height]; });
+    const boxOn = await barBox();
+    await page.click('.bar__nav > [data-motion-toggle]');
+    await settle(page);
+    const paused = await motionState(page), boxOff = await barBox();
+    check('motion: Pause Motion turns it off, and every copy of the control then reads Play Motion',
+      paused.attr === 'off' && paused.handle.on === false && same(paused.labels, ['Play Motion', 'Play Motion', 'Play Motion']), JSON.stringify(paused));
+    check('motion: the control keeps its place and width under either label, so nothing in the top line moves', same(boxOn, boxOff), `${boxOn}\n${boxOff}`);
+    await page.click('.foot [data-motion-toggle]');
+    await settle(page);
+    const again = await motionState(page);
+    check('motion: Play Motion, here from the footer, turns it back on', again.attr === 'on' && again.handle.on === true && same(again.labels, ['Pause Motion', 'Pause Motion', 'Pause Motion']), JSON.stringify(again));
+    const stored = await page.evaluate(() => { try { return [localStorage.length, sessionStorage.length, document.cookie]; } catch (e) { return [0, 0, '']; } });
+    check('motion: the choice is kept in memory only: nothing in localStorage, sessionStorage or cookies', same(stored, [0, 0, '']), JSON.stringify(stored));
+    await page.reload();
+    await page.waitFor(() => !!window.fullCreditKY);
+    const reloaded = await motionState(page);
+    await page.click('.bar__nav > [data-motion-toggle]');
+    await page.reload();
+    await page.waitFor(() => !!window.fullCreditKY);
+    const forgot = await motionState(page);
+    check('motion: a reload starts with motion on again, whatever was picked before', reloaded.attr === 'on' && forgot.attr === 'on', `${reloaded.attr} ${forgot.attr}`);
+    check('motion: no page errors', page.errors.length === 0, page.errors.join('\n'));
+    await page.close();
+
+    const off = await openAt(PAGE_URL);
+    const offState = await motionState(off);
+    check('motion: ?motion=off starts with motion off and the control reading Play Motion', offState.attr === 'off' && offState.handle.on === false && same(offState.labels, ['Play Motion', 'Play Motion', 'Play Motion']), JSON.stringify(offState));
+    await off.click('.bar__nav > [data-motion-toggle]');
+    const offOn = await motionState(off);
+    check('motion: with ?motion=off, Play Motion still turns it on', offOn.attr === 'on', JSON.stringify(offOn));
+    await off.close();
+
+    const less = await openAt(MOTION_URL, { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+    const lessState = await motionState(less);
+    check('motion: a device that asks for less motion starts with it off', lessState.attr === 'off' && lessState.handle.on === false && same(lessState.labels, ['Play Motion', 'Play Motion', 'Play Motion']), JSON.stringify(lessState));
+    await less.close();
+    // Asking for less motion while the page is open turns it off too.
+    const later = await openAt(MOTION_URL);
+    await later.emulateMedia({ features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+    await settle(later);
+    const laterState = await motionState(later);
+    check('motion: a device that starts asking for less motion while the page is open turns it off', laterState.attr === 'off', JSON.stringify(laterState));
+    await later.close();
+
+    // On a phone the control is under More, and it stays open so the new label can be read.
+    const phone = await openAt(MOTION_URL, { width: 390, height: 664, mobile: true });
+    const hiddenBar = await motionState(phone);
+    await phone.click('#btn-more');
+    await phone.click('#more-menu [data-motion-toggle]');
+    await settle(phone);
+    const inMenu = await phone.evaluate(() => ({ open: !document.getElementById('more-menu').hidden, label: document.querySelector('#more-menu [data-motion-toggle]').textContent,
+      attr: document.documentElement.getAttribute('data-motion'), sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth }));
+    await phone.press('Escape');
+    const shut = await phone.evaluate(() => ({ open: !document.getElementById('more-menu').hidden, focus: document.activeElement && document.activeElement.id }));
+    check('motion: on a phone the control is inside More, not in the top line. It turns motion off, the menu stays open on Play Motion, and Escape shuts it',
+      same(hiddenBar.shown, ['foot']) && inMenu.open && inMenu.label === 'Play Motion' && inMenu.attr === 'off' && inMenu.sideways <= 0 && !shut.open && shut.focus === 'btn-more',
+      `${JSON.stringify(hiddenBar.shown)} ${JSON.stringify(inMenu)} ${JSON.stringify(shut)}`);
+    await phone.close();
+
+    // The top line keeps the height it had before the control was added (44px and its border), at every laptop width.
+    {
+      const tall = [];
+      for (const width of [861, 880, 900, 940, 980, 1024, 1100, 1200, 1280, 1366]) {
+        const p = await openAt(MOTION_URL, { width, height: 700 });
+        const h = await p.evaluate(() => document.getElementById('notice-top').getBoundingClientRect().height);
+        if (h !== 45) tall.push(`${width}: ${h}`);
+        await p.close();
+      }
+      check('motion: the top line is still 45px tall with the control in it, from 861 to 1366 wide', tall.length === 0, tall.join(', '));
+    }
+
+    // First-screen pieces sit in the same place with motion on and off, once anything that plays on load has ended.
+    const PIECES = ['#notice-top', '.bar__note', '.bar__nav', '#btn-open', '#btn-save', '#btn-new', '.book', '.cover', '.plate', '#book-name', '.plate__lede', '#built-for', '.page',
+      '#example-banner', '#hero', '#hero-num', '#hero-unit', '#hero-say', '.pick', '.pick label', '.ruler', '#ruler-age', '#ruler-tab', '#ruler-flags', '.flag b', '#paths', '#path-stay', '#path-leave',
+      '#path-stay .path__big b', '#path-leave .path__big b', '.paths__go', '#stripbar', '#strip', '#strip-pension', '#strip-ss', '#strip-savings', '#strip-want', '#strip-left', 'nav.steps', '.stepbtn', '#step-1-title', '#s1-lead'];
+    const places = (p) => p.evaluate((list) => {
+      const out = {};
+      for (const sel of list) out[sel] = [...document.querySelectorAll(sel)].map((el) => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map((x) => Math.round(x * 100) / 100).join(' '); }).join(' | ');
+      out.page = document.documentElement.scrollWidth + ' ' + document.documentElement.scrollHeight;
+      return out;
+    }, PIECES);
+    for (const [width, height, mobile] of [[1366, 650, false], [1280, 800, false], [390, 664, true], [320, 568, true]]) {
+      const a = await openAt(MOTION_URL, { width, height, mobile }), b = await openAt(PAGE_URL, { width, height, mobile });
+      const pa = await places(a), pb = await places(b);
+      const moved = Object.keys(pb).filter((k) => pa[k] !== pb[k]);
+      check(`motion: at ${width} by ${height} every first-screen piece is in the same place with motion on and off`, moved.length === 0 && Object.keys(pb).length === PIECES.length + 1,
+        moved.map((k) => `${k}\n  on:  ${pa[k]}\n  off: ${pb[k]}`).join('\n'));
+      await a.close(); await b.close();
+    }
+  } catch (err) { check('motion: ran to the end', false, err.stack || err); }
+
+  // ---- 26. The motion effects, one at a time ----
+  try {
+    const page = await openMotion(browser);
+    const quiet = await openPage(browser);   // the same page with motion off, to compare the finished state against
+    const NUMS = ['#hero-num', '#path-stay-body .path__big b', '#strip-pension', '#strip-savings', '#strip-left'];
+    // The number roll. Move the ruler, then read every frame: the count on top, the amount underneath, and the box.
+    const rollFrames = (p, moves, frames) => p.evaluate((sels, moves, frames) => new Promise((done) => {
+      const ruler = document.getElementById('ruler-age'), seen = [];
+      const set = (v) => { ruler.value = String(v); ruler.dispatchEvent(new Event('input', { bubbles: true })); };
+      let n = 0;
+      const tick = () => {
+        if (moves[n] !== undefined && moves[n] !== null) set(moves[n]);
+        seen.push(sels.map((sel) => { const el = document.querySelector(sel), over = el.querySelector('.roll'), under = el.querySelector('.rollbox__final'), r = el.getBoundingClientRect();
+          return { over: over ? over.textContent : null, hidden: over ? over.getAttribute('aria-hidden') : null, under: under ? under.textContent : null, text: el.textContent, box: [r.left, r.top, r.width, r.height].map((x) => Math.round(x * 100) / 100).join(' ') }; }));
+        if (++n < frames) requestAnimationFrame(tick); else done(seen);
+      };
+      requestAnimationFrame(tick);
+    }), NUMS, moves, frames);
+    const money = (t) => Number(String(t).replace(/[^0-9]/g, ''));
+    await front(page);
+    const before = await page.evaluate((sels) => sels.map((sel) => { const el = document.querySelector(sel), r = el.getBoundingClientRect(); return { text: el.textContent, box: [r.left, r.top, r.width, r.height].map((x) => Math.round(x * 100) / 100).join(' ') }; }), NUMS);
+    const moves = []; moves[1] = 60; moves[9] = 50;
+    const frames = await rollFrames(page, moves, 14);
+    await motionSettled(page);
+    const after = await page.evaluate((sels) => sels.map((sel) => document.querySelector(sel).textContent), NUMS);
+    await quiet.evaluate(() => { const r = document.getElementById('ruler-age'); r.value = '50'; r.dispatchEvent(new Event('input', { bubbles: true })); });
+    await settle(quiet);
+    const quietAfter = await quiet.evaluate((sels) => sels.map((sel) => document.querySelector(sel).textContent), NUMS);
+    const hero = frames.map((f) => f[0]), w60 = workOut({ ...before0(), retireAge: 60 }), w50 = workOut({ ...before0(), retireAge: 50 });
+    function before0() { return { birthYear: 1996, entryYear: 2019, entryMonth: 8, service: 7, salary: 52000, raisePct: 2.5, inflPct: 2.5, retireAge: 55, acctBal: 0, suppBal: 0, pastYears: 6, pastPay: 9000, sidePay: 0, spousePIA: 0, claimAge: 67,
+      leaveIn: 3, acctChoice: 'leave', nextPayA: 0, workUntilA: 67, nextPayB: 62000, workUntilB: 67, fedBracket: 12, balance: 4000, monthly: 100, returnPct: 6, targetPct: 80, drawPct: 4, plan: 'A' }; }
+    const to60 = usd(TG.pensionAt(w60.s, 60).monthly), to50 = usd(TG.pensionAt(w50.s, 50).monthly);
+    const mid = hero.slice(3, 9).map((f) => money(f.over));
+    check(`roll: moving the ruler to 60 lays a count over the big number that climbs from ${before[0].text} toward ${to60}, while the amount underneath is already ${to60}`,
+      before[0].text === '$3,342' && hero[3].under === to60 && hero[3].hidden === 'true' && mid.every((v, i) => v > 3342 && v < money(to60) && (i === 0 || v >= mid[i - 1])) && mid[5] > mid[0],
+      JSON.stringify(hero.slice(0, 10).map((f) => [f.over, f.under])));
+    // After the second move the count turns round where it stands: never above where it had climbed to, never at the old target.
+    const turn = hero.slice(11, 14).map((f) => money(f.over)), peak = Math.max(...hero.slice(3, 11).map((f) => money(f.over)));
+    check(`roll: a second move, to 50, starts from the number then showing and heads for ${to50}. It does not finish the first count or wait its turn`,
+      hero[11].under === to50 && peak < money(to60) && turn.every((v) => v <= peak && v > money(to50)) && turn[2] < turn[0], JSON.stringify(hero.slice(8, 14).map((f) => [f.over, f.under])));
+    const sizes = NUMS.map((sel, i) => [sel, before[i].box, [...new Set(frames.map((f) => f[i].box))]]);
+    check('roll: while they count, the big number, the Stay amount and the summary amounts keep the same box, to the hundredth of a pixel',
+      sizes.every(([, was, seen]) => seen.length === 1 && seen[0] === was), sizes.map(([sel, was, seen]) => `${sel}: ${was} -> ${seen.join(' / ')}`).join('\n'));
+    check('roll: the Stay amount and the summary amounts count too', [1, 2, 3, 4].every((i) => frames.some((f) => f[i].over !== null)), JSON.stringify(frames[4].map((f) => f.over)));
+    check('roll: once it ends, each amount is plain text again and reads the same as with motion off', same(after, quietAfter) && after[0] === to50, `${after}\n${quietAfter}`);
+    await front(quiet);
+    const offFrames = await rollFrames(quiet, [, 62], 8);
+    await front(page);
+    check('roll: with motion off no count appears, and the new amount is simply shown', offFrames.every((f) => f.every((x) => x.over === null)) && offFrames[3][0].text === usd(TG.pensionAt(w60.s, 62).monthly),
+      JSON.stringify(offFrames.map((f) => f[0])));
+    // The milestone flags. The example's flags stand at 34, 44 and 50, and both pages have the marker at 50.
+    {
+      const flagState = (p, to) => p.evaluate((to) => new Promise((done) => {
+        const ruler = document.getElementById('ruler-age'), flags = [...document.querySelectorAll('#ruler-flags .flag')];
+        // Left edge and size only: the sentence above the ruler can gain or lose a line as the age changes, which moves the ruler down or up.
+        const box = (el) => { const r = el.getBoundingClientRect(); return [r.left, r.width, r.height].map((x) => Math.round(x * 100) / 100).join(' '); };
+        const rest = flags.map((f) => box(f.firstChild));
+        ruler.value = String(to); ruler.dispatchEvent(new Event('input', { bubbles: true }));
+        let n = 0, peak = 1;
+        const moving = [];
+        const tick = () => {
+          const anims = document.getAnimations().filter((a) => a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('.ruler'));
+          for (const a of anims) { const t = a.effect.target, age = t.dataset.age || (t.closest('.flag') || {}).dataset?.age || 'tick ' + ([...t.parentNode.children].indexOf(t) + Number(ruler.min)); moving.push(age + (a.effect.pseudoElement || '') + ' x' + (a.effect.getComputedTiming().iterations)); }
+          for (const f of flags) { const m = new DOMMatrix(getComputedStyle(f.firstChild).transform); peak = Math.max(peak, m.a); }
+          if (++n < 40) requestAnimationFrame(tick); else done({ ages: flags.map((f) => f.dataset.age), moving: [...new Set(moving)].sort(), peak: Math.round(peak * 100) / 100, rest, after: flags.map((f) => box(f.firstChild)), left: document.getAnimations().length });
+        };
+        requestAnimationFrame(tick);
+      }), to);
+      await front(page);
+      const away = await flagState(page, 47), up = await flagState(page, 52), down = await flagState(page, 49);
+      await front(quiet);
+      const off = await flagState(quiet, 47);
+      await front(page);
+      const POP = ['50 x1', '50::after x1', 'tick 50::before x1'];
+      check('flags: sliding the marker up from 47 to 52 pops the flag at 50 once, with its mark and the ruler tick under it. The flags at 34 and 44 do not move',
+        same(up.ages, ['34', '44', '50']) && same(up.moving, POP) && up.peak > 1.05 && up.peak <= 1.12, JSON.stringify(up));
+      check('flags: sliding back down past 50 does nothing: a flag pops only on the way up. Sliding off a flag the marker was standing on does nothing either',
+        down.moving.length === 0 && down.peak === 1 && away.moving.length === 0 && away.peak === 1, `${JSON.stringify(down)}\n${JSON.stringify(away)}`);
+      const upAgain = await flagState(page, 53);
+      check('flags: going up past 50 a second time pops it again', same(upAgain.moving, POP), JSON.stringify(upAgain));
+      check('flags: afterwards every flag is where it was and nothing is running', same(up.rest, up.after) && same(down.rest, down.after) && up.left === 0 && down.left === 0, JSON.stringify(down));
+      check('flags: with motion off no flag moves', off.moving.length === 0 && off.peak === 1, JSON.stringify(off));
+      await motionSettled(page);
+    }
+    // The comparison glide, in Step 2 with See Every Number open.
+    {
+      for (const p of [page, quiet]) {
+        await p.click('.stepbtn[data-step="2"]');
+        await p.evaluate(() => { document.getElementById('even-all').open = true; });
+        await settle(p);
+      }
+      await motionSettled(page);
+      const evenText = (p) => p.evaluate(() => ['even-say', 'give-stay', 'give-leave', 'even-grid', 'even-live', 'even-where'].map((id) => document.getElementById(id).textContent.replace(/\s+/g, ' ').trim()));
+      const glide = (p, press) => p.evaluate((press) => new Promise((done) => {
+        const seen = [], q = (s) => document.querySelector(s), box = (el) => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map((x) => Math.round(x * 100) / 100).join(' '); };
+        const key = () => [...document.querySelectorAll('#even-grid .is-key .even__amt b')];
+        const boxes0 = key().map(box).join(' | ');
+        press === 'claim' ? q('#claim-seg input[value="62"]').click() : q('#stop-up').click();
+        let n = 0;
+        const tick = () => {
+          const say = q('#even-say'), ghost = say.querySelector('.ghost'), k = key();
+          seen.push({ counts: k.map((b) => (b.querySelector('.roll') ? b.querySelector('.roll').textContent : null)), under: k.map((b) => (b.querySelector('.rollbox__final') || b).textContent), boxes: k.map(box).join(' | '),
+            ghost: ghost ? { text: ghost.textContent, hidden: ghost.getAttribute('aria-hidden'), pos: getComputedStyle(ghost).position, opacity: Number(getComputedStyle(ghost).opacity) } : null,
+            line: say.querySelector('.even__line') ? Number(getComputedStyle(say.querySelector('.even__line')).opacity) : null, live: q('#even-live').textContent,
+            fading: [...document.querySelectorAll('#give-stay li, #give-leave li, .even__none')].filter((li) => Number(getComputedStyle(li).opacity) < 1).length });
+          if (++n < 8) requestAnimationFrame(tick); else done({ boxes0, seen });
+        };
+        requestAnimationFrame(tick);
+      }), press);
+      const was = await evenText(page);
+      await front(page);
+      const g = await glide(page, 'stop'), f = g.seen[2];
+      await motionSettled(page);
+      await quiet.click('#stop-up');
+      await settle(quiet);
+      const now = await evenText(page), want = await evenText(quiet);
+      const wantTotals = await quiet.evaluate(() => [...document.querySelectorAll('#even-grid .is-key .even__amt b')].map((b) => b.textContent));
+      check('glide: one year later in Stop Working At, the two totals in the table count toward their new amounts, which are already underneath, in boxes that do not change',
+        f.counts.every((c) => c !== null) && same(f.under, wantTotals) && wantTotals.length === 2 && g.seen.slice(1).every((x) => x.boxes === g.seen[1].boxes),
+        JSON.stringify(g.seen.map((x) => [x.counts, x.under])));
+      check('glide: the old headline fades out over the new one as it fades in. The copy is hidden from screen readers, takes no room, and is not in what they are told',
+        !!f.ghost && f.ghost.text === was[0] && f.ghost.hidden === 'true' && f.ghost.pos === 'absolute' && f.ghost.opacity < 1 && f.line !== null && f.line < 1 && f.live.endsWith(want[0]) && !f.live.includes(was[0]),
+        JSON.stringify(f));
+      check('glide: once it ends, the headline, both boxes and the table read the same as with motion off, and the copy of the old headline is gone', same(now, want) && now[0] !== was[0], `${now[0]}\n${want[0]}`);
+      await front(page);
+      const g2 = await glide(page, 'claim');
+      await motionSettled(page);
+      await quiet.click('#claim-seg input[value="62"]');
+      await settle(quiet);
+      const now2 = await evenText(page), want2 = await evenText(quiet);
+      check('glide: picking 62 for Social Security does the same, a box line with new words fades in, and it ends the same as with motion off',
+        g2.seen[2].counts.some((c) => c !== null) && !!g2.seen[2].ghost && g2.seen.some((x) => x.fading > 0) && same(now2, want2) && now2[3] !== now[3], JSON.stringify(g2.seen[2]));
+      for (const p of [page, quiet]) { await p.click('.stepbtn[data-step="1"]'); await settle(p); }
+    }
+    // The bars. Step 1's chart is below the first screen, so it has not been seen yet on either page.
+    {
+      const chart = (p) => p.evaluate(() => new Promise((done) => {
+        const cols = () => [...document.querySelectorAll('#c1-plot path.col')], tall = () => cols().map((c) => Math.round(c.getBoundingClientRect().height * 10) / 10);
+        const seen = [];
+        document.getElementById('c1-plot').scrollIntoView({ block: 'center' });
+        let n = 0;
+        const tick = () => {
+          const anims = document.getAnimations().filter((a) => a.effect.target.matches && a.effect.target.matches('#c1-plot path.col'));
+          seen.push({ running: anims.length, once: anims.every((a) => a.effect.getComputedTiming().iterations === 1), tall: tall() });
+          if (++n < 60) requestAnimationFrame(tick); else done(seen);
+        };
+        requestAnimationFrame(tick);
+      }));
+      // The flag checks left the two markers on different ages. Put both back on 55 so the two charts are the same.
+      for (const p of [page, quiet]) { await p.evaluate(() => { const r = document.getElementById('ruler-age'); r.value = '55'; r.dispatchEvent(new Event('input', { bubbles: true })); }); await settle(p); }
+      await motionSettled(page);
+      // A page opened for this, so its chart has not been in view yet whatever the checks above scrolled past.
+      const fresh = await openMotion(browser);
+      await front(fresh);
+      // How many animations a part of the page has on its busiest frame over the next n frames, after an optional scroll.
+      const busiest = (p, sel, n, by = 0) => p.evaluate(({ sel, n, by }) => new Promise((done) => {
+        if (by) window.scrollBy(0, by);
+        let most = 0, i = 0;
+        const tick = () => {
+          most = Math.max(most, document.getAnimations().filter((a) => a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest(sel)).length);
+          if (++i < n) requestAnimationFrame(tick);
+          else { const r = document.querySelector(sel).getBoundingClientRect(); done({ most, seen: r.bottom > 0 && r.top < innerHeight }); }
+        };
+        requestAnimationFrame(tick);
+      }), { sel, n, by });
+      // Scroll so that no part of a piece is in the window: just above its top edge, or just below its foot if the page cannot scroll that far.
+      const outOfView = (p, sel) => p.evaluate((sel) => new Promise((done) => {
+        const r = document.querySelector(sel).getBoundingClientRect();
+        window.scrollBy(0, r.bottom + 4);
+        if (document.querySelector(sel).getBoundingClientRect().bottom > 0) window.scrollBy(0, document.querySelector(sel).getBoundingClientRect().top - innerHeight - 4);
+        requestAnimationFrame(() => requestAnimationFrame(() => { const q = document.querySelector(sel).getBoundingClientRect(); done(q.bottom <= 0 || q.top >= innerHeight); }));
+      }), sel);
+      const grow = await chart(fresh);
+      await motionSettled(fresh);
+      // A small scroll down and back up, with part of the chart in the window the whole time.
+      const nudge = [await busiest(fresh, '#c1-plot', 20, 90), await busiest(fresh, '#c1-plot', 20, -90)];
+      const gone = await outOfView(fresh, '#c1-plot'), again = await chart(fresh);
+      await motionSettled(fresh);
+      const goneTwice = await outOfView(fresh, '#c1-plot'), twice = await chart(fresh);
+      await front(quiet);
+      const flat = await chart(quiet), flatOut = await outOfView(quiet, '#c1-plot'), flatAgain = await chart(quiet);
+      await front(fresh);
+      const last = grow[grow.length - 1].tall, low = grow.filter((f) => f.running > 0), lowAgain = again.filter((f) => f.running > 0), lowTwice = twice.filter((f) => f.running > 0);
+      check('bars: the first time the pension chart comes into view its bars grow from zero, each once, and end at the heights they have with motion off',
+        low.length > 5 && low.every((f) => f.once) && low[1].tall.every((h, i) => h < last[i]) && same(last, flat[flat.length - 1].tall) && grow[grow.length - 1].running === 0 && last.length > 10,
+        `frames growing: ${low.length}, early: ${low[1] && low[1].tall.slice(0, 6)}, end: ${last.slice(0, 6)}, off: ${flat[flat.length - 1].tall.slice(0, 6)}`);
+      check('bars: a small scroll down and back up, with part of the chart still in the window, does not play it again',
+        nudge.every((n) => n.most === 0 && n.seen), JSON.stringify(nudge));
+      check('bars: once the chart has fully left the window, coming back plays it again, and again the next time, each bar once, ending at the same heights',
+        gone && goneTwice && lowAgain.length > 5 && lowAgain.every((f) => f.once) && lowAgain[1].tall.every((h, i) => h < last[i]) && same(again[again.length - 1].tall, last) && again[again.length - 1].running === 0 &&
+        lowTwice.length > 5 && same(twice[twice.length - 1].tall, last),
+        `left: ${gone}, frames growing: ${lowAgain.length} then ${lowTwice.length}, end: ${again[again.length - 1].tall.slice(0, 6)}`);
+      check('bars: with motion off the bars never move, the first time or after leaving the window and coming back',
+        flatOut && flat.concat(flatAgain).every((f) => f.running === 0 && same(f.tall, flat[0].tall)), `${flat.filter((f) => f.running).length} ${flatAgain.filter((f) => f.running).length}`);
+      // Step 3's income bars: every part grows from the left, and the hatched part waits for the others.
+      const income = (p) => p.evaluate(() => new Promise((done) => {
+        document.querySelector('.stepbtn[data-step="3"]').click();
+        const out = { delays: [], running: 0 };
+        let n = 0;
+        const tick = () => {
+          for (const a of document.getAnimations()) { const t = a.effect.target; if (t.matches && t.matches('#c4-rows .part')) { out.running++; out.delays.push([t.classList.contains('f-left') ? 'left' : 'solid', [...t.parentNode.parentNode.parentNode.parentNode.children].indexOf(t.parentNode.parentNode.parentNode), a.effect.getTiming().delay].join(' ')); } }
+          if (++n < 70) requestAnimationFrame(tick);
+          else done({ running: out.running, delays: [...new Set(out.delays)].sort(), wide: [...document.querySelectorAll('#c4-rows .part')].map((x) => Math.round(x.getBoundingClientRect().width * 10) / 10), left: document.getAnimations().filter((a) => a.effect.target.matches && a.effect.target.matches('.part')).length });
+        };
+        requestAnimationFrame(tick);
+      }));
+      const inc = await income(fresh);
+      await front(quiet);
+      const incOff = await income(quiet);
+      await front(page);
+      const rowsOf = [...new Set(inc.delays.map((d) => d.split(' ')[1]))];
+      const lastInRow = rowsOf.every((row) => { const mine = inc.delays.filter((d) => d.split(' ')[1] === row).map((d) => [d.split(' ')[0], Number(d.split(' ')[2])]); const left = mine.filter((d) => d[0] === 'left'); return left.every((l) => mine.every((d) => d[0] === 'left' || d[1] < l[1])); });
+      check('bars: in Step 3 the income bars fill from the left one source after another, and the hatched Left To Plan For part starts last',
+        inc.running > 0 && inc.delays.some((d) => d.startsWith('left')) && lastInRow && same(inc.wide, incOff.wide) && inc.left === 0 && incOff.running === 0, JSON.stringify(inc.delays));
+      // Step 3's bars play again after leaving the window, and after the step is closed and opened again. A small scroll does not.
+      {
+        const sel = '#c4-rows .cov__bar';
+        await fresh.evaluate((sel) => document.querySelector(sel).scrollIntoView({ block: 'center' }), sel);
+        await motionSettled(fresh);
+        const small = await busiest(fresh, sel, 20, 60), out3 = await outOfView(fresh, sel);
+        await fresh.evaluate((sel) => document.querySelector(sel).scrollIntoView({ block: 'center' }), sel);
+        const back3 = await busiest(fresh, sel, 20);
+        await motionSettled(fresh);
+        await fresh.evaluate((sel) => { document.querySelector('.stepbtn[data-step="1"]').click(); document.querySelector('.stepbtn[data-step="3"]').click(); document.querySelector(sel).scrollIntoView({ block: 'center' }); }, sel);
+        const reopened = await busiest(fresh, sel, 20);
+        await motionSettled(fresh);
+        // Step 2's credits bar, the same way.
+        await fresh.evaluate(() => { document.querySelector('.stepbtn[data-step="2"]').click(); document.querySelector('.meter svg').scrollIntoView({ block: 'center' }); });
+        const credits = await busiest(fresh, '.meter', 20);
+        await motionSettled(fresh);
+        const outM = await outOfView(fresh, '.meter');
+        await fresh.evaluate(() => document.querySelector('.meter svg').scrollIntoView({ block: 'center' }));
+        const creditsAgain = await busiest(fresh, '.meter', 20);
+        await motionSettled(fresh);
+        await fresh.evaluate(() => document.querySelector('.stepbtn[data-step="3"]').click());
+        await settle(fresh);
+        check('bars: Step 3\'s income bars and Step 2\'s credits bar play again once they have fully left the window, and when their step is closed and opened again, but not for a small scroll',
+          small.most === 0 && small.seen && out3 && back3.most > 0 && reopened.most > 0 && credits.most > 0 && outM && creditsAgain.most > 0, JSON.stringify({ small, out3, back3, reopened, credits, outM, creditsAgain }));
+      }
+      check('bars: no page errors', fresh.errors.length === 0, fresh.errors.join('\n'));
+      await fresh.close();
+      await quiet.click('.stepbtn[data-step="1"]'); await quiet.evaluate(() => window.scrollTo(0, 0)); await settle(quiet);
+      await motionSettled(page);
+    }
+    // Show Your Work, on a page opened for it so the card has not been in view yet.
+    {
+      const work = (p) => p.evaluate(() => new Promise((done) => {
+        const rows = () => [...document.querySelectorAll('#s1-formula dl.facts > div')], labels = rows().map((r) => r.querySelector('dt').textContent);
+        const seen = [], t0 = performance.now();
+        document.getElementById('s1-formula').scrollIntoView({ block: 'center' });
+        let n = 0;
+        const tick = () => {
+          const anims = document.getAnimations().filter((a) => a.effect.target.closest && a.effect.target.closest('#s1-formula'));
+          seen.push({ t: Math.round(performance.now() - t0), running: anims.length, once: anims.every((a) => a.effect.getComputedTiming().iterations === 1),
+            strokes: anims.filter((a) => a.effect.pseudoElement === '::before').length, show: rows().map((r) => Math.round(Number(getComputedStyle(r).opacity) * 100) / 100) });
+          if (++n < 130) requestAnimationFrame(tick); else done({ labels, seen, text: document.getElementById('s1-formula').textContent });
+        };
+        requestAnimationFrame(tick);
+      }));
+      const fresh = await openMotion(browser);
+      const inPage = await fresh.evaluate(() => [...document.querySelectorAll('#s1-formula dl.facts > div')].map((r) => [r.querySelector('dt').textContent, r.getClientRects().length > 0, getComputedStyle(r).opacity]));
+      await front(fresh);
+      const w = await work(fresh), again = await fresh.evaluate(() => new Promise((done) => { window.scrollTo(0, 0); requestAnimationFrame(() => requestAnimationFrame(() => done(true))); })).then(() => work(fresh));
+      await front(quiet);
+      const flat = await work(quiet);
+      await front(page);
+      const live = w.seen.filter((f) => f.running > 0), n = w.labels.length, took = live.length ? live[live.length - 1].t - live[0].t : 0;
+      // The frame at which each row is first fully shown. They must come in order, the pension last.
+      const full = w.labels.map((_, i) => w.seen.findIndex((f, k) => k >= w.seen.indexOf(live[0]) && f.show[i] === 1 && w.seen.slice(k).every((g) => g.show[i] === 1)));
+      check('show your work: every row of How This Pension Is Figured is in the page, shown, before anything plays',
+        inPage.length === n && n >= 4 && inPage.every((r) => r[1] && r[2] === '1') && w.labels[n - 1] === 'Pension', JSON.stringify(inPage));
+      check('show your work: the first time the card comes into view its rows appear one after another, each once, and the last to arrive is the pension',
+        live.length > 20 && live.every((f) => f.once) && live.some((f) => f.show[0] > 0 && f.show[n - 1] === 0) && full.every((k, i) => k > 0 && (i === 0 || k > full[i - 1])) && live.some((f) => f.strokes > 0),
+        `rows: ${w.labels.join(', ')}\nfirst fully shown at frame: ${full}\n${JSON.stringify(live.slice(0, 3))}`);
+      check(`show your work: it takes about 1.2 seconds (${took}ms here) and ends with every row shown and nothing running`,
+        took >= 1000 && took <= 1500 && w.seen[w.seen.length - 1].running === 0 && w.seen[w.seen.length - 1].show.every((o) => o === 1), `${took}ms`);
+      check('show your work: it does not play a second time, never plays with motion off, and the card reads the same either way',
+        again.seen.every((f) => f.running === 0) && flat.seen.every((f) => f.running === 0 && f.show.every((o) => o === 1)) && w.text === flat.text, `${again.seen.filter((f) => f.running).length} ${flat.seen.filter((f) => f.running).length}`);
+      check('show your work: no page errors', fresh.errors.length === 0, fresh.errors.join('\n'));
+      await fresh.close();
+      await quiet.evaluate(() => window.scrollTo(0, 0));
+    }
+    // Play The Years, on the example with the comparison at the age it opens on.
+    {
+      // Two pages opened for this, so the stop age and the Social Security age are the ones the page starts on.
+      const yp = await openMotion(browser), yq = await openPage(browser);
+      const EX = (await snapshot(yq)).data, w = workOut(EX);
+      const paths = (stop, claim) => ({ stay: TG.evalPlan(stayIn({ ...w.s, retireAge: stop, nextPayA: 0, claimAge: claim }), 'A'), leave: TG.evalPlan({ ...w.s, workUntilB: stop, claimAge: claim }, 'B') });
+      // The stretches of ages at which a part of the income is at least half a dollar, in the words a band's title uses.
+      const runsOf = (e, key, stop) => { const out = []; let open = null; for (let a = stop; a <= 85; a++) { if (e.at(a)[key] >= 0.5) { if (open) open[1] = a; else out.push(open = [a, a]); } else open = null; } return out.map((r) => (r[1] >= 85 ? `from ${r[0]}` : `from ${r[0]} to ${r[1]}`)); };
+      const NAMES = { pension: 'Pension', ss: 'Social Security', savings: 'Savings', gap: 'Left To Plan For' };
+      const wantBands = (e, stop) => Object.keys(NAMES).flatMap((k) => runsOf(e, k, stop).map((r) => `${NAMES[k]} ${r}`));
+      const read = (p) => p.evaluate(() => {
+        const q = (s) => document.querySelector(s), years = q('#years'), marks = [...document.querySelectorAll('.years__mark')], input = q('#years-age');
+        const track = (id) => { const svg = q(`#years-svg-${id} svg`), box = q(`#years-svg-${id}`); return { names: [...box.querySelectorAll('text.yname')].map((t) => t.textContent), bands: [...svg.querySelectorAll('rect title')].map((t) => t.textContent),
+          classes: [...new Set([...svg.querySelectorAll('rect[class^="f-"]')].map((r) => r.getAttribute('class')))], label: svg.getAttribute('aria-label'), ticks: svg.querySelectorAll('line.ytick').length,
+          starts: [...svg.querySelectorAll('rect[class^="f-"]')].map((r) => Math.round(r.getBoundingClientRect().left)), nameAt: [...box.querySelectorAll('text.yname')].map((t) => Math.round(t.getBoundingClientRect().left)) }; };
+        const mid = (el) => { const r = el.getBoundingClientRect(); return Math.round((r.left + r.width / 2) * 10) / 10; };
+        const tickAt = (age) => { const lines = [...q('#years-svg-stay svg').querySelectorAll('line.ytick')]; return mid(lines[age - Number(input.min)]); };
+        return { shown: years.getClientRects().length > 0, inCard: !!years.closest('#s2-even'), after: years.previousElementSibling.className, before: years.nextElementSibling.id,
+          title: q('#years-title').textContent, titleTag: q('#years-title').tagName, button: q('#years-play').textContent, heads: [...document.querySelectorAll('.ytrack__name')].map((n) => n.textContent),
+          min: input.min, max: input.max, value: input.value, valuetext: input.getAttribute('aria-valuetext'), labelled: input.getAttribute('aria-labelledby'), tab: q('#years-tab').textContent,
+          sums: [q('#years-sum-stay').textContent, q('#years-sum-leave').textContent], said: [q('#years-say-stay').textContent, q('#years-say-leave').textContent],
+          marks: marks.map(mid), markAge: tickAt(Number(q('#years-tab').textContent)), stay: track('stay'), leave: track('leave'),
+          running: document.getAnimations().filter((a) => a.effect.target.classList && a.effect.target.classList.contains('years__mark')).map((a) => [a.effect.getTiming().duration, a.effect.getTiming().easing, a.effect.getComputedTiming().iterations].join(' ')),
+          table85: [...document.querySelectorAll('#even-grid .even__row')].filter((r) => r.querySelector('.even__label') && r.querySelector('.even__label').textContent.startsWith('Each month at 85')).flatMap((r) => [...r.querySelectorAll('.even__amt b')].map((b) => b.textContent)),
+          sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+      });
+      for (const p of [yp, yq]) { await p.click('.stepbtn[data-step="2"]'); await settle(p); }
+      await motionSettled(yp);
+      await front(yp);
+      const stop = Number(await fieldText(yp, 'f-stopAt')), e = paths(stop, 67), still = await read(yp);
+      check('play the years: the block is in the comparison card between the two boxes and See Every Number, headed "Play The Years", with a track each for Stay Teaching and Leave Teaching',
+        still.shown && still.inCard && still.after === 'even__gives' && still.before === 'even-all' && still.title === 'Play The Years' && still.titleTag === 'H4' && same(still.heads, ['Stay Teaching', 'Leave Teaching']) && still.button === 'Play The Years',
+        JSON.stringify({ ...still, stay: 0, leave: 0 }));
+      const cap = await yp.evaluate(() => { const c = document.getElementById('years-cap'), r = c.getBoundingClientRect(), tab = document.getElementById('years-tab').getBoundingClientRect(), plot = document.getElementById('years-plot').getBoundingClientRect();
+        return { text: c.textContent, tag: c.tagName, last: c === document.getElementById('years').lastElementChild, afterPlot: c.previousElementSibling.id, belowTab: r.top >= tab.bottom - 0.5, belowPlot: r.top >= plot.bottom - 0.5, shown: r.width > 0 && r.height > 0 }; });
+      check('play the years: under the tracks, clear of the marker\'s tab, one caption reads "The marker shows one month at that age. The sentence above adds up every month through 85."',
+        cap.text === 'The marker shows one month at that age. The sentence above adds up every month through 85.' && cap.tag === 'P' && cap.last && cap.afterPlot === 'years-plot' && cap.belowTab && cap.belowPlot && cap.shown, JSON.stringify(cap));
+      check(`play the years: each track runs from the stop age in the box, ${stop}, to 85, with a tick for every age`,
+        still.min === String(stop) && still.max === '85' && still.stay.ticks === 85 - stop + 1 && still.leave.ticks === 85 - stop + 1 && still.stay.label.startsWith(`Stay Teaching, ages ${stop} to 85: `), JSON.stringify([still.min, still.max, still.stay.ticks, still.stay.label]));
+      check('play the years: every band is named in words above it, and starts at the age calc.js starts that check, on both tracks',
+        same(still.stay.bands, wantBands(e.stay, stop)) && same(still.leave.bands, wantBands(e.leave, stop)) && still.stay.names.length === still.stay.classes.length && still.leave.names.length === still.leave.classes.length
+        && still.leave.names.includes('Social Security') && still.leave.classes.includes('f-left') && still.stay.names.every((n) => Object.values(NAMES).includes(n)),
+        `${still.stay.bands.join('; ')}\nwant ${wantBands(e.stay, stop).join('; ')}\n${still.leave.bands.join('; ')}\nwant ${wantBands(e.leave, stop).join('; ')}`);
+      const at85 = [usd(e.stay.at(85).total), usd(e.leave.at(85).total)];
+      check(`play the years: the marker rests at the stop age, ${stop}, and each track gives that path's total there from calc.js, ${usd(e.stay.at(stop).total)} and ${usd(e.leave.at(stop).total)}`,
+        still.value === String(stop) && still.tab === String(stop) && same(still.sums, [usd(e.stay.at(stop).total), usd(e.leave.at(stop).total)]) && same(still.said, still.sums) && same(still.table85, at85)
+        && still.valuetext === `Age ${stop}. Stay Teaching ${still.sums[0]} a month. Leave Teaching ${still.sums[1]} a month.` && still.labelled === 'years-title' && still.marks.every((m) => Math.abs(m - still.markAge) <= 0.6),
+        JSON.stringify({ sums: still.sums, said: still.said, table: still.table85, valuetext: still.valuetext, marks: still.marks, at: still.markAge }));
+      // Press the button and read the run every 400ms.
+      await yp.click('#years-play');
+      const run = [];
+      const t0 = Date.now();
+      for (let i = 0; i < 20; i++) { run.push({ t: Date.now() - t0, ...(await yp.evaluate(() => ({ tab: Number(document.getElementById('years-tab').textContent), sums: [document.getElementById('years-sum-stay').textContent, document.getElementById('years-sum-leave').textContent],
+        said: document.getElementById('years-say-stay').textContent, value: document.getElementById('years-age').value, button: document.getElementById('years-play').textContent,
+        running: document.getAnimations().filter((a) => a.effect.target.classList && a.effect.target.classList.contains('years__mark')).map((a) => [a.effect.getTiming().duration, a.effect.getTiming().easing, a.effect.getComputedTiming().iterations].join(' ')) }))) }); if (!run[run.length - 1].running.length && i > 2) break; await new Promise((r) => setTimeout(r, 400)); }
+      const going = run.filter((f) => f.running.length), took = run.find((f) => !f.running.length && f.t > 1000);
+      check('play the years: the button moves the marker from the stop age to 85 once, in about six seconds, both halves together, and the totals follow calc.js at every age it passes',
+        going.length >= 10 && going.every((f) => same(f.running, ['6000 linear 1', '6000 linear 1'])) && going[0].tab <= stop + 3 && going.every((f, i) => i === 0 || f.tab >= going[i - 1].tab)
+        && going.every((f) => same(f.sums, [usd(e.stay.at(f.tab).total), usd(e.leave.at(f.tab).total)])) && !!took && took.t >= 5500 && took.t <= 7500,
+        JSON.stringify(run.map((f) => [f.t, f.tab, f.sums.join(' '), f.running.length])));
+      check('play the years: while it runs, what a screen reader is given is already the figures for 85, where the run ends. When it ends the marker is at 85, nothing is running and the button reads "Replay"',
+        going.every((f) => f.said === at85[0] && f.value === '85' && f.button === 'Play The Years') && !!took && took.tab === 85 && took.button === 'Replay' && same(took.sums, at85), JSON.stringify(took));
+      // A hand on the marker takes over from a run. Arrow keys move it a year at a time.
+      await yp.click('#years-play');
+      // Take over once the run is well under way: the marker three ages past the stop age, still running.
+      await until(yp, () => Number(document.getElementById('years-tab').textContent) >= Number(document.getElementById('years-age').min) + 3
+        && document.getAnimations().filter((a) => a.effect.target.classList && a.effect.target.classList.contains('years__mark')).length === 2, null, 600);
+      await yp.evaluate(() => document.getElementById('years-age').focus());
+      const midRun = await read(yp);
+      await yp.press('ArrowRight');
+      const afterKey = await read(yp);
+      await yp.press('ArrowLeft'); await yp.press('ArrowLeft');
+      const afterLeft = await read(yp);
+      const ring = await yp.evaluate(() => { const i = document.getElementById('years-age'); return { focus: document.activeElement === i, visible: i.matches(':focus-visible'), shadow: getComputedStyle(document.querySelector('.years__mark')).boxShadow }; });
+      check('play the years: an arrow key during a run stops it at the age showing and moves one year from there, and the keys keep moving it with the totals following',
+        midRun.running.length === 2 && afterKey.running.length === 0 && Number(afterKey.tab) >= Number(midRun.tab) + 1 && Number(afterKey.tab) <= Number(midRun.tab) + 3 && afterKey.value === afterKey.tab
+        && Number(afterLeft.tab) === Number(afterKey.tab) - 2 && same(afterLeft.sums, [usd(e.stay.at(Number(afterLeft.tab)).total), usd(e.leave.at(Number(afterLeft.tab)).total)]) && same(afterLeft.said, afterLeft.sums)
+        && afterLeft.marks.every((m) => Math.abs(m - afterLeft.markAge) <= 0.6) && afterLeft.button === 'Replay',
+        JSON.stringify([midRun.tab, afterKey.tab, afterLeft.tab, afterLeft.sums, afterLeft.marks, afterLeft.markAge]));
+      check('play the years: the marker shows keyboard focus with the same white gap and blue ring as the first ruler', ring.focus && ring.visible && /rgb\(47, 109, 181\)/.test(ring.shadow) && /rgb\(255, 255, 255\)/.test(ring.shadow), JSON.stringify(ring));
+      // Dragging: a real press on the track at 70, then a move to 60 with the button held.
+      const spot = (age) => yp.evaluate((age) => { const svg = document.querySelector('#years-svg-stay svg'), lines = [...svg.querySelectorAll('line.ytick')], r = lines[age - Number(document.getElementById('years-age').min)].getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 30 }; }, age);
+      await yp.evaluate(() => document.getElementById('years').scrollIntoView({ block: 'center' }));
+      const at70 = await spot(70), at60 = await spot(60);
+      const mouse = (type, at, buttons) => yp._send('Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button: type === 'mouseMoved' && !buttons ? 'none' : 'left', buttons, clickCount: type === 'mouseMoved' ? 0 : 1 });
+      await mouse('mouseMoved', at70, 0); await mouse('mousePressed', at70, 1);
+      const pressed = await read(yp);
+      await mouse('mouseMoved', at60, 1);
+      const dragged = await read(yp);
+      await mouse('mouseReleased', at60, 0);
+      check('play the years: pressing on a track puts the marker on that age, and dragging carries it along, with each total from calc.js',
+        pressed.tab === '70' && dragged.tab === '60' && same(dragged.sums, [usd(e.stay.at(60).total), usd(e.leave.at(60).total)]) && dragged.marks.every((m) => Math.abs(m - dragged.markAge) <= 0.6), JSON.stringify([pressed.tab, dragged.tab, dragged.sums]));
+      // A new stop age starts the block over. The Social Security picker redraws the bands and keeps the marker.
+      await yp.click('#stop-up');
+      await motionSettled(yp);
+      const moved = await read(yp), e2 = paths(stop + 1, 67);
+      await yp.evaluate(() => { const i = document.getElementById('years-age'); i.value = '66'; i.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('#claim-seg input[value="62"]').click(); });
+      await motionSettled(yp);
+      const picked = await read(yp), e3 = paths(stop + 1, 62);
+      check('play the years: a new stop age starts it over with the marker resting on that age and the button reading "Play The Years" again',
+        moved.min === String(stop + 1) && moved.tab === String(stop + 1) && moved.value === String(stop + 1) && moved.button === 'Play The Years' && same(moved.sums, [usd(e2.stay.at(stop + 1).total), usd(e2.leave.at(stop + 1).total)]) && same(moved.leave.bands, wantBands(e2.leave, stop + 1)), JSON.stringify([moved.min, moved.tab, moved.button, moved.sums]));
+      check('play the years: the Social Security picker moves the Social Security band to the age picked and the totals with it, and the marker stays on its age',
+        picked.tab === '66' && same(picked.leave.bands, wantBands(e3.leave, stop + 1)) && picked.leave.bands.includes('Social Security from 62') && same(picked.sums, [usd(e3.stay.at(66).total), usd(e3.leave.at(66).total)]), JSON.stringify([picked.tab, picked.leave.bands, picked.sums]));
+      // Motion off: still, the marker at the stop age, and it can be moved. The button goes straight to where a run ends.
+      await front(yq);
+      const off = await read(yq);
+      await yq.evaluate(() => { const i = document.getElementById('years-age'); i.value = '64'; i.dispatchEvent(new Event('input', { bubbles: true })); });
+      const offMoved = await read(yq);
+      await yq.click('#years-play');
+      const offPlayed = await read(yq);
+      check(`play the years: with motion off the block is still, the marker resting at the stop age, ${stop}, with the button reading "Play The Years". It can be moved, and the button puts it straight at 85 and reads "Replay", with nothing running`,
+        off.tab === String(stop) && off.value === String(stop) && off.button === 'Play The Years' && same(off.sums, still.sums) && same(off.stay.bands, still.stay.bands) && offMoved.tab === '64' && same(offMoved.sums, [usd(e.stay.at(64).total), usd(e.leave.at(64).total)])
+        && offPlayed.tab === '85' && offPlayed.button === 'Replay' && off.running.length + offMoved.running.length + offPlayed.running.length === 0, JSON.stringify([off.tab, offMoved.tab, offMoved.sums, offPlayed.tab, offPlayed.button]));
+      // Hidden with the comparison, and inside the yp at phone widths with motion on.
+      await yq.click('#btn-new');
+      await settle(yq);
+      const blank = await yq.evaluate(() => ({ card: document.getElementById('s2-even').hidden, years: document.getElementById('years').getClientRects().length }));
+      check('play the years: when the comparison is hidden, on a blank plan, the block is hidden with it', blank.card === true && blank.years === 0, JSON.stringify(blank));
+      await yq.evaluate(() => document.querySelector('[data-show-example]').click());
+      await settle(yq);
+      for (const width of [320, 390]) {
+        const phone = await browser.newPage({ width, height: 664, mobile: true });
+        await phone.goto(MOTION_URL + '#step-2');
+        await phone.waitFor(() => !!window.fullCreditKY);
+        await endIntro(phone);
+        await front(phone);
+        const seen = await read(phone);
+        await phone.click('#years-play');
+        // Read while it runs: once the marker has moved past the stop age.
+        await until(phone, () => document.getElementById('years-tab').textContent !== document.getElementById('years-age').min, null, 600);
+        const mid = await phone.evaluate(() => ({ sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth, marks: [...document.querySelectorAll('.years__mark')].map((m) => { const r = m.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; }),
+          wide: document.documentElement.clientWidth, names: [...document.querySelectorAll('#years text.yname')].every((t) => { const r = t.getBoundingClientRect(), s = t.ownerSVGElement.getBoundingClientRect(); return r.left >= s.left - 0.5 && r.right <= s.right + 0.5; }) }));
+        check(`play the years: at ${width} wide it fits with no sideways scroll, at rest and while it runs, and every band name stays on its track`,
+          seen.shown && seen.sideways <= 0 && mid.sideways <= 0 && mid.names && mid.marks.every((m) => m[0] >= 0 && m[1] <= mid.wide) && seen.leave.names.length >= 3, JSON.stringify({ sideways: [seen.sideways, mid.sideways], mid }));
+        await phone.close();
+      }
+      // Every band name stays whole wherever the marker stands. With the marker hidden, the dark pixels inside each name's
+      // box are its letters. With the marker on each age in turn, from the stop age where it rests to 85, every one of
+      // those pixels must be unchanged: the marker passes behind the names, never over them.
+      for (const [width, height, mobile] of [[1366, 650, false], [390, 664, true], [320, 664, true]]) {
+        const p = await browser.newPage({ width, height, mobile });
+        await p.goto(PAGE_URL + '#step-2');
+        await p.waitFor(() => !!window.fullCreditKY && document.querySelectorAll('#years text.yname').length > 0);
+        const geo = await p.evaluate(() => {
+          document.getElementById('years-plot').scrollIntoView({ block: 'center' });
+          const plot = document.getElementById('years-plot').getBoundingClientRect(), input = document.getElementById('years-age');
+          return { clip: { x: Math.floor(plot.left + scrollX), y: Math.floor(plot.top + scrollY), width: Math.ceil(plot.width), height: Math.ceil(plot.height) }, left: Math.floor(plot.left), top: Math.floor(plot.top),
+            min: Number(input.min), max: Number(input.max), value: Number(input.value),
+            names: [...document.querySelectorAll('#years text.yname')].map((t) => { const r = t.getBoundingClientRect(); return { text: t.textContent, x0: Math.floor(r.left), y0: Math.floor(r.top), x1: Math.ceil(r.right), y1: Math.ceil(r.bottom) }; }),
+            layer: [...document.querySelectorAll('#years .ytrack__plot')].map((pl) => { const a = pl.querySelector('svg[role="img"]').getBoundingClientRect(), b = pl.querySelector('svg.ytrack__names'), c = b.getBoundingClientRect();
+              return { same: [a.left, a.top, a.width, a.height].join() === [c.left, c.top, c.width, c.height].join(), out: getComputedStyle(b).position === 'absolute', hidden: b.getAttribute('aria-hidden'), inTrack: pl.querySelectorAll('svg[role="img"] text.yname').length }; }) };
+        });
+        const shot = async (name) => readPng(await p.screenshot(path.join(tmp, `years-names-${width}-${name}.png`), { clip: geo.clip }));
+        await p.evaluate(() => { const s = document.createElement('style'); s.id = 'no-mark'; s.textContent = '.years__mark { visibility: hidden !important; }'; document.head.appendChild(s); });
+        await settle(p);
+        const ref = await shot('ref');
+        await p.evaluate(() => document.getElementById('no-mark').remove());
+        // The letters of each name: its dark pixels with no marker in the way.
+        const at = (img, x, y) => (y * img.width + x) * 4;
+        const letters = geo.names.map((n) => { const px = []; for (let y = Math.max(0, n.y0 - geo.top); y < Math.min(ref.height, n.y1 - geo.top); y++) for (let x = Math.max(0, n.x0 - geo.left); x < Math.min(ref.width, n.x1 - geo.left); x++) { const i = at(ref, x, y); if (0.2126 * ref.px[i] + 0.7152 * ref.px[i + 1] + 0.0722 * ref.px[i + 2] < 110) px.push([x, y]); } return px; });
+        const bad = [], crossed = new Set();
+        for (let age = geo.min; age <= geo.max; age++) {
+          const over = await p.evaluate((age) => {
+            const r = document.getElementById('years-age'); r.value = String(age); r.dispatchEvent(new Event('input', { bubbles: true }));
+            const marks = [...document.querySelectorAll('.years__mark')].map((m) => m.getBoundingClientRect());
+            return [...document.querySelectorAll('#years text.yname')].filter((t) => { const b = t.getBoundingClientRect(); return marks.some((m) => m.left < b.right && m.right > b.left && m.top < b.bottom && m.bottom > b.top); }).map((t) => t.textContent);
+          }, age);
+          await settle(p);
+          if (!over.length) continue;
+          over.forEach((t) => crossed.add(age + ' ' + t));
+          const img = await shot('at-' + age);
+          letters.forEach((px, k) => { const changed = px.filter(([x, y]) => { const i = at(img, x, y); return Math.abs(img.px[i] - ref.px[i]) + Math.abs(img.px[i + 1] - ref.px[i + 1]) + Math.abs(img.px[i + 2] - ref.px[i + 2]) > 30; }).length; if (changed) bad.push(`${geo.names[k].text} at ${age}: ${changed} of ${px.length} letter pixels`); });
+        }
+        const atRest = [...crossed].filter((c) => c.startsWith(geo.min + ' ')).map((c) => c.slice(String(geo.min).length + 1));
+        check(`play the years at ${width} wide: every band name stays whole wherever the marker stands. The marker crossed a name at ${new Set([...crossed].map((c) => c.split(' ')[0])).size} ages, at rest on ${geo.min} too (${atRest.join(', ')}), and not one letter pixel of any name changed`,
+          geo.value === geo.min && atRest.length > 0 && letters.every((px) => px.length > 20) && bad.length === 0, JSON.stringify({ bad: bad.slice(0, 8), atRest, letters: letters.map((px) => px.length) }));
+        check(`play the years at ${width} wide: the names lie in a layer of the track's own size and place, hidden from screen readers and taking no room, so the block keeps its size`,
+          geo.layer.length === 2 && geo.layer.every((l) => l.same && l.out && l.hidden === 'true' && l.inTrack === 0), JSON.stringify(geo.layer));
+        await p.close();
+      }
+      check('play the years: no page errors', yp.errors.length + yq.errors.length === 0, yp.errors.concat(yq.errors).join('\n'));
+      await yp.close(); await yq.close();
+      await front(page);
+    }
+    // The label on the cover is static: nothing plays on it as the page opens. Read it frame by frame from the load.
+    {
+      const label = async (url, size) => {
+        const p = await browser.newPage(size);
+        await front(p);
+        await p.goto(url);
+        const out = await p.evaluate(() => new Promise((done) => {
+          const seen = [], t0 = performance.now(), plate = document.querySelector('.plate'), name = document.getElementById('book-name');
+          const tick = () => {
+            const r = name.getBoundingClientRect();
+            seen.push({ anims: document.getAnimations().filter((a) => a.effect && a.effect.target && plate.contains(a.effect.target)).length, box: [r.left, r.top, r.width, r.height].join(' '),
+              moved: [plate, ...plate.querySelectorAll('*')].filter((n) => getComputedStyle(n).animationName !== 'none' || getComputedStyle(n).transform !== 'none').length, rule: getComputedStyle(document.getElementById('built-for')).borderTopColor });
+            if (performance.now() - t0 < 1300) requestAnimationFrame(tick); else done({ seen, text: name.textContent, inside: name.children.length });
+          };
+          tick();
+        }));
+        await p.close();
+        return out;
+      };
+      for (const [width, height, mobile] of [[1366, 650, false], [390, 664, true]]) {
+        const on = await label(MOTION_URL, { width, height, mobile }), off = await label(PAGE_URL, { width, height, mobile });
+        check(`label, ${width} wide: it is static. As the page opens nothing plays on it, frame after frame it reads "Full Credit" over its ink rule, and it sits where it does with motion off`,
+          on.seen.length > 10 && on.seen.every((f) => f.anims === 0 && f.moved === 0 && f.rule === 'rgb(20, 23, 26)' && f.box === off.seen[0].box) && on.text === 'Full Credit' && on.inside === 0 && off.seen.every((f) => f.anims === 0 && f.moved === 0),
+          JSON.stringify({ on: on.seen.find((f) => f.anims || f.moved || f.box !== off.seen[0].box) || on.seen[0], off: off.seen[0], inside: on.inside }));
+      }
+      // Pausing and playing again plays nothing on it.
+      await page.click('.bar__nav > [data-motion-toggle]'); await page.click('.bar__nav > [data-motion-toggle]');
+      const replay = await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done(document.getAnimations().filter((a) => a.animationName || (a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('.plate'))).length))));
+      check('label: Pause Motion and then Play Motion plays nothing on it', replay === 0 && (await page.evaluate(() => document.documentElement.getAttribute('data-motion'))) === 'on', String(replay));
+      await front(page);
+    }
+    // The Saved stamp.
+    {
+      const stampNow = (p) => p.evaluate(() => { const s = document.getElementById('saved-stamp'), r = s.getBoundingClientRect(), b = document.getElementById('btn-save').getBoundingClientRect(), cs = getComputedStyle(s);
+        return { shown: !s.hidden && r.width > 0, text: s.textContent, hidden: s.getAttribute('aria-hidden'), fixed: cs.position, opacity: Number(cs.opacity), below: Math.round(r.top - b.bottom), across: Math.round(Math.abs((r.left + r.right) / 2 - (b.left + b.right) / 2)),
+          events: cs.pointerEvents, running: document.getAnimations().filter((a) => a.effect.target === s).map((a) => a.effect.getComputedTiming().iterations + ' ' + a.effect.getTiming().duration).join(), page: document.documentElement.scrollHeight + ' ' + document.documentElement.scrollWidth,
+          status: document.getElementById('file-status').textContent, bar: document.getElementById('notice-top').getBoundingClientRect().height }; });
+      await front(page);
+      const rest = await stampNow(page);
+      const saved = await saveAndRead(page);
+      // Read it once it has landed and is held (fully shown, past the press), then once it has gone (its animation is 1.4 seconds, checked below).
+      await until(page, () => { const s = document.getElementById('saved-stamp'), a = document.getAnimations().find((x) => x.effect && x.effect.target === s); return !s.hidden && getComputedStyle(s).opacity === '1' && !!a && a.currentTime >= 200; });
+      const held = await stampNow(page);
+      await until(page, () => document.getElementById('saved-stamp').hidden && !document.getAnimations().some((x) => x.effect && x.effect.target && x.effect.target.id === 'saved-stamp'), null, 300);
+      const gone = await stampNow(page);
+      check('stamp: after a save, "Saved" is pressed on just under the Save button, fixed to the window, fully shown, hidden from screen readers, and it lets clicks through',
+        !rest.shown && saved.json !== null && held.shown && held.text === 'Saved' && held.hidden === 'true' && held.fixed === 'fixed' && held.opacity === 1 && held.below >= 0 && held.below <= 12 && held.across <= 24 && held.events === 'none' && held.running === '1 1400',
+        JSON.stringify(held));
+      check('stamp: nothing on the page moves for it, the status line says the plan was saved, and about a second and a half later it is gone with nothing running',
+        held.page === gone.page && held.bar === rest.bar && /^Saved as full-credit-ky-.*\.json in your downloads folder/.test(held.status) && !gone.shown && gone.running === '', JSON.stringify([rest.page, held.page, gone]));
+      await front(quiet);
+      await saveAndRead(quiet);
+      await new Promise((r) => setTimeout(r, 300));
+      const offStamp = await stampNow(quiet);
+      check('stamp: with motion off it is never shown, and the status line still says the plan was saved', !offStamp.shown && offStamp.running === '' && /^Saved as /.test(offStamp.status), JSON.stringify(offStamp));
+      await front(page);
+    }
+    // Hover and press. The pointer is moved with real mouse events, then the element's own transform is read.
+    // A headless browser has no pointing device at all, so these run in two browsers of their own: one told it has a
+    // mouse, as a laptop does, and one told it has a touch screen, as a phone does.
+    {
+      const withMouse = await launch({ extraArgs: ['--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4'] });
+      const withTouch = await launch({ extraArgs: ['--blink-settings=primaryHoverType=1,availableHoverTypes=1,primaryPointerType=2,availablePointerTypes=2'] });
+      try {
+      const page = await openMotion(withMouse), quiet = await withMouse.newPage({ width: 1280, height: 800 });
+      await quiet.goto(PAGE_URL);
+      await quiet.waitFor(() => !!window.fullCreditKY);
+      const mouse = (p, type, at, down) => p._send('Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button: down ? 'left' : 'none', buttons: type === 'mousePressed' ? 1 : 0, clickCount: down ? 1 : 0 });
+      const shift = (p, sel) => p.evaluate((sel) => { const t = getComputedStyle(document.querySelector(sel)).transform; return t === 'none' ? 0 : new DOMMatrix(t).f; }, sel);
+      // After the pointer changes, wait for the page to have drawn it (two frames, so any transition has begun) and then for the
+      // element's own transition to have ended, if it has one, before reading where it sits.
+      const still = async (p, sel) => { await settle(p); await until(p, (sel) => !document.getAnimations().some((a) => a.effect && a.effect.target === document.querySelector(sel)), sel, 120); };
+      // Returns how far the element sits from its place: under the pointer, pressed, and after the pointer has left.
+      const feel = async (p, sel) => {
+        const at = await p._locate(sel, 'hover');
+        await mouse(p, 'mouseMoved', at); await still(p, sel);
+        const hover = await shift(p, sel);
+        await mouse(p, 'mousePressed', at, true); await still(p, sel);
+        const press = await shift(p, sel);
+        await mouse(p, 'mouseMoved', { x: 2, y: 2 }); await mouse(p, 'mouseReleased', { x: 2, y: 2 }, true); await still(p, sel);
+        return [hover, press, await shift(p, sel)];
+      };
+      const loadCash = (p) => p.evaluate(() => { document.querySelector('.stepbtn[data-step="2"]').click(); document.querySelector('input[name="acctChoice"][value="cash"]').click(); });
+      await front(page);
+      const tab = await feel(page, '.stepbtn[data-step="3"]'), barBtn = await feel(page, '#btn-open'), mineBtn = await feel(page, '#btn-mine');
+      await loadCash(page); await settle(page); await motionSettled(page);
+      const roll = await feel(page, '.choice:has(input[value="rollover"])'), cash = await feel(page, '.choice:has(input[value="cash"])');
+      const caution = await page.evaluate(() => document.querySelectorAll('#step-2 .caution').length), cautionFeel = await feel(page, '#step-2 .caution');
+      check('hover: with a mouse, a step tab, a top-line button and an example button lift 1px under the pointer, press down 1px, and go back when the pointer leaves',
+        [tab, barBtn, mineBtn].every((f) => f[0] === -1 && f[1] === 1 && f[2] === 0), JSON.stringify([tab, barBtn, mineBtn]));
+      check('hover: an account choice lifts 2px, but Take It As Cash and the heads-up boxes never move', roll[0] === -2 && roll[2] === 0 && same(cash, [0, 0, 0]) && caution > 0 && same(cautionFeel, [0, 0, 0]),
+        JSON.stringify({ roll, cash, caution, cautionFeel }));
+      const sheet = fs.readFileSync(PAGE_FILE, 'utf8');
+      const thumb = /html\[data-motion="on"\] \.ruler input:hover::-webkit-slider-thumb \{ transform: translateY\(-1px\); \}/.test(sheet) && /html\[data-motion="on"\] \.ruler input:active::-webkit-slider-thumb \{ transform: translateY\(1px\); \}/.test(sheet);
+      const block = sheet.slice(sheet.indexOf('/* Hover and press, for a mouse or trackpad only'), sheet.indexOf('/* Bars that fill grow'));
+      check('hover: the ruler\'s marker has the same lift and press, and every hover rule sits inside the mouse-only media query and needs motion on',
+        thumb && /@media \(hover: hover\) and \(pointer: fine\) \{/.test(block) && block.split('\n').filter((l) => /transform: translate/.test(l)).every((l) => l.startsWith('  html[data-motion="on"]')), block.slice(0, 200));
+      await front(quiet);
+      await loadCash(quiet); await settle(quiet);
+      const offTab = await feel(quiet, '.stepbtn[data-step="3"]'), offRoll = await feel(quiet, '.choice:has(input[value="rollover"])');
+      check('hover: with motion off nothing lifts or presses', same(offTab, [0, 0, 0]) && same(offRoll, [0, 0, 0]), JSON.stringify([offTab, offRoll]));
+      const touch = await openMotion(withTouch, { width: 390, height: 664, mobile: true });
+      const media = await touch.evaluate(() => ['(hover: none)', '(pointer: coarse)'].every((q) => matchMedia(q).matches)), touchTab = await feel(touch, '.stepbtn[data-step="3"]');
+      check('hover: on a touch screen nothing lifts or presses', media && same(touchTab, [0, 0, 0]), JSON.stringify({ media, touchTab }));
+      check('hover: no page errors', page.errors.length + quiet.errors.length + touch.errors.length === 0, page.errors.concat(quiet.errors, touch.errors).join('\n'));
+      } finally { await withMouse.close(); await withTouch.close(); }
+      await front(page);
+    }
+    check('motion effects: no page errors', page.errors.length === 0 && quiet.errors.length === 0, page.errors.concat(quiet.errors).join('\n'));
+    await page.close(); await quiet.close();
+  } catch (err) { check('motion effects: ran to the end', false, err.stack || err); }
+
+  // ---- 27. The motion layer's whole-page checks (checks/motion.mjs) ----
+  try { await motionChecks({ browser, check, tmp }); } catch (err) { check('motion checks: ran to the end', false, err.stack || err); }
 } finally {
   await browser.close();
   fs.rmSync(tmp, { recursive: true, force: true });
