@@ -2,6 +2,14 @@
 
 Written November 12, 2026. The build was stopped early at the team's request, so this file records an unfinished job. Read "Where I Stopped" first. Updated later the same day, after the team's fix to the final average salary went into the page, and again after the save and open checks were written and run. Updated November 13 after the New and Open checks and the other-teacher loads, and again that day after the nine fixes from that report. Updated once more on November 13 from the git log, after Step 3 was cut short by a usage limit. Updated that evening after Step 4, the notebook top, which is on the branch `notebook-top`. Updated again after Step 5, the team's decisions and the rest of the visual check, on the same branch. Updated November 18 after the high pass on a reviewer's notes, on the branch `feedback/high-pass`, and again that day after three follow-ups on the same branch. Updated November 19 after the break-even comparison, pass 2 of 3, on the branch `feedback/break-even`, and again that day after the same-age comparison, pass 2b, on the branch `feedback/same-age`. Updated that evening after the rework of the comparison on the same branch. Updated November 19 after the copy pass, pass 3 of 3, on the branch `claude/zealous-rubin-2ces4v`. Updated November 20 after the Stay and Leave names, on the branch `claude/keen-ptolemy-es3cm8`. Updated again November 20 after the message when scripts are off, on the branch `claude/sleepy-mayer-954h61`, and once more that day after the final review and its eight fixes on the same branch.
 
+## README, December 22, 2026
+
+What was asked: clean up the repository so an employer can skim it. This came after the competition, and the entry itself did not change.
+
+What I produced: `README.md`, `LICENSE` (the MIT text from the About dialog), and two screenshots of the example teacher in `docs/`. `full-credit-ky.html`, `calc.js`, and the checks are untouched.
+
+What a human changed: nothing yet.
+
 ## Where I Stopped
 
 Updated November 20, 2026, after the final review and its fixes. The work is on the branch `claude/sleepy-mayer-954h61` (the cloud session's required branch name), cut from `main` at `ae2bf7d`, the merge of pull request #4. It is pushed and not merged, in pull request #5 into `main`, titled "Message when scripts are off". That pull request now holds the scripts-off message and the review fixes below. No tag was made.
